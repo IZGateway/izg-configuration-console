@@ -13,6 +13,11 @@
  * which IZG Support and Jurisdiction Support hold despite having NO edit.*
  * capability at all (and being unable to even load /edit) — a live gap, not
  * a dormant one, since both roles can call this route directly today.
+ *
+ * IGDD-3853: testing a pending change request's settings
+ * (`configuration: 'deploy'`, the Change Request page's health check) is
+ * gated on changerequest.canRunHealthCheck, which IZG Program does not hold
+ * although it holds test.canRunConnectionTest.
  */
 export {}
 
@@ -104,6 +109,28 @@ describe('POST /api/tests/connectiontest/{destTypeId}/{destId}', () => {
 
     expect(mockConnectionTest).toHaveBeenCalled()
     expect(res.status).not.toHaveBeenCalledWith(403)
+  })
+
+  it('refuses the change request test for IZG Program, which may test a connection but not a change request', async () => {
+    signIn(['IZG Program'])
+    const { req, res } = buildReqRes('1', 'az', { configuration: 'deploy' })
+
+    await loadHandler()(req, res)
+
+    expect(mockFetchDestinationChangeRequestByDestIdAndDestType).not.toHaveBeenCalled()
+    expect(mockConnectionTest).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(403)
+  })
+
+  it('answers 404 and tests nothing when the destination has no change request', async () => {
+    signIn(['IZG Support'])
+    mockFetchDestinationChangeRequestByDestIdAndDestType.mockResolvedValue(null)
+    const { req, res } = buildReqRes('1', 'rbac-probe-nonexistent', { configuration: 'deploy' })
+
+    await loadHandler()(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(404)
+    expect(mockConnectionTest).not.toHaveBeenCalled()
   })
 
   it('refuses the configured/live test for a role without test.canRunConnectionTest', async () => {

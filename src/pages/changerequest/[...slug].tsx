@@ -11,6 +11,7 @@ import DbClientFactory from '../../lib/db/DbClientFactory'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 import { can } from '../../lib/security/policy'
 import { subjectOf } from '../../lib/security/authzsubject'
+import { changeRequestFor } from '../../lib/security/changeRequestView'
 
 const Changerequest = (
   props: InferGetServerSidePropsType<typeof getServerSideProps>
@@ -67,9 +68,13 @@ export const getServerSideProps = withPageAccess<
         destId,
         destTypeId
       )
+    // The Jira ticket id goes only to roles holding canViewJiraTicket: the
+    // props reach the browser whatever the page then shows.
     return {
       props: {
-        changeRequest: JSON.parse(JSON.stringify(result)),
+        changeRequest: JSON.parse(
+          JSON.stringify(changeRequestFor(subjectOf(session), result))
+        ),
         jiraUrl: jiraUrl,
       },
     }

@@ -34,11 +34,13 @@ const destData = {
 }
 
 // A non-null draft keeps NEXT enabled on IDENTIFY without editing the form, and an
-// unchanged destUri keeps isDestUriAccepted from making a round trip. jiraId is null
-// on a draft, which is what the confirmation poll compares against.
+// unchanged destUri keeps isDestUriAccepted from making a round trip. The
+// confirmation poll compares the record's requestedAt with this one's.
 const draftData = {
   id: 42,
   jiraId: null,
+  isDraft: true,
+  requestedAt: '2026-10-19T12:00:00.000Z',
   requestedBy: 'someone@example.com',
   scheduledAt: '2026-10-20T12:00:00.000Z',
   requested: { ...destData },
@@ -428,14 +430,18 @@ describe('EditConnection change request submission (IGDD-3566)', () => {
   })
 
   describe('the console confirms the outcome of a slow submission', () => {
-    it('reports a confirmed success when the record gains a ticket', async () => {
+    it('reports a confirmed success when a new change request is recorded', async () => {
       submitResponder = () => Promise.resolve(jsonResponse(504))
       const schedule = await renderAtScheduleStep()
 
       fireEvent.click(schedule)
       await screen.findByRole('button', { name: /CHECKING/i })
 
-      lookupRecord = { jiraId: 'FAKE-7' }
+      lookupRecord = {
+        jiraId: 'FAKE-7',
+        isDraft: false,
+        requestedAt: '2026-10-20T12:00:00.000Z',
+      }
       await runConfirmWindow(4000)
 
       expect(latestAlert().level).toBe('success')
@@ -445,10 +451,36 @@ describe('EditConnection change request submission (IGDD-3566)', () => {
       expect(push).toHaveBeenCalledWith('/manageconnections')
     })
 
+    it('confirms without the ticket id, which roles without canViewJiraTicket never get', async () => {
+      submitResponder = () => Promise.resolve(jsonResponse(504))
+      const schedule = await renderAtScheduleStep()
+
+      fireEvent.click(schedule)
+      await screen.findByRole('button', { name: /CHECKING/i })
+
+      lookupRecord = { isDraft: false, requestedAt: '2026-10-20T12:00:00.000Z' }
+      await runConfirmWindow(4000)
+
+      expect(latestAlert().level).toBe('success')
+      expect(push).toHaveBeenCalledWith('/manageconnections')
+    })
+
+    it('does not read a draft saved again as a success', async () => {
+      submitResponder = () => Promise.resolve(jsonResponse(504))
+      const schedule = await renderAtScheduleStep()
+
+      fireEvent.click(schedule)
+      lookupRecord = { isDraft: true, requestedAt: '2026-10-20T12:00:00.000Z' }
+      await runConfirmWindow()
+
+      expect(latestAlert().level).toBe('warning')
+      expect(push).not.toHaveBeenCalled()
+    })
+
     it('does not read a change request that already existed as a success', async () => {
-      // The user reached the form with a ticket already on the record.
-      draft = { ...draftData, jiraId: 'FAKE-1' }
-      lookupRecord = { jiraId: 'FAKE-1' }
+      // The user reached the form with a change request already on the record.
+      draft = { ...draftData, jiraId: 'FAKE-1', isDraft: false }
+      lookupRecord = { ...draft }
       submitResponder = () => Promise.resolve(jsonResponse(504))
       const schedule = await renderAtScheduleStep()
 

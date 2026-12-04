@@ -2,7 +2,14 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { Page } from '@playwright/test'
 import { callApi } from '../helpers/dpopFetch'
-import { ApiProbe, DestinationKind, DestinationState, PageDataProbe, UiProbe } from './matrix'
+import {
+  ApiProbe,
+  DestinationKind,
+  DestinationState,
+  PageDataProbe,
+  ResponseDataProbe,
+  UiProbe,
+} from './matrix'
 import { Outcome } from './evaluate'
 import { Reach } from './roles'
 
@@ -45,7 +52,7 @@ export interface Destination {
 const key = (d: Destination) => `${d.typeId}/${d.destId}`
 
 /** Fill `{dest}` (`<typeId>/<destId>`), `{typeId}` and `{destId}`, for API and UI probes alike. */
-const fillDest = (s: string, dest: Destination) =>
+export const fillDest = (s: string, dest: Destination) =>
   s
     .replaceAll('{dest}', key(dest))
     .replaceAll('{typeId}', String(dest.typeId))
@@ -382,25 +389,65 @@ export async function observePage(page: Page, url: string): Promise<Observation>
  * reads the server-rendered `__NEXT_DATA__` script, which is what any
  * signed-in browser receives, whatever the page then shows.
  */
-export async function observePageData(page: Page, probe: PageDataProbe): Promise<Observation> {
-  const decided = await navigate(page, probe.page)
+export async function observePageData(
+  page: Page,
+  probe: PageDataProbe,
+  dest?: Destination
+): Promise<Observation> {
+  const decided = await navigate(page, dest ? fillDest(probe.page, dest) : probe.page)
   if (decided) return decided
   // The payload is in the HTML already, but the next API probe runs on this
   // page: until the app has installed its DPoP fetch wrapper, those calls go
   // out without a proof and the middleware redirects them to sign-in.
   await page.waitForLoadState('networkidle', IDLE_WAIT).catch(() => {})
-  const size = await page.evaluate((prop) => {
-    const json = document.getElementById('__NEXT_DATA__')?.textContent
-    if (!json) return -1
-    const value = JSON.parse(json)?.props?.pageProps?.[prop]
-    if (value === null || value === undefined) return 0
-    const text = JSON.stringify(value)
-    return text === '{}' || text === '[]' || text === '""' ? 0 : text.length
-  }, probe.prop)
-  if (size < 0) return { error: 'the page sent no __NEXT_DATA__ payload' }
+  const json = await page.evaluate(() => document.getElementById('__NEXT_DATA__')?.textContent)
+  if (!json) return { error: 'the page sent no __NEXT_DATA__ payload' }
+  const size = sizeAt(JSON.parse(json)?.props?.pageProps, probe.prop)
   return size > 0
     ? { observed: 'allowed', detail: `payload carries ${probe.prop} (${size} bytes)` }
     : { observed: 'denied', detail: `payload has no ${probe.prop}` }
+}
+
+/**
+ * The JSON size of the value at a dotted `path` in `data`: 0 when it is
+ * missing or empty.
+ */
+export function sizeAt(data: unknown, path: string): number {
+  const value = path
+    .split('.')
+    .reduce<unknown>((at, key) => (at && typeof at === 'object' ? (at as Record<string, unknown>)[key] : undefined), data)
+  if (value === null || value === undefined) return 0
+  const text = JSON.stringify(value)
+  return text === '{}' || text === '[]' || text === '""' ? 0 : text.length
+}
+
+/**
+ * GET a route and report whether its body carries `probe.field`. Its gate's
+ * refusal is a denial too; any other failure decides nothing.
+ */
+export async function observeResponseData(
+  page: Page,
+  probe: ResponseDataProbe,
+  dest: Destination
+): Promise<Observation & { target: string }> {
+  const url = fillDest(probe.path, dest)
+  const target = `GET ${url} .${probe.field}`
+  let res
+  try {
+    res = await callApi(page, 'GET', url)
+  } catch (e) {
+    return { target, error: `request failed: ${(e as Error).message}` }
+  }
+  if (res.status === 401) {
+    const session = await sessionOf(page).catch(() => undefined)
+    if (!session?.signedIn) return { target, error: 'HTTP 401 and the session has ended' }
+  }
+  if (res.status === probe.refusal) return { target, observed: 'denied', detail: `HTTP ${res.status}` }
+  if (res.status !== 200) return { target, error: `HTTP ${res.status}: the route did not answer` }
+  const size = sizeAt(res.body, probe.field)
+  return size > 0
+    ? { target, observed: 'allowed', detail: `response carries ${probe.field}` }
+    : { target, observed: 'denied', detail: `response has no ${probe.field}` }
 }
 
 /** The fallback `src/pages/_error.tsx` renders, also for a crashed component. */

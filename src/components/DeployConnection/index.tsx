@@ -18,11 +18,7 @@ interface DeployConnectionProps {
 }
 
 interface ChangeRequestStatusData {
-  fields: {
-    status: {
-      name: string
-    }
-  }
+  status: string | null
 }
 
 const DeployConnection: React.FC<DeployConnectionProps> = (props) => {
@@ -34,14 +30,18 @@ const DeployConnection: React.FC<DeployConnectionProps> = (props) => {
     error: changerequestStatusError,
     isLoading: changerequestStatusLoading,
   } = useSWR<ChangeRequestStatusData>(
-    changeRequest ? `/api/changerequeststatus/${changeRequest.jiraId}` : null
+    // By destination: the ticket id is not sent to every role that may view
+    // the change request, so the server looks the ticket up itself.
+    changeRequest
+      ? `/api/changerequeststatus/${changeRequest.destType.typeId}/${changeRequest.destId}`
+      : null
   )
 
   if (changerequestStatusError)
     throw new Error(changerequestStatusError.message)
   if (changerequestStatusLoading) return <div>loading...</div>
 
-  const status = changerequestStatusData.fields.status.name
+  const status = changerequestStatusData.status
 
   return (
     <>

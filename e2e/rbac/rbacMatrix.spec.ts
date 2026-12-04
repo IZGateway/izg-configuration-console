@@ -54,6 +54,7 @@ import {
   Observation,
   ProbeContext,
   SessionInfo,
+  fillDest,
   foreignDestination,
   jurisdictionsOf,
   listedDestinations,
@@ -61,6 +62,7 @@ import {
   observeApi,
   observePage,
   observePageData,
+  observeResponseData,
   observeUi,
   reachableDestinations,
   resolveDestination,
@@ -112,12 +114,30 @@ async function evaluateRow(
   }
 
   for (const probe of row.pageData ?? []) {
-    const target = `${probe.page} pageProps.${probe.prop}`
     // A prop the page no longer sends must be absent for every role, so a
     // role's known gap must not turn it coming back into a KNOWN_GAP.
     const dataExpected = probe.noLongerSent ? 'denied' : expected
-    const check = toCheck('data', target, dataExpected, await observePageData(page, probe))
+    const picked = probe.state ? uiDestination(ctx.listed, probe.state) : undefined
+    if (picked && 'skip' in picked) {
+      const target = `${probe.page} pageProps.${probe.prop}`
+      checks.push({ layer: 'data', target, expected: dataExpected, status: 'SKIPPED', detail: picked.skip })
+      continue
+    }
+    const dest = picked && 'dest' in picked ? picked.dest : undefined
+    const target = `${dest ? fillDest(probe.page, dest) : probe.page} pageProps.${probe.prop}`
+    const check = toCheck('data', target, dataExpected, await observePageData(page, probe, dest))
     checks.push(probe.noLongerSent ? { ...check, everyRole: true } : check)
+  }
+
+  for (const probe of row.responseData ?? []) {
+    const picked = uiDestination(ctx.listed, probe.state)
+    if ('skip' in picked) {
+      const target = `GET ${probe.path} .${probe.field}`
+      checks.push({ layer: 'data', target, expected, status: 'SKIPPED', detail: picked.skip })
+      continue
+    }
+    const obs = await observeResponseData(page, probe, picked.dest)
+    checks.push(toCheck('data', obs.target, expected, obs))
   }
 
   // A jurisdiction role's destination list must hold only the jurisdictions
@@ -273,7 +293,10 @@ async function runColumn(
     own: own[0],
     foreign: foreignDestination(own, cache),
     outOfClaim: listed.filter((d) => !claimed(d.destId)),
-    listed: MATRIX.some((r) => r.ui?.length) ? await listedDestinations(page) : [],
+    // Every probe that needs a destination in a given state picks it from here.
+    listed: MATRIX.some((r) => r.ui?.length || r.responseData?.length || r.pageData?.some((p) => p.state))
+      ? await listedDestinations(page)
+      : [],
     ownJurisdiction: jurisdictions.find((j) => role.reach === 'all' || claimed(j.prefix)),
     foreignJurisdiction: role.reach === 'all' ? undefined : jurisdictions.find((j) => !claimed(j.prefix)),
     // An empty list (the route failed) proves nothing, so the check runs.

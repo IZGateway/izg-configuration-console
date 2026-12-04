@@ -45,13 +45,12 @@ test('Navigation panel has expected links', async () => {
     .toHaveAttribute('href', '/manageconnections')
   await expect.soft(manageConnectionsLink).toBeVisible()
 
-  const apiLink = navPanel.locator('xpath=//a[@href="/api-doc"]')
-  await expect.soft(apiLink).toHaveAttribute('href', '/api-doc')
-  // Icon buttons: the name is the aria-label (also the tooltip), not text.
-  await expect.soft(apiLink).toHaveAccessibleName('Swagger API')
-
-  const swaggerButton = navPanel.getByRole('link', { name: 'Swagger API' })
-  await expect.soft(swaggerButton).toBeVisible()
+  // This spec signs in as IZG Operations, which has no Swagger link: the
+  // target matrix gives the API doc to IZG Security (IGDD-3853). The link
+  // itself is checked in apiDocAccess.spec.ts.
+  await expect
+    .soft(navPanel.locator('xpath=//a[@href="/api-doc"]'))
+    .toHaveCount(0)
 
   const logoutLink = navPanel.locator('#logout')
   await expect.soft(logoutLink).toHaveAccessibleName('Log Out')

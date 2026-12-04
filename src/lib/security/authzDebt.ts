@@ -105,7 +105,9 @@ export const AUTHZ_DEBT: AuthzDebt[] = [
       'protect-connection-pages-and-endpoints (PR #771 review, Anusha): two different tests for ' +
       'two different audiences share this route - testing configured/live settings ' +
       '(test.canRunConnectionTest, view-or-edit tier) vs testing unsaved draft content, present as ' +
-      '`values` in the body (edit.canRunDraftConnectionTest, edit-only). Which capability applies ' +
+      '`values` in the body (edit.canRunDraftConnectionTest, edit-only). Testing a pending change ' +
+      "request's settings (`configuration: 'deploy'`) is a third, gated on " +
+      'changerequest.canRunHealthCheck (IGDD-3853). Which capability applies ' +
       'depends on the request body, which no declarative `capability`/`scope` can express ahead of ' +
       'time, same shape as changerequest/[...slug].ts DELETE above.',
   },

@@ -140,19 +140,24 @@ test.describe('Create Change Request: a slow or failed submit (IGDD-3566)', () =
     expect(renderLoopWarnings).toEqual([])
   })
 
-  test('reports a confirmed success when the record gains the ticket after a 504', async () => {
+  test('reports a confirmed success when a new change request is recorded after a 504', async () => {
     await page.route(SUBMIT_URL, async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
 
       // Stub the lookup only once the submit has failed. The page reads this same
       // endpoint through SWR to load the draft, so an earlier stub would change
-      // the ticket that the confirmation compares against, and the console would
-      // report an uncertain outcome instead of a confirmed one.
+      // the record that the confirmation compares against, and the console would
+      // report an uncertain outcome instead of a confirmed one. A submitted
+      // record written now is what a real submit leaves behind.
       await page.route(LOOKUP_URL, (lookup) =>
         lookup.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ destId, jiraId: 'CCT-9999' }),
+          body: JSON.stringify({
+            destId,
+            isDraft: false,
+            requestedAt: new Date().toISOString(),
+          }),
         })
       )
 
