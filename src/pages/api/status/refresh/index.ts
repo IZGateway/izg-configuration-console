@@ -14,12 +14,12 @@ import {
  *     description: >
  *       Signals a configured hub environment, or every configured hub when no
  *       destinationTypeId is provided, to reload its configuration from the
- *       database. Operations/admin users only.
+ *       database. Requires the adminoperations.canRefreshHubDatabase capability.
  *     responses:
  *       200:
  *         description: OK.
  *       403:
- *         description: Forbidden (non-admin).
+ *         description: Forbidden (caller's role lacks the required capability).
  */
 const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   if (req.method !== 'POST') {
@@ -77,9 +77,9 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// 'checkAdmin' stays alongside the capability for now, so removing the
-// isAdmin axis later is a pure subtraction rather than a re-gating.
-export default withMiddleware(
-  { capability: { page: 'adminoperations', capability: 'canRefreshHubDatabase' } },
-  'checkAdmin'
-)(handler)
+// Authorized by the matrix capability alone. IGDD-3547 dropped a second,
+// Okta-group check that the matrix could not see, which refused roles granted
+// canRefreshHubDatabase.
+export default withMiddleware({
+  capability: { page: 'adminoperations', capability: 'canRefreshHubDatabase' },
+})(handler)

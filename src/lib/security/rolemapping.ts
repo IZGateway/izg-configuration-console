@@ -12,6 +12,8 @@
  *     `CDC CISO`) had no entry in the access matrix. They could be selected at
  *     login and then resolve to no permissions — and worse, displace a role that
  *     would have worked. Only roles that exist in the matrix can be named now.
+ *     `IZG Program` gained a matrix entry and rejoined the mapping in IGDD-3547;
+ *     `CDC Program` and `CDC CISO` were retired in IGDD-3501.
  *  2. Group names were matched exactly and case-sensitively, so an Okta group
  *     called `IZG-Operations` silently granted nothing, indistinguishable from
  *     the group not existing. Names are normalized now.
@@ -25,8 +27,11 @@
 
 /** Roles CC understands. Every value here must have an `accessLevel` entry. */
 export type CcRole =
+  | 'IZG Security'
   | 'IZG Operations'
   | 'IZG Support'
+  | 'IZG Program'
+  | 'Jurisdiction Security'
   | 'Jurisdiction Operations'
   | 'Jurisdiction Support'
   | 'Sender Operations'
@@ -38,12 +43,21 @@ export type CcRole =
  * a union across all held roles, so precedence no longer decides what a user can
  * do. It only makes `session.user.roles` stable for logs and display, and makes
  * `Decision.grantedBy` deterministic when more than one role would allow an
- * action. Kept in the same order the old `roles.ts` used, minus the three
- * unmapped entries, so nothing about existing output order changes.
+ * action. Kept in the same order the old `roles.ts` used, minus the two
+ * roles retired in IGDD-3501, so nothing about
+ * existing output order changes. `IZG Security` (IGDD-3498) goes first, matching
+ * the target matrix's column order. A user already in the `IZG Security` Okta
+ * group gains the role on their next session callback, and where they also hold
+ * another role that allows an action, `Decision.grantedBy` names IZG Security
+ * from then on. `Jurisdiction Security` (IGDD-3500) goes ahead of the other
+ * jurisdiction roles for the same reason, after the global ones.
  */
 export const ROLE_PRECEDENCE: CcRole[] = [
+  'IZG Security',
   'IZG Operations',
   'IZG Support',
+  'IZG Program',
+  'Jurisdiction Security',
   'Jurisdiction Operations',
   'Jurisdiction Support',
   'Sender Operations',
@@ -59,8 +73,12 @@ export const ROLE_PRECEDENCE: CcRole[] = [
  * that should grant several roles at once); it is not exercised yet.
  */
 const GROUP_ROLE_MAPPING: Record<string, CcRole[]> = {
+  // IGDD-3498. Official Okta group name, confirmed on IGDD-3600.
+  'IZG Security': ['IZG Security'],
   'IZG Operations': ['IZG Operations'],
   'IZG Support': ['IZG Support'],
+  // IGDD-3500. Okta group created under this name on IGDD-3600.
+  'Jurisdiction Security': ['Jurisdiction Security'],
   'Jurisdiction Operations': ['Jurisdiction Operations'],
   'Jurisdiction Support': ['Jurisdiction Support'],
   // [CONFIRM] Exact Okta group name with the Okta administrator (see
@@ -68,6 +86,9 @@ const GROUP_ROLE_MAPPING: Record<string, CcRole[]> = {
   // tolerates capitalization/punctuation choices, so confirming this later is
   // not a breaking change.
   'Sender Operations': ['Sender Operations'],
+  // IGDD-3547. Okta group name confirmed via live dev testing on IGDD-3600
+  // (resolves correctly as 'IZG Program').
+  'IZG Program': ['IZG Program'],
 }
 
 /**

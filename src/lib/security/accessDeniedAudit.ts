@@ -22,9 +22,8 @@ export interface AccessDeniedEvent {
    * The capability that was missing, **dotted and page-qualified** —
    * `'accesscontrol.canViewAccessControl'`.
    *
-   * A bare capability name is genuinely ambiguous: `canViewChangeRequest`
-   * exists on both the `manageconnections` and `history` blocks, and
-   * `canRunConnectionTest` on both `manageconnections` and `test`. Without the
+   * A bare capability name is genuinely ambiguous: `canRunConnectionTest`
+   * exists on both the `manageconnections` and `test` blocks. Without the
    * page an operator cannot tell which grant would have allowed the request.
    */
   permission?: string
@@ -40,7 +39,9 @@ export interface AccessDeniedEvent {
    * different page blocks, so the accompanying `page` would be arbitrary too.
    */
   permissionAnyOf?: string[]
+  /** The resolved destination, for a REQUIRES_DESTINATION_SCOPE denial whose scope is a real destination id. */
   destId?: string
+  /** Same shape as `destId`, but for `apikeys.*` denials, whose resolved scope is a jurisdiction prefix, not a destination id (IGDD-3549). */
   jurisdictionId?: string
   /**
    * Which enforcement point refused (IGDD-3472). Optional, so the five

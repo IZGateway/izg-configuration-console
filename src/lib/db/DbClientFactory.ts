@@ -7,7 +7,6 @@ import { DestinationType } from '../type/DestinationType'
 import { OrganizationRecord } from '../type/OrganizationRecord'
 import { DenyListItem } from '../type/DenyList'
 import { AccessGroupRecord } from '../type/AccessGroupRecord'
-import { SenderRecord } from '../type/SenderRecord'
 import { AllowedUser } from '../type/AllowedUser'
 import { AllowedUserAudit } from '../type/AllowedUserAudit'
 import {
@@ -96,6 +95,12 @@ class EncryptedRepository implements DbClient {
     destTypeId: number
   ) => Promise<DestinationAudit[]>
   deleteDestinationChangeRequest!: (id: number) => Promise<boolean>
+  // Passed through unwrapped: it never reads or writes a password.
+  updateDestinationChangeRequestSchedule!: (
+    id: number,
+    schedule: { scheduledAt: Date; isAsap: boolean; requestedBy: string }
+  ) => Promise<boolean>
+  getChangeRequestId!: (destId: string, destType: number) => number
   fetchDestinationChangeRequestById!: (
     id: number
   ) => Promise<DestinationChangeRequest>
@@ -109,7 +114,7 @@ class EncryptedRepository implements DbClient {
     principal: string
   ) => Promise<AllowedUser>
   fetchAllowedUsersByDestination!: (
-    isAdmin: boolean,
+    hasGlobalReach: boolean,
     destinations: Array<string>
   ) => Promise<AllowedUser[]>
   deleteAllowedUser!: (
@@ -171,6 +176,9 @@ class EncryptedRepository implements DbClient {
     this.repository = repository
     this.deleteDestinationChangeRequest =
       repository.deleteDestinationChangeRequest.bind(repository)
+    this.updateDestinationChangeRequestSchedule =
+      repository.updateDestinationChangeRequestSchedule.bind(repository)
+    this.getChangeRequestId = repository.getChangeRequestId.bind(repository)
     this.fetchAllDestinations = repository.fetchAllDestinations.bind(repository)
     this.fetchDestinationAuditHistory =
       repository.fetchDestinationAuditHistory.bind(repository)
@@ -225,7 +233,7 @@ class EncryptedRepository implements DbClient {
     return destPassword !== crPassword
   }
   async upsertDestinationChangeRequest(
-    changeRequestData: DestinationChangeRequest
+    changeRequestData: Omit<DestinationChangeRequest, 'id'> & { id?: number }
   ): Promise<DestinationChangeRequest> {
     // Encrypt password if present
     const dataCopy = { ...changeRequestData }
@@ -288,11 +296,11 @@ class EncryptedRepository implements DbClient {
   }
 
   async fetchLoggedInUsersDestinations(
-    isAdmin: boolean,
+    hasGlobalReach: boolean,
     jurisdictions: Array<string>
   ): Promise<Destination[]> {
     const results = await this.repository.fetchLoggedInUsersDestinations(
-      isAdmin,
+      hasGlobalReach,
       jurisdictions
     )
     for (const dest of results) {
@@ -308,11 +316,6 @@ class EncryptedRepository implements DbClient {
     if (result && typeof result === 'string') {
       return await decryptWithRetries(result)
     }
-    return result
-  }
-
-  async fetchSenderData(): Promise<SenderRecord> {
-    const result = await this.repository.fetchSenderData()
     return result
   }
 

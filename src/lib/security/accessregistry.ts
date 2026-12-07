@@ -85,13 +85,20 @@ export function requiresGlobalTenancy(ref: CapabilityRef): boolean {
  * filtered to **one destination per request**.
  *
  * Holding one of these means "may act on a destination you reach", never "may
- * act on every destination". So an API route that declares one must also name
- * which destination the request acts on, through `scope` on its `RouteAuthz`
+ * act on every destination" — for a route whose declaration names which
+ * destination the request acts on, through `scope` on its `RouteAuthz`
  * declaration; the route enforcer then decides that destination per role with
- * `can()`. A declaration with **no** `scope` fails closed: only a role that
- * reaches every jurisdiction passes. Forgetting the scope on a new route
- * therefore locks scoped roles out instead of handing them every
- * jurisdiction's data. Raised by review on PR #756.
+ * `can()`. A `scope` that is declared but resolves nothing for a given
+ * request fails closed: only a role that reaches every jurisdiction passes.
+ * That is the safety net for a malformed or unexpected request shape, not a
+ * ceiling on the capability's possible declarations — raised by review on PR
+ * #756.
+ *
+ * A declaration with **no** `scope` property at all is different, and
+ * deliberate (IGDD-3549): it means this particular route's data path does not
+ * narrow to one destination (e.g. it lists everything the caller reaches and
+ * filters afterward), so the capability alone governs, any jurisdiction. See
+ * `decideRouteCapability`'s `hasScope` parameter.
  *
  * Read by the route enforcer only. The page gate and the nav decide page
  * entry, which is not a data path, through `decideCapability`, so JO/JS still
@@ -102,6 +109,29 @@ export function requiresGlobalTenancy(ref: CapabilityRef): boolean {
  */
 export const REQUIRES_DESTINATION_SCOPE: ReadonlyArray<CapabilityRef> = [
   { page: 'console', capability: 'canViewConsole' },
+  // Added by protect-connection-pages-and-endpoints (IGDD-3545, IGDD-3548).
+  { page: 'history', capability: 'canViewConnectionInfo' },
+  { page: 'history', capability: 'canViewChangeHistory' },
+  { page: 'history', capability: 'canViewHubStatusHistory' },
+  { page: 'test', capability: 'canRunConnectionTest' },
+  { page: 'manageconnections', capability: 'canResetCircuitBreaker' },
+  { page: 'manageconnections', capability: 'canScheduleMaintainance' },
+  { page: 'edit', capability: 'canCreateChangeRequest' },
+  { page: 'changerequest', capability: 'canRescheduleRequest' },
+  { page: 'changerequest', capability: 'canCancelRequest' },
+  { page: 'changerequest', capability: 'canViewDetails' },
+  { page: 'onboarding', capability: 'canManageSenders' },
+  // Added by declare-api-key-endpoint-permissions (IGDD-3549). canListApiKeys
+  // is the one capability declared both ways: scoped on domains.ts (one
+  // jurisdiction named in the request) and capability-only on apikeys/
+  // index.ts GET and apikeysaudit/index.ts GET (a list, row-filtered to the
+  // caller's reach afterward) — see the `hasScope` parameter on
+  // `decideRouteCapability` below.
+  { page: 'apikeys', capability: 'canListApiKeys' },
+  { page: 'apikeys', capability: 'canCreateApiKey' },
+  { page: 'apikeys', capability: 'canRenewApiKey' },
+  { page: 'apikeys', capability: 'canRevokeApiKey' },
+  { page: 'apikeys', capability: 'canCancelApiKey' },
 ]
 
 /** True if `ref`'s API data path must be scoped to one destination per request. */
@@ -125,7 +155,11 @@ const roleHasGlobalTenancy = (role: CcRole): boolean =>
   hasGlobalTenancy({ roles: [role], jurisdictions: [] })
 
 /**
- * Decide one `CapabilityRef`, with the tenancy guard applied **per role**.
+ * Which single held role grants `ref`, if any. `decideCapability` is just
+ * "is this defined?" on top of this — factored out (IGDD-3549) so a caller
+ * that needs to know *which* role, not just whether one exists (an audit
+ * trail question, see `grantingRoleForRoute`), shares the same reasoning
+ * rather than re-deriving an approximation.
  *
  * The rule this enforces is `∃r: (holds(r) ∧ reach(r))` — one role must supply
  * both halves. Never `(∃r: holds) ∧ (∃r: reach)`, which is what evaluating
@@ -144,13 +178,13 @@ const roleHasGlobalTenancy = (role: CcRole): boolean =>
  * holding the capability, which may be a scoped one even when a later global
  * role would legitimately allow the request.
  */
-export function decideCapability(
+function findGrantingRole(
   subject: AuthzSubject,
   ref: CapabilityRef,
   isGlobal: (role: CcRole) => boolean = roleHasGlobalTenancy
-): boolean {
+): CcRole | undefined {
   const needsGlobal = requiresGlobalTenancy(ref)
-  return subject.roles.some((role) => {
+  return subject.roles.find((role) => {
     if (needsGlobal && !isGlobal(role)) return false
     return can(
       { ...subject, roles: [role] },
@@ -164,30 +198,72 @@ export function decideCapability(
   })
 }
 
+/** Decide one `CapabilityRef`, with the tenancy guard applied per role — see `findGrantingRole`. */
+export function decideCapability(
+  subject: AuthzSubject,
+  ref: CapabilityRef,
+  isGlobal: (role: CcRole) => boolean = roleHasGlobalTenancy
+): boolean {
+  return findGrantingRole(subject, ref, isGlobal) !== undefined
+}
+
 /**
  * Decide one `CapabilityRef` for an **API route**: `decideCapability`, plus the
  * `REQUIRES_DESTINATION_SCOPE` rule.
  *
  * For a destination-scoped capability, `scope` is the destination the request
- * acts on, as the route's declaration extracted it:
- *  - given: `can()` for that destination, which is role-local — one role must
- *    hold the capability AND reach the destination.
- *  - absent (no `scope` declared, or the request names none): only a role that
- *    holds the capability AND reaches every jurisdiction passes.
+ * acts on, as the route's declaration extracted it, and `hasScope` says
+ * whether the route declared a `scope` extractor at all (IGDD-3549) —
+ * independent of whether that extractor resolved anything:
+ *  - `scope` given: `can()` for that destination, which is role-local — one
+ *    role must hold the capability AND reach the destination.
+ *  - `scope` undefined, `hasScope` true (declared, but this request named none):
+ *    only a role that holds the capability AND reaches every jurisdiction
+ *    passes. The safety net for a malformed or unexpected request shape.
+ *  - `scope` null: the named destination did not resolve, so no role passes.
+ *  - `hasScope` false (no `scope` declared at all): the destination-scope
+ *    rule does not apply to this declaration — decided by `decideCapability`
+ *    alone, same as a capability outside `REQUIRES_DESTINATION_SCOPE`. Lets
+ *    the same capability be destination-scoped on one route (a single
+ *    credential/connection) and capability-only on another (a list the route
+ *    itself row-filters to the caller's reach afterward), without splitting
+ *    it into two capability names.
  *
- * Every other capability is `decideCapability` unchanged, and `scope` is
- * ignored for it.
+ * Every other capability is `decideCapability` unchanged, and `scope`/
+ * `hasScope` are ignored for it. `hasScope` defaults to `true` so any caller
+ * that omits it keeps today's behavior (a missing `scope` value fails closed).
  */
 export function decideRouteCapability(
   subject: AuthzSubject,
   ref: CapabilityRef,
-  scope?: string
+  scope?: string | null,
+  hasScope = true
 ): boolean {
-  if (!requiresDestinationScope(ref)) return decideCapability(subject, ref)
+  return grantingRoleForRoute(subject, ref, scope, hasScope) !== undefined
+}
+
+/**
+ * Which single role authorized a route decision, if any — the same question
+ * `decideRouteCapability` answers as a boolean. Exported (IGDD-3549) for a
+ * handler that needs to record *which* role granted a mutating action on an
+ * audit trail (e.g. "which role let this caller revoke this API key?"). The
+ * route enforcer stashes this on the request context when it allows a
+ * request, so handlers read it from there rather than re-deciding — see
+ * `enforceRouteAuthz` in `api-middleware-helper.ts`.
+ */
+export function grantingRoleForRoute(
+  subject: AuthzSubject,
+  ref: CapabilityRef,
+  scope?: string | null,
+  hasScope = true
+): CcRole | undefined {
+  if (!requiresDestinationScope(ref)) return findGrantingRole(subject, ref)
+  if (scope === null) return undefined
   if (scope) {
-    return can(subject, ref.page, ref.capability as never, scope).allowed
+    return can(subject, ref.page, ref.capability as never, scope).grantedBy
   }
-  return subject.roles.some(
+  if (!hasScope) return findGrantingRole(subject, ref)
+  return subject.roles.find(
     (role) =>
       roleHasGlobalTenancy(role) &&
       can(
@@ -203,20 +279,20 @@ export function decideRouteCapability(
  * The capability that gates entry to each page.
  *
  * Exists so the server-side page gate and the navigation-visibility predicate
- * cannot resolve to different flags. That drift is live today: `Home` shows the
- * "OUR API" button to `isOperationsRole` (IZG Operations **and** IZG Support)
- * while `AdminGuard` admits IZG Operations only, so IZG Support sees a link to
- * a page that rejects them. Eleven lines makes that unrepresentable.
+ * cannot resolve to different flags. Before IGDD-3472 they did: `Home` showed
+ * the "OUR API" button to IZG Operations **and** IZG Support while `AdminGuard`
+ * admitted IZG Operations only, so IZG Support saw a link to a page that
+ * rejected them. Eleven lines makes that unrepresentable.
  *
  * The mapped type over `PageKey` means **adding a page key without an entry
  * capability is a compile error**, and naming a capability that does not exist
  * on that page's block is too.
  *
- * Listing a page here does **not** gate it. `edit`, `history`, `test` and
- * `changerequest` appear only because the mapped type requires every key; their
- * page files do not call `withPageAccess`, so they carry an `AUTHZ_DEBT` row of
- * kind `ungated-page`. Their entries are inert until someone adds the gate, at
- * which point the capability is already agreed.
+ * Listing a page here does **not** gate it on its own — that's `withPageAccess`
+ * calling it. `api-doc` is the one entry still inert: it carries an
+ * `AUTHZ_DEBT` row of kind `ungated-page` because it structurally cannot be
+ * SSR-gated (see that row's note), not because the capability isn't agreed.
+ * Every other `PageKey` here is gated by its own page file.
  */
 export const PAGE_ENTRY: { [K in PageKey]: keyof PageControls[K] } = {
   manageconnections: 'canViewConnections',
@@ -232,13 +308,45 @@ export const PAGE_ENTRY: { [K in PageKey]: keyof PageControls[K] } = {
   changerequest: 'canViewDetails',
 }
 
-/** The `CapabilityRef` that gates entry to `page`. */
-export function entryCapabilityOf<P extends PageKey>(page: P): CapabilityRef {
-  return { page, capability: PAGE_ENTRY[page] } as CapabilityRef
+/**
+ * Routes gated on **another page's block** with a stricter entry capability.
+ *
+ * Empty since IGDD-3645. Its one row was `/passwordencryption` (IGDD-3498),
+ * which shared the `adminoperations` block but was entered on
+ * `canManagePasswordEncryption`; that page was deleted as a duplicate of the
+ * Admin Operations password card. The mechanism stays for the next route that
+ * needs a stricter entry than the block it shares.
+ *
+ * Lives here, beside `PAGE_ENTRY`, for the same reason `PAGE_ENTRY` does: the
+ * page gate and `canEnterPage` both read it, so a link to one of these routes
+ * and the route itself run the same decision. An override passed at the page
+ * instead was invisible to `canEnterPage`. Raised by review on PR #767.
+ *
+ * A key here must not also be a `PageKey` (it would shadow that page's
+ * `PAGE_ENTRY`), and it must equal the key derived from its route, as a
+ * `PageKey` must. `accessregistry.test.ts` asserts both.
+ */
+export const ROUTE_ENTRY = {} as const satisfies Record<string, CapabilityRef>
+
+/** A key the page gate and `canEnterPage` accept: a matrix page or a `ROUTE_ENTRY` route. */
+export type GatedRoute = PageKey | keyof typeof ROUTE_ENTRY
+
+const isRouteEntryKey = (key: GatedRoute): key is keyof typeof ROUTE_ENTRY =>
+  Object.prototype.hasOwnProperty.call(ROUTE_ENTRY, key)
+
+/**
+ * The `CapabilityRef` that gates entry to `key`: its `ROUTE_ENTRY` row, else
+ * `PAGE_ENTRY[key]`. The one place a key becomes an entry `CapabilityRef`, so
+ * the page gate and `canEnterPage` cannot build it differently.
+ */
+export function entryCapabilityOf(key: GatedRoute): CapabilityRef {
+  if (isRouteEntryKey(key)) return ROUTE_ENTRY[key]
+  return { page: key, capability: PAGE_ENTRY[key] } as CapabilityRef
 }
 
 /**
- * Is this page's entry capability held by any of these roles?
+ * Is this page's (or `ROUTE_ENTRY` route's) entry capability held by any of
+ * these roles?
  *
  * The navigation-visibility predicate — what decides whether a nav link or a
  * landing-page button renders. It lives here, beside `PAGE_ENTRY` and
@@ -246,8 +354,8 @@ export function entryCapabilityOf<P extends PageKey>(page: P): CapabilityRef {
  * written: it is a pure authorization question with no JSX, and while it lived
  * in the menu module any other surface needing it had to import the whole menu
  * (as `Home` did) or re-implement the check — and re-implementation is exactly
- * how the `AdminGuard` / `isOperationsRole` divergence this change removes came
- * about. Raised by review on PR #700.
+ * how the `AdminGuard` / `isOperationsRole` divergence removed by IGDD-3472
+ * came about. Raised by review on PR #700.
  *
  * It routes through `decideCapability`, so a link and the page it points at run
  * the *same* decision, tenancy guard included. Reading `accessLevel` directly —
@@ -262,7 +370,7 @@ export function entryCapabilityOf<P extends PageKey>(page: P): CapabilityRef {
  * short-circuits on it before the prefix list is consulted.
  */
 export function canEnterPage(
-  page: PageKey,
+  page: GatedRoute,
   roles: string[] | undefined
 ): boolean {
   const subject: AuthzSubject = {

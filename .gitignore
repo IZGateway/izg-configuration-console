@@ -1,5 +1,8 @@
 /.next
 
+# API spec built by `npm run build` (IGDD-3550)
+/generated
+
 # Swap the comments on the following lines if you don't wish to use zero-installs
 # Documentation here: https://yarnpkg.com/features/zero-installs
 #!.yarn/cache
@@ -40,6 +43,8 @@ docker-compose.override.yml
 .env.test
 test-results
 playwright-report
+playwright-report-rbac
+rbac-report
 /docker/
 
 # Claude Code agent worktrees (nested repo checkouts, not source content)

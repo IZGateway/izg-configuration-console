@@ -38,6 +38,46 @@ describe('group name normalization', () => {
   ])('resolves %p to the Sender Operations role', (groupName) => {
     expect(rolesFromGroups([groupName])).toEqual(['Sender Operations'])
   })
+
+  it.each([
+    'IZG Program',
+    'izg program',
+    'IZG-Program',
+    '  IZG_PROGRAM  ',
+  ])('resolves %p to the IZG Program role', (groupName) => {
+    expect(rolesFromGroups([groupName])).toEqual(['IZG Program'])
+  })
+
+  it.each([
+    'IZG Security',
+    'izg security',
+    'izg-security',
+    '  IZG_SECURITY  ',
+  ])('resolves %p to the IZG Security role', (groupName) => {
+    expect(rolesFromGroups([groupName])).toEqual(['IZG Security'])
+  })
+
+  it('holds IZG Security alongside another recognized group, Security first', () => {
+    expect(rolesFromGroups(['IZG Operations', 'IZG Security'])).toEqual([
+      'IZG Security',
+      'IZG Operations',
+    ])
+  })
+
+  it.each([
+    'Jurisdiction Security',
+    'jurisdiction security',
+    'jurisdiction-security',
+    '  JURISDICTION_SECURITY  ',
+  ])('resolves %p to the Jurisdiction Security role', (groupName) => {
+    expect(rolesFromGroups([groupName])).toEqual(['Jurisdiction Security'])
+  })
+
+  it('holds Jurisdiction Security alongside Jurisdiction Operations, Security first', () => {
+    expect(
+      rolesFromGroups(['Jurisdiction Operations', 'Jurisdiction Security'])
+    ).toEqual(['Jurisdiction Security', 'Jurisdiction Operations'])
+  })
 })
 
 describe('tolerant claim shapes', () => {
@@ -170,10 +210,10 @@ describe('role resolution', () => {
   })
 
   it('ignores unmapped groups without displacing a working role', () => {
-    expect(rolesFromGroups(['CDC Program', 'Jurisdiction Operations'])).toEqual([
+    expect(rolesFromGroups(['Unmapped Group', 'Jurisdiction Operations'])).toEqual([
       'Jurisdiction Operations',
     ])
-    expect(rolesFromGroups(['IZG Program', 'CDC CISO'])).toEqual([])
+    expect(rolesFromGroups(['IZG Program', 'Another Unmapped Group'])).toEqual(['IZG Program'])
   })
 
   it('returns [] for a user in no recognized group', () => {

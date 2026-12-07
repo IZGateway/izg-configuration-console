@@ -4,6 +4,7 @@
 import accessLevel from './accesslevel'
 import type { PageKey } from './accesslevel'
 import { ANY_JURISDICTION, can, mergePageAccess, hasGlobalTenancy } from './policy'
+import type { JurisdictionScope } from './policy'
 import { ROLE_PRECEDENCE, type CcRole } from './rolemapping'
 import type { AuthzSubject } from './authzsubject'
 import {
@@ -21,9 +22,15 @@ const subject = (roles: CcRole[], jurisdictions: string[] = []): AuthzSubject =>
 
 describe('policy: single-role behaviour is unchanged', () => {
   it.each<[CcRole, boolean]>([
-    ['IZG Operations', true],
+    // IZG Operations narrowed off apikeys.* entirely (IGDD-3549) — IZG
+    // Security is the global role with full access now.
+    ['IZG Operations', false],
+    ['IZG Security', true],
     ['IZG Support', false],
-    ['Jurisdiction Operations', true],
+    // API key management moved from Jurisdiction Operations to Jurisdiction
+    // Security (IGDD-3500).
+    ['Jurisdiction Security', true],
+    ['Jurisdiction Operations', false],
     ['Jurisdiction Support', false],
   ])('%s canListApiKeys === %s', (role, expected) => {
     const s = subject([role], ['az'])
@@ -31,21 +38,21 @@ describe('policy: single-role behaviour is unchanged', () => {
   })
 
   it('global roles reach any jurisdiction; scoped roles only their own', () => {
-    expect(can(subject(['IZG Operations']), 'apikeys', 'canListApiKeys', 'vha').allowed).toBe(true)
+    expect(can(subject(['IZG Security']), 'apikeys', 'canListApiKeys', 'vha').allowed).toBe(true)
     expect(
-      can(subject(['Jurisdiction Operations'], ['az']), 'apikeys', 'canListApiKeys', 'az').allowed
+      can(subject(['Jurisdiction Security'], ['az']), 'apikeys', 'canListApiKeys', 'az').allowed
     ).toBe(true)
     expect(
-      can(subject(['Jurisdiction Operations'], ['az']), 'apikeys', 'canListApiKeys', 'vha').allowed
+      can(subject(['Jurisdiction Security'], ['az']), 'apikeys', 'canListApiKeys', 'vha').allowed
     ).toBe(false)
   })
 })
 
 describe('policy: THE escalation guard (permission and reach must come from one role)', () => {
   // IZG Support has globalTenancy but no apikeys permissions.
-  // Jurisdiction Operations has apikeys permissions but is scoped to `az`.
+  // Jurisdiction Security has apikeys permissions but is scoped to `az`.
   // Naively unioning the halves would grant listing over EVERY jurisdiction.
-  const mixed = subject(['IZG Support', 'Jurisdiction Operations'], ['az'])
+  const mixed = subject(['IZG Support', 'Jurisdiction Security'], ['az'])
 
   it('allows the scoped role only within its own jurisdiction', () => {
     expect(can(mixed, 'apikeys', 'canListApiKeys', 'az').allowed).toBe(true)
@@ -59,7 +66,7 @@ describe('policy: THE escalation guard (permission and reach must come from one 
 
   it('attributes the decision to the role that actually granted it', () => {
     expect(can(mixed, 'apikeys', 'canListApiKeys', 'az').grantedBy).toBe(
-      'Jurisdiction Operations'
+      'Jurisdiction Security'
     )
   })
 
@@ -72,14 +79,14 @@ describe('policy: THE escalation guard (permission and reach must come from one 
 
 describe('policy: prefix matching is exact, never substring', () => {
   // Real data contains both `az` (Arizona) and `azova` (a sender org).
-  const arizona = subject(['Jurisdiction Operations'], ['az'])
+  const arizona = subject(['Jurisdiction Security'], ['az'])
 
   it('az must not match azova', () => {
     expect(can(arizona, 'apikeys', 'canListApiKeys', 'azova').allowed).toBe(false)
   })
 
   it('azova must not match az', () => {
-    const azova = subject(['Jurisdiction Operations'], ['azova'])
+    const azova = subject(['Jurisdiction Security'], ['azova'])
     expect(can(azova, 'apikeys', 'canListApiKeys', 'az').allowed).toBe(false)
   })
 
@@ -89,8 +96,8 @@ describe('policy: prefix matching is exact, never substring', () => {
 })
 
 describe('policy: union grants what neither role alone would', () => {
-  it('Jurisdiction Support + Jurisdiction Operations gets the latter permissions', () => {
-    const s = subject(['Jurisdiction Support', 'Jurisdiction Operations'], ['az'])
+  it('Jurisdiction Support + Jurisdiction Security gets the latter permissions', () => {
+    const s = subject(['Jurisdiction Support', 'Jurisdiction Security'], ['az'])
     expect(can(s, 'apikeys', 'canRevokeApiKey', 'az').allowed).toBe(true)
   })
 
@@ -99,7 +106,7 @@ describe('policy: union grants what neither role alone would', () => {
     expect(supportOnly.canListApiKeys).toBeFalsy()
 
     const both = mergePageAccess(
-      subject(['Jurisdiction Support', 'Jurisdiction Operations']),
+      subject(['Jurisdiction Support', 'Jurisdiction Security']),
       'apikeys'
     )
     expect(both.canListApiKeys).toBe(true)
@@ -133,7 +140,7 @@ describe('policy: Sender Operations is scoped to its own organization', () => {
 })
 
 describe('policy: THE escalation guard generalizes to Sender Operations', () => {
-  // Mirrors the IZG Support + Jurisdiction Operations case above, but with the
+  // Mirrors the IZG Support + Jurisdiction Security case above, but with the
   // sender role as the scoped, permission-granting half.
   const mixed = subject(['IZG Support', 'Sender Operations'], ['vha'])
 
@@ -151,11 +158,224 @@ describe('policy: THE escalation guard generalizes to Sender Operations', () => 
 })
 
 describe('policy: union with Sender Operations keeps each role scoped independently', () => {
-  it('Jurisdiction Operations + Sender Operations reaches both, and only both', () => {
-    const s = subject(['Jurisdiction Operations', 'Sender Operations'], ['az', 'vha'])
+  it('Jurisdiction Security + Sender Operations reaches both, and only both', () => {
+    const s = subject(['Jurisdiction Security', 'Sender Operations'], ['az', 'vha'])
     expect(can(s, 'apikeys', 'canListApiKeys', 'az').allowed).toBe(true)
     expect(can(s, 'apikeys', 'canListApiKeys', 'vha').allowed).toBe(true)
     expect(can(s, 'apikeys', 'canListApiKeys', 'md').allowed).toBe(false)
+  })
+})
+
+describe('policy: IZG Program gets exactly what the target matrix grants it (IGDD-3547)', () => {
+  const program = subject(['IZG Program'], ['az'])
+
+  it('has global reach', () => {
+    expect(hasGlobalTenancy(program)).toBe(true)
+  })
+
+  it('can view, test and operate on connections, but not edit them', () => {
+    const access = mergePageAccess(program, 'manageconnections')
+    expect(access.canViewConnections).toBe(true)
+    expect(access.canRunConnectionTest).toBe(true)
+    expect(access.canScheduleMaintainance).toBe(true)
+    expect(access.canResetCircuitBreaker).toBe(true)
+    expect(access.canEditConnection).toBeFalsy()
+  })
+
+  // Deliberately false despite the matrix showing ✓ on the Manage Connections
+  // summary cells: both flags double as the visibility switch for a link into
+  // /history and /changerequest, and IZG Program's "History — all view
+  // flags" / "Change Request — view details" rows are both "—". Granting the
+  // summary flag without the detail-page flag renders a button that always
+  // Access-Denies — see the comment in _IZGProgramAccess.ts.
+  it('does not get a dead link to History or Change Request from Manage Connections', () => {
+    const access = mergePageAccess(program, 'manageconnections')
+    expect(access.canViewHistory).toBeFalsy()
+    expect(access.canViewChangeRequest).toBeFalsy()
+  })
+
+  it('can run the standalone connection test', () => {
+    expect(mergePageAccess(program, 'test').canRunConnectionTest).toBe(true)
+  })
+
+  it('can view onboarding senders but not manage them', () => {
+    const access = mergePageAccess(program, 'onboarding')
+    expect(access.canViewOnboarding).toBe(true)
+    expect(access.canManageSenders).toBeFalsy()
+  })
+
+  it('holds the hub-wide admin reset/refresh capabilities, but not password encryption or admin log search', () => {
+    const access = mergePageAccess(program, 'adminoperations')
+    expect(access.canViewAdminOperations).toBe(true)
+    expect(access.canResetHubCircuitBreakers).toBe(true)
+    expect(access.canRefreshHubDatabase).toBe(true)
+    expect(access.canManagePasswordEncryption).toBeFalsy()
+    expect(mergePageAccess(program, 'console').canViewConsole).toBeFalsy()
+  })
+
+  it('has no access to edit, change request, history, apikeys, access control or the API doc', () => {
+    expect(mergePageAccess(program, 'edit').canChangeCredentials).toBeFalsy()
+    expect(mergePageAccess(program, 'changerequest').canViewDetails).toBeFalsy()
+    expect(mergePageAccess(program, 'history').canViewChangeHistory).toBeFalsy()
+    expect(mergePageAccess(program, 'apikeys').canListApiKeys).toBeFalsy()
+    expect(mergePageAccess(program, 'accesscontrol').canViewAccessControl).toBeFalsy()
+    expect(mergePageAccess(program, 'api-doc').canViewApiDoc).toBeFalsy()
+  })
+})
+
+describe('policy: Jurisdiction Security gets exactly what the target matrix grants it (IGDD-3500)', () => {
+  const security = subject(['Jurisdiction Security'], ['az'])
+
+  it('is scoped to its own jurisdictions', () => {
+    expect(hasGlobalTenancy(security)).toBe(false)
+    expect(can(security, 'apikeys', 'canCreateApiKey', 'az').allowed).toBe(true)
+    expect(can(security, 'apikeys', 'canCreateApiKey', 'ma').allowed).toBe(false)
+  })
+
+  it('holds the full API key lifecycle within its own jurisdiction', () => {
+    for (const capability of [
+      'canListApiKeys',
+      'canCreateApiKey',
+      'canRevokeApiKey',
+      'canRenewApiKey',
+      'canCancelApiKey',
+    ] as const) {
+      expect({ capability, allowed: can(security, 'apikeys', capability, 'az').allowed }).toEqual({
+        capability,
+        allowed: true,
+      })
+    }
+  })
+
+  // Everything Jurisdiction Operations holds except Admin Log Search, plus
+  // approving a change request: compared flag by flag, so a grant added to
+  // either role later shows up here as a decision to make.
+  it('holds what Jurisdiction Operations does, except Admin Log Search, plus API keys and approve', () => {
+    const pages = Object.keys(accessLevel['Jurisdiction Security']).filter(
+      (k) => k !== 'globalTenancy'
+    ) as PageKey[]
+    const differences = pages.flatMap((page) =>
+      Object.keys(accessLevel['Jurisdiction Security'][page])
+        .filter(
+          (flag) =>
+            accessLevel['Jurisdiction Security'][page][flag] !==
+            accessLevel['Jurisdiction Operations'][page][flag]
+        )
+        .map((flag) => `${page}.${flag}: ${accessLevel['Jurisdiction Security'][page][flag]}`)
+    )
+    expect(differences.sort()).toEqual([
+      'apikeys.canCancelApiKey: true',
+      'apikeys.canCreateApiKey: true',
+      'apikeys.canListApiKeys: true',
+      'apikeys.canRenewApiKey: true',
+      'apikeys.canRevokeApiKey: true',
+      'console.canViewConsole: false',
+      'edit.canApproveChangeRequest: true',
+    ])
+  })
+})
+
+describe('policy: Jurisdiction Operations is narrowed off API keys and approve (IGDD-3500)', () => {
+  const operations = subject(['Jurisdiction Operations'], ['az'])
+
+  it('holds no API key capability, not even for its own jurisdiction', () => {
+    const access = mergePageAccess(operations, 'apikeys')
+    expect(Object.values(access).some(Boolean)).toBe(false)
+    expect(can(operations, 'apikeys', 'canCreateApiKey', 'az').allowed).toBe(false)
+  })
+
+  it('cannot approve a change request', () => {
+    expect(can(operations, 'edit', 'canApproveChangeRequest', 'az').allowed).toBe(false)
+  })
+
+  it('keeps everything else it held, including editing connections in its own jurisdiction', () => {
+    expect(can(operations, 'edit', 'canChangeCredentials', 'az').allowed).toBe(true)
+    expect(can(operations, 'onboarding', 'canManageSenders', 'az').allowed).toBe(true)
+    expect(can(operations, 'console', 'canViewConsole', 'az').allowed).toBe(true)
+  })
+})
+
+describe('policy: API key and approve holders follow the target matrix (IGDD-3500)', () => {
+  const holders = (page: PageKey, capability: string) =>
+    ROLE_PRECEDENCE.filter(
+      (role) => can(subject([role], ['az']), page, capability as never, 'az').allowed
+    )
+
+  // Sender Operations keeps its keys until it is retired in code; its Okta
+  // group is already gone (IGDD-3600).
+  it('only the Security roles and Sender Operations manage API keys', () => {
+    expect(holders('apikeys', 'canCreateApiKey')).toEqual([
+      'IZG Security',
+      'Jurisdiction Security',
+      'Sender Operations',
+    ])
+  })
+
+  it('only the Security roles approve a change request', () => {
+    expect(holders('edit', 'canApproveChangeRequest')).toEqual([
+      'IZG Security',
+      'Jurisdiction Security',
+    ])
+  })
+})
+
+describe('policy: IZG Security holds every capability, everywhere (IGDD-3498)', () => {
+  const security = subject(['IZG Security'])
+
+  it('has global reach', () => {
+    expect(hasGlobalTenancy(security)).toBe(true)
+  })
+
+  // Enumerated from another role's blocks rather than from IZG Security's own,
+  // so a flag missing from _IZGSecurityAccess.ts is caught. The block-shape
+  // drift test keeps every role's flag set identical.
+  const EVERY_CAPABILITY = Object.entries(accessLevel['IZG Operations'])
+    .filter(([page]) => page !== 'globalTenancy')
+    .flatMap(([page, block]) =>
+      Object.keys(block as object).map((capability) => ({ page, capability }))
+    )
+
+  it.each(EVERY_CAPABILITY)('holds $page.$capability in any jurisdiction', (ref) => {
+    expect(
+      can(security, ref.page as PageKey, ref.capability as never, ANY_JURISDICTION).allowed
+    ).toBe(true)
+    expect(can(security, ref.page as PageKey, ref.capability as never, 'vha').allowed).toBe(true)
+  })
+})
+
+describe('policy: IZG Support gets the hub-wide corrective actions (IGDD-3498)', () => {
+  const support = subject(['IZG Support'], ['az'])
+
+  it('can reach Admin Operations, reset hub circuit breakers and refresh the hub database', () => {
+    const access = mergePageAccess(support, 'adminoperations')
+    expect(access.canViewAdminOperations).toBe(true)
+    expect(access.canResetHubCircuitBreakers).toBe(true)
+    expect(access.canRefreshHubDatabase).toBe(true)
+  })
+
+  // Target matrix v13: the per-connection reset, maintenance scheduling and
+  // the change request's Jira link, for any destination (global reach).
+  it.each([
+    ['manageconnections', 'canResetCircuitBreaker'],
+    ['manageconnections', 'canScheduleMaintainance'],
+    ['changerequest', 'canViewJiraTicket'],
+  ] as const)('holds %s.%s in any jurisdiction', (page, capability) => {
+    for (const jurisdiction of ['az', 'ny', ANY_JURISDICTION] as JurisdictionScope[]) {
+      expect({
+        jurisdiction,
+        allowed: can(support, page, capability as never, jurisdiction).allowed,
+      }).toEqual({ jurisdiction, allowed: true })
+    }
+  })
+
+  it('does not get password encryption, Access Control or the API doc', () => {
+    expect(mergePageAccess(support, 'adminoperations').canManagePasswordEncryption).toBeFalsy()
+    const accessControl = mergePageAccess(support, 'accesscontrol')
+    expect(accessControl.canViewAccessControl).toBeFalsy()
+    expect(accessControl.canManageAccessGroups).toBeFalsy()
+    expect(accessControl.canManageDenyList).toBeFalsy()
+    expect(accessControl.canManageAdsFileTypes).toBeFalsy()
+    expect(mergePageAccess(support, 'api-doc').canViewApiDoc).toBeFalsy()
   })
 })
 
@@ -169,7 +389,7 @@ describe('policy: deny by default', () => {
   })
 
   it('a scoped role with no jurisdictions reaches nothing', () => {
-    const s = subject(['Jurisdiction Operations'], [])
+    const s = subject(['Jurisdiction Security'], [])
     expect(can(s, 'apikeys', 'canListApiKeys', 'az').allowed).toBe(false)
   })
 })
@@ -199,22 +419,39 @@ const ADMIN_CAPABILITIES: CapabilityRef[] = [
   { page: 'adminoperations', capability: 'canManagePasswordEncryption' },
   { page: 'adminoperations', capability: 'canResetHubCircuitBreakers' },
   { page: 'adminoperations', capability: 'canRefreshHubDatabase' },
+  { page: 'adminoperations', capability: 'canViewDeepHealthCheckDetail' },
   { page: 'console', capability: 'canViewConsole' },
   { page: 'api-doc', capability: 'canViewApiDoc' },
 ]
 
+// IZG Support left this list in IGDD-3498, when it gained the hub-wide Admin
+// Operations capabilities; its admin grants are asserted in their own block.
 const NON_OPERATIONS_ROLES: CcRole[] = [
-  'IZG Support',
+  'Jurisdiction Security',
   'Jurisdiction Operations',
   'Jurisdiction Support',
   'Sender Operations',
 ]
 
-describe('IGDD-3472 seeds: the admin capabilities reproduce today access exactly', () => {
-  // The seed values must grant precisely what `isAdmin` grants today and no
-  // more. If this table ever needs editing, the change is granting or removing
+// The two capabilities target matrix v13 takes from IZG Operations (IGDD-3498).
+const NARROWED_FROM_OPERATIONS: CapabilityRef[] = [
+  { page: 'accesscontrol', capability: 'canManageAccessGroups' },
+  { page: 'adminoperations', capability: 'canManagePasswordEncryption' },
+]
+const isNarrowed = (ref: CapabilityRef) =>
+  NARROWED_FROM_OPERATIONS.some(
+    (n) => n.page === ref.page && n.capability === ref.capability
+  )
+
+describe('admin capability holders follow the ratified matrix (IGDD-3472, IGDD-3498)', () => {
+  // If either table ever needs editing, the change is granting or removing
   // access and must be reviewed as such.
-  it.each(ADMIN_CAPABILITIES)(
+  it.each(ADMIN_CAPABILITIES)('IZG Security holds $page.$capability', (ref) => {
+    const s = subject(['IZG Security'])
+    expect(can(s, ref.page, ref.capability as never, ANY_JURISDICTION).allowed).toBe(true)
+  })
+
+  it.each(ADMIN_CAPABILITIES.filter((ref) => !isNarrowed(ref)))(
     'IZG Operations holds $page.$capability',
     (ref) => {
       const s = subject(['IZG Operations'])
@@ -224,13 +461,48 @@ describe('IGDD-3472 seeds: the admin capabilities reproduce today access exactly
     }
   )
 
+  it.each(NARROWED_FROM_OPERATIONS)(
+    'IZG Operations does not hold $page.$capability (target matrix v13)',
+    (ref) => {
+      const s = subject(['IZG Operations'])
+      expect(can(s, ref.page, ref.capability as never, ANY_JURISDICTION).allowed).toBe(
+        false
+      )
+    }
+  )
+
+  it('IZG Operations cannot approve a change request (target matrix v13)', () => {
+    const s = subject(['IZG Operations'])
+    expect(can(s, 'edit', 'canApproveChangeRequest', ANY_JURISDICTION).allowed).toBe(false)
+  })
+
+  it('only IZG Security holds password encryption', () => {
+    const holders = ROLE_PRECEDENCE.filter(
+      (role) =>
+        can(subject([role]), 'adminoperations', 'canManagePasswordEncryption', ANY_JURISDICTION)
+          .allowed
+    )
+    expect(holders).toEqual(['IZG Security'])
+  })
+
+  // IGDD-3552: replaced Okta OPERATIONS_GROUP membership (`isAdmin`). IZG
+  // Operations keeps it and IZG Security holds every capability. The route
+  // skips DPoP, so a wider grant needs that fixed first (see
+  // _IZGOperationsAccess.ts).
+  it('the deep health check detail is held by IZG Operations and IZG Security only', () => {
+    const holders = ROLE_PRECEDENCE.filter(
+      (role) =>
+        can(subject([role]), 'adminoperations', 'canViewDeepHealthCheckDetail', ANY_JURISDICTION)
+          .allowed
+    )
+    expect(holders.sort()).toEqual(['IZG Operations', 'IZG Security'])
+  })
+
   // console.canViewConsole (Admin Log Search) is the one admin-tier grant
-  // outside IZG Operations: IZG Support (IGDD-3170) and, own jurisdiction
-  // only, Jurisdiction Operations and Jurisdiction Support (IGDD-3474, target
-  // matrix v11). Every other admin flag is still checked for every
-  // non-operations role.
+  // these roles hold: own jurisdiction only, Jurisdiction Operations and
+  // Jurisdiction Support (IGDD-3474, target matrix v11). Every other admin
+  // flag is still checked for every role in the list.
   const CONSOLE_HOLDERS: CcRole[] = [
-    'IZG Support',
     'Jurisdiction Operations',
     'Jurisdiction Support',
   ]

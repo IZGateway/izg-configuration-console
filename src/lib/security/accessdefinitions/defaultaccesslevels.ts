@@ -51,7 +51,6 @@ const defaultChangeRequestPageAccessControl: ChangeRequestPageAccessControl = {
 }
 
 const defaultHistoryPageAccessControl: HistoryPageAccessControl = {
-  canViewChangeRequest: false,
   canViewConnectionInfo: false,
   canViewConnectionInfoDetails: false,
   canViewHubStatusHistory: false,
@@ -80,6 +79,7 @@ const defaultAdminOperationsPageAccessControl: AdminOperationsPageAccessControl 
     canManagePasswordEncryption: false,
     canResetHubCircuitBreakers: false,
     canRefreshHubDatabase: false,
+    canViewDeepHealthCheckDetail: false,
   }
 
 const defaultConsolePageAccessControl: ConsolePageAccessControl = {

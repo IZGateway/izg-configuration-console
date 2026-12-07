@@ -52,89 +52,6 @@ describe('withMiddleware request context population (IGDD-2223)', () => {
   })
 })
 
-describe('RBAC rejection audit logging', () => {
-  afterEach(() => {
-    jest.restoreAllMocks()
-  })
-
-  it('logs a structured AccessDenied event when checkAdmin rejects a non-admin caller', async () => {
-    ;(getServerSession as jest.Mock).mockResolvedValue({
-      user: { email: 'nonadmin@example.com', role: 'Jurisdiction Operations', isAdmin: false },
-    })
-    ;(getToken as jest.Mock).mockResolvedValue({ sub: '00uXYZ' })
-    const warnSpy = jest.spyOn(logger, 'warn')
-
-    const handler = jest.fn()
-    // checkAdmin still runs alongside the capability on the two status routes;
-    // the capability is granted here so the assertion isolates checkAdmin.
-    const wrapped = withMiddleware(
-      { capability: { page: 'adminoperations', capability: 'canResetHubCircuitBreakers' } },
-      'checkAdmin'
-    )(handler)
-
-    const req: any = {
-      url: '/api/status/reset',
-      method: 'POST',
-      headers: {},
-      socket: { remoteAddress: '203.0.113.7' },
-      query: {},
-    }
-    const res: any = { status: jest.fn(() => res), json: jest.fn(), send: jest.fn() }
-
-    await wrapped(req, res)
-
-    expect(handler).not.toHaveBeenCalled()
-    expect(res.status).toHaveBeenCalledWith(403)
-
-    const deniedCall: any = warnSpy.mock.calls.find(
-      (call: any) => call[1]?.eventType === 'AccessDenied'
-    )
-    expect(deniedCall).toBeDefined()
-  })
-
-  it('logs a structured AccessDenied event when checkAccessToDestId rejects an out-of-jurisdiction caller', async () => {
-    ;(getServerSession as jest.Mock).mockResolvedValue({
-      user: {
-        email: 'jurops@example.com',
-        role: 'Jurisdiction Operations',
-        jurisdictions: ['ainq'],
-      },
-    })
-    ;(getToken as jest.Mock).mockResolvedValue({ sub: '00uABC' })
-    const warnSpy = jest.spyOn(logger, 'warn')
-
-    const handler = jest.fn()
-    const wrapped = withMiddleware(
-      { inHandler: 'IGDD-3472: test fixture' },
-      'checkAccessToDestId'
-    )(handler)
-
-    const req: any = {
-      url: '/api/destinations/other-jurisdiction',
-      method: 'GET',
-      headers: {},
-      socket: { remoteAddress: '203.0.113.7' },
-      query: { id: 'other-jurisdiction' },
-    }
-    const res: any = { status: jest.fn(() => res), json: jest.fn(), send: jest.fn() }
-
-    await wrapped(req, res)
-
-    expect(handler).not.toHaveBeenCalled()
-    expect(res.status).toHaveBeenCalledWith(401)
-
-    const deniedCall: any = warnSpy.mock.calls.find(
-      (call: any) => call[1]?.eventType === 'AccessDenied'
-    )
-    expect(deniedCall).toBeDefined()
-    expect(deniedCall[1]).toMatchObject({
-      eventType: 'AccessDenied',
-      reason: 'caller has no access to destination',
-      destId: 'other-jurisdiction',
-    })
-  })
-})
-
 // ---------------------------------------------------------------------------
 // IGDD-3472 — enforceRouteAuthz
 // ---------------------------------------------------------------------------
@@ -210,7 +127,7 @@ describe('enforceRouteAuthz: capability rules', () => {
       deniedAt: 'api',
       page: 'adminoperations',
       // Page-qualified: a bare capability is ambiguous, since
-      // canViewChangeRequest exists on two page blocks.
+      // canRunConnectionTest exists on two page blocks.
       permission: 'adminoperations.canManagePasswordEncryption',
       // The ECS object, never a string, or Elastic rejects it (IGDD-3541).
       url: { path: '/api/rotatekey' },
@@ -220,13 +137,35 @@ describe('enforceRouteAuthz: capability rules', () => {
   })
 
   it('calls next() for an authorized caller', async () => {
-    signIn(['IZG Operations'])
+    signIn(['IZG Security'])
     const res = response()
     const handler = await run(ROTATEKEY, request('POST', '/api/rotatekey'), res)
 
     expect(handler).toHaveBeenCalled()
     expect(res.status).not.toHaveBeenCalledWith(403)
     expect(deniedEvent(warnSpy)).toHaveLength(0)
+  })
+
+  it('403s IZG Operations, which no longer holds password encryption (IGDD-3498)', async () => {
+    signIn(['IZG Operations'])
+    const res = response()
+    const handler = await run(ROTATEKEY, request('POST', '/api/rotatekey'), res)
+
+    expect(handler).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(deniedEvent(warnSpy)).toHaveLength(1)
+  })
+
+  // IGDD-3549 — a handler recording an audit trail's "which role authorized
+  // this?" reads it off the request context rather than re-deciding.
+  it('stashes the granting role on the request context for an allowed capability', async () => {
+    signIn(['IZG Security'])
+    let captured: string | undefined
+    const wrapped = withMiddleware(ROTATEKEY)(async () => {
+      captured = asyncRequestContext.getStore()?.grantedBy
+    })
+    await wrapped(request('POST', '/api/rotatekey'), response())
+    expect(captured).toBe('IZG Security')
   })
 })
 
@@ -367,11 +306,34 @@ describe('enforceRouteAuthz: destination-scoped capabilities', () => {
   }
   const post = (body: unknown) => ({ ...request('POST', '/api/console/metrics'), body })
 
-  it('canViewConsole is destination-scoped, and not also globally guarded', () => {
+  it('REQUIRES_DESTINATION_SCOPE names exactly the expected capabilities, none also globally guarded', () => {
     const { REQUIRES_DESTINATION_SCOPE, REQUIRES_GLOBAL_TENANCY } =
       require('../security/accessregistry')
     const key = (r: { page: string; capability: string }) => `${r.page}.${r.capability}`
-    expect(REQUIRES_DESTINATION_SCOPE.map(key)).toEqual(['console.canViewConsole'])
+    // console.canViewConsole predates this change; the next eleven were added
+    // by protect-connection-pages-and-endpoints (IGDD-3545/3548); the five
+    // apikeys.* entries by declare-api-key-endpoint-permissions (IGDD-3549).
+    expect(REQUIRES_DESTINATION_SCOPE.map(key).sort()).toEqual(
+      [
+        'console.canViewConsole',
+        'history.canViewConnectionInfo',
+        'history.canViewChangeHistory',
+        'history.canViewHubStatusHistory',
+        'test.canRunConnectionTest',
+        'manageconnections.canResetCircuitBreaker',
+        'manageconnections.canScheduleMaintainance',
+        'edit.canCreateChangeRequest',
+        'changerequest.canRescheduleRequest',
+        'changerequest.canCancelRequest',
+        'changerequest.canViewDetails',
+        'onboarding.canManageSenders',
+        'apikeys.canListApiKeys',
+        'apikeys.canCreateApiKey',
+        'apikeys.canRenewApiKey',
+        'apikeys.canRevokeApiKey',
+        'apikeys.canCancelApiKey',
+      ].sort()
+    )
     const guarded = new Set(REQUIRES_GLOBAL_TENANCY.map(key))
     expect(REQUIRES_DESTINATION_SCOPE.map(key).filter((k: string) => guarded.has(k))).toEqual([])
   })
@@ -420,28 +382,16 @@ describe('enforceRouteAuthz: destination-scoped capabilities', () => {
     expect(deniedEvent(warnSpy)[0][1].reason).toBe('insufficient role for route access')
   })
 
-  // The review concern: a future route that declares the capability and
-  // forgets the scope must lock scoped roles out, not hand them every
-  // jurisdiction.
-  describe('fails closed without a destination', () => {
-    it.each([
-      ['no scope declared', { capability: CONSOLE } as RouteAuthz, { destId: 'az' }],
-      ['a scope that names nothing', SCOPED, {}],
-      [
-        'a scope that throws',
-        {
-          capability: CONSOLE,
-          scope: () => {
-            throw new Error('bad body')
-          },
-        } as RouteAuthz,
-        { destId: 'az' },
-      ],
-      ['a byMethod declaration', { byMethod: { POST: CONSOLE } } as RouteAuthz, { destId: 'az' }],
-    ])('%s: Jurisdiction Operations is refused', async (_label, authz, body) => {
+  // The review concern this guards: a route that DECLARES a `scope`
+  // extractor but it resolves nothing for a given request must lock scoped
+  // roles out, not hand them every jurisdiction. Omitting `scope` entirely is
+  // a different, deliberate declaration (IGDD-3549) — see the describe block
+  // below.
+  describe('fails closed when a declared scope resolves nothing', () => {
+    it('a scope that names nothing: Jurisdiction Operations is refused', async () => {
       signIn(['Jurisdiction Operations'], ['az'])
       const res = response()
-      const handler = await run(authz, post(body), res)
+      const handler = await run(SCOPED, post({}), res)
       expect(handler).not.toHaveBeenCalled()
       expect(res.status).toHaveBeenCalledWith(403)
       expect(deniedEvent(warnSpy)[0][1]).toMatchObject({
@@ -449,18 +399,120 @@ describe('enforceRouteAuthz: destination-scoped capabilities', () => {
       })
     })
 
-    it('no scope declared: a global-reach role still passes', async () => {
+    it('a global-reach role still passes', async () => {
       signIn(['IZG Operations'])
-      const handler = await run({ capability: CONSOLE }, post({}), response())
+      const handler = await run(SCOPED, post({}), response())
       expect(handler).toHaveBeenCalled()
     })
 
-    it('no scope declared: the denial says the destination is missing', async () => {
+    it('an unresolved destination denies even a global-reach role', async () => {
+      signIn(['IZG Operations'])
+      const res = response()
+      const handler = await run(
+        { capability: CONSOLE, scope: () => null },
+        post({ destId: 'missing' }),
+        res
+      )
+
+      expect(handler).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(403)
+      expect(deniedEvent(warnSpy)[0][1].reason).toBe('destination could not be resolved')
+    })
+
+    it('the denial says the destination is missing', async () => {
       signIn(['Jurisdiction Operations'], ['az'])
-      await run({ capability: CONSOLE }, post({ destId: 'az' }), response())
+      await run(SCOPED, post({}), response())
       expect(deniedEvent(warnSpy)[0][1].reason).toBe(
         'destination-scoped capability used without a destination'
       )
+    })
+  })
+
+  // IGDD-3549, review follow-up: a scope extractor that THROWS is an
+  // infrastructure failure, not a permission decision — it must not be
+  // silently folded into "fails closed" (403) above, or an outage becomes
+  // indistinguishable from a legitimate deny in the audit trail. 500, logged
+  // at error level, no AccessDenied event.
+  describe('a scope extractor that throws is an infrastructure failure, not a denial', () => {
+    let errorSpy: jest.SpyInstance
+    beforeEach(() => {
+      errorSpy = jest.spyOn(logger, 'error').mockImplementation(() => undefined as never)
+    })
+    afterEach(() => errorSpy.mockRestore())
+
+    const THROWING: RouteAuthz = {
+      capability: CONSOLE,
+      scope: () => {
+        throw new Error('bad body')
+      },
+    }
+
+    it('500s rather than 403ing', async () => {
+      signIn(['Jurisdiction Operations'], ['az'])
+      const res = response()
+      const handler = await run(THROWING, post({ destId: 'az' }), res)
+      expect(handler).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(500)
+    })
+
+    it('logs at error level and writes no AccessDenied event', async () => {
+      signIn(['Jurisdiction Operations'], ['az'])
+      await run(THROWING, post({ destId: 'az' }), response())
+      expect(errorSpy).toHaveBeenCalledWith(
+        'Route scope extractor failed',
+        expect.objectContaining({ errorMessage: 'bad body' })
+      )
+      expect(deniedEvent(warnSpy)).toHaveLength(0)
+    })
+
+    it('same treatment for a byMethod scope extractor', async () => {
+      signIn(['Jurisdiction Operations'], ['az'])
+      const res = response()
+      const handler = await run(
+        {
+          byMethod: {
+            POST: {
+              ...CONSOLE,
+              scope: () => {
+                throw new Error('bad body')
+              },
+            },
+          },
+        },
+        post({ destId: 'az' }),
+        res
+      )
+      expect(handler).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(500)
+    })
+  })
+
+  // IGDD-3549 — Decision 2: omitting `scope` entirely is not "forgetting" it;
+  // it is how a route declares "this capability alone governs here, any
+  // jurisdiction" (e.g. a list the route row-filters to the caller's reach
+  // afterward, rather than naming one destination up front).
+  describe('no scope extractor declared at all: capability alone governs', () => {
+    it.each([
+      ['top-level capability', { capability: CONSOLE } as RouteAuthz],
+      ['byMethod', { byMethod: { POST: CONSOLE } } as RouteAuthz],
+    ])('%s: a jurisdiction-scoped role holding the capability is admitted', async (_label, authz) => {
+      signIn(['Jurisdiction Operations'], ['az'])
+      const handler = await run(authz, post({}), response())
+      expect(handler).toHaveBeenCalled()
+    })
+
+    it('a role without the capability is still refused', async () => {
+      signIn(['Sender Operations'], ['azova'])
+      const res = response()
+      const handler = await run({ capability: CONSOLE }, post({}), res)
+      expect(handler).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(403)
+    })
+
+    it('a global-reach role is still admitted', async () => {
+      signIn(['IZG Operations'])
+      const handler = await run({ capability: CONSOLE }, post({}), response())
+      expect(handler).toHaveBeenCalled()
     })
   })
 
@@ -480,6 +532,38 @@ describe('enforceRouteAuthz: destination-scoped capabilities', () => {
     } finally {
       accessLevel['IZG Support'].console.canViewConsole = original
     }
+  })
+
+  // IGDD-3549 — `scope` may resolve asynchronously (e.g. a database lookup
+  // keyed by a value on the request), not only read a value already on `req`.
+  it('awaits an async scope extractor before deciding', async () => {
+    const ASYNC_SCOPED: RouteAuthz = {
+      capability: CONSOLE,
+      scope: async (req) => {
+        await Promise.resolve()
+        return (req.body as { destId?: string } | undefined)?.destId
+      },
+    }
+    signIn(['Jurisdiction Operations'], ['az'])
+    const handler = await run(ASYNC_SCOPED, post({ destId: 'az' }), response())
+    expect(handler).toHaveBeenCalled()
+  })
+
+  it('an async scope extractor that rejects is a 500, same as a sync throw', async () => {
+    const ASYNC_SCOPED: RouteAuthz = {
+      capability: CONSOLE,
+      scope: async () => {
+        await Promise.resolve()
+        throw new Error('db unavailable')
+      },
+    }
+    const errorSpy = jest.spyOn(logger, 'error').mockImplementation(() => undefined as never)
+    signIn(['Jurisdiction Operations'], ['az'])
+    const res = response()
+    const handler = await run(ASYNC_SCOPED, post({ destId: 'az' }), res)
+    expect(handler).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(500)
+    errorSpy.mockRestore()
   })
 
   it('ignores scope for a capability that is not destination-scoped', async () => {
@@ -534,6 +618,95 @@ describe('enforceRouteAuthz: byMethod', () => {
   })
 })
 
+// ---------------------------------------------------------------------------
+// protect-connection-pages-and-endpoints (IGDD-3545/3548) — byMethod gains
+// the same `scope` extractor as the top-level `capability` variant, plus a
+// per-method `{ inHandler }` escape for the one method whose destination id
+// isn't known without a database lookup the declaration site can't do.
+// ---------------------------------------------------------------------------
+
+describe('enforceRouteAuthz: byMethod with a scope extractor and a per-method inHandler escape', () => {
+  let warnSpy: jest.SpyInstance
+  beforeEach(() => {
+    warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => undefined as never)
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  // canCancelRequest: true for IZG/Jurisdiction Operations, false for every
+  // Support role and Sender Operations — a real discriminator, unlike
+  // canViewDetails, which almost every role holds.
+  const CANCEL_REQUEST = { page: 'changerequest', capability: 'canCancelRequest' } as const
+  const BY_METHOD: RouteAuthz = {
+    byMethod: {
+      GET: { ...CANCEL_REQUEST, scope: (req) => (req.query.slug as string[] | undefined)?.[1] },
+      DELETE: { inHandler: 'IGDD-3545/3548: test fixture, destination id needs a DB lookup' },
+    },
+  }
+  const slugReq = (method: string, destId: string) => {
+    const req = request(method, `/api/changerequest/1/${destId}`)
+    req.query = { slug: ['1', destId] }
+    return req
+  }
+
+  it('a byMethod entry with scope passes when one role grants both halves', async () => {
+    signIn(['Jurisdiction Operations'], ['az'])
+    const handler = await run(BY_METHOD, slugReq('GET', 'az'), response())
+    expect(handler).toHaveBeenCalled()
+  })
+
+  it('a byMethod entry with scope 403s a role that reaches the destination but lacks the capability', async () => {
+    signIn(['Jurisdiction Support'], ['az'])
+    const res = response()
+    const handler = await run(BY_METHOD, slugReq('GET', 'az'), res)
+    expect(handler).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(403)
+  })
+
+  it('a byMethod entry with scope 403s a role that holds the capability but not reach to this destination', async () => {
+    signIn(['Jurisdiction Operations'], ['az'])
+    const res = response()
+    const handler = await run(BY_METHOD, slugReq('GET', 'ma'), res)
+    expect(handler).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(403)
+  })
+
+  // Regression test: `deny()` used to read the top-level `scope` closure
+  // variable, which is never set for byMethod routes, so every byMethod
+  // reach-denial was mis-logged as "no destination named" with no destId,
+  // even when the per-method `scope` extractor had resolved one correctly.
+  it('a byMethod reach-denial logs the resolved destId and the correct reason', async () => {
+    signIn(['Jurisdiction Operations'], ['az'])
+    await run(BY_METHOD, slugReq('GET', 'ma'), response())
+
+    const events = deniedEvent(warnSpy)
+    expect(events).toHaveLength(1)
+    expect(events[0][1]).toMatchObject({
+      reason: 'Destination outside caller reach',
+      destId: 'ma',
+    })
+  })
+
+  it('a byMethod inHandler entry runs the handler for that method without a capability check', async () => {
+    signIn(['Sender Operations'], ['azova'])
+    const handler = await run(BY_METHOD, slugReq('DELETE', 'azova'), response())
+    expect(handler).toHaveBeenCalled()
+    expect(deniedEvent(warnSpy)).toHaveLength(0)
+  })
+
+  it('the two methods on one declaration are decided independently', async () => {
+    // Same caller, same declaration: GET is capability+scope gated and denies
+    // them; DELETE is inHandler and lets them through regardless.
+    signIn(['Sender Operations'], ['azova'])
+    const getRes = response()
+    const getHandler = await run(BY_METHOD, slugReq('GET', 'azova'), getRes)
+    expect(getHandler).not.toHaveBeenCalled()
+    expect(getRes.status).toHaveBeenCalledWith(403)
+
+    const deleteHandler = await run(BY_METHOD, slugReq('DELETE', 'azova'), response())
+    expect(deleteHandler).toHaveBeenCalled()
+  })
+})
+
 describe('enforceRouteAuthz: session, public and inHandler', () => {
   let warnSpy: jest.SpyInstance
   beforeEach(() => {
@@ -569,6 +742,50 @@ describe('enforceRouteAuthz: session, public and inHandler', () => {
     expect(handler).toHaveBeenCalled()
   })
 
+  describe('{ public, detail }', () => {
+    const DETAIL: RouteAuthz = {
+      public: 'load balancer probe with a fuller body for some callers',
+      detail: { page: 'adminoperations', capability: 'canViewDeepHealthCheckDetail' },
+    }
+    // What the handler would read, captured inside the request context.
+    const detailSeenBy = async (authz: RouteAuthz) => {
+      let seen: boolean | undefined
+      const handler = jest.fn(async () => {
+        seen = asyncRequestContext.getStore()?.detailGranted
+      })
+      await withMiddleware(authz)(handler)(request('GET', '/api/deephealthcheck'), response())
+      return { handler, seen }
+    }
+
+    it('decides detail true for a holder', async () => {
+      signIn(['IZG Operations'])
+      const { handler, seen } = await detailSeenBy(DETAIL)
+      expect(handler).toHaveBeenCalled()
+      expect(seen).toBe(true)
+    })
+
+    it('decides detail false for a signed-in caller without it, and still admits them', async () => {
+      signIn(['Jurisdiction Operations'], ['az'])
+      const { handler, seen } = await detailSeenBy(DETAIL)
+      expect(handler).toHaveBeenCalled()
+      expect(seen).toBe(false)
+      expect(deniedEvent(warnSpy)).toHaveLength(0)
+    })
+
+    it('decides detail false for an unauthenticated caller, and still admits them', async () => {
+      signIn(null)
+      const { handler, seen } = await detailSeenBy(DETAIL)
+      expect(handler).toHaveBeenCalled()
+      expect(seen).toBe(false)
+    })
+
+    it('leaves detail unset on a public route that declares none', async () => {
+      signIn(['IZG Operations'])
+      const { seen } = await detailSeenBy({ public: 'load balancer probe' })
+      expect(seen).toBeUndefined()
+    })
+  })
+
   it('{ inHandler } runs the handler without a capability check', async () => {
     signIn(['Sender Operations'], ['azova'])
     const handler = await run(
@@ -584,7 +801,7 @@ describe('enforceRouteAuthz: session, public and inHandler', () => {
 describe('a refused request always gets a response', () => {
   // Two instances of "resolves without responding" were found in this
   // change's scope — the middleware helper served as a route, and the deploy
-  // handler's unbalanced isAdmin conditional. Neither was caught by any
+  // handler's unbalanced inline admin conditional. Neither was caught by any
   // existing test, and both stall the caller with no audit record.
   it.each<[string, RouteAuthz, string, boolean]>([
     [

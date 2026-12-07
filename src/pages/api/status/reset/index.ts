@@ -31,7 +31,7 @@ import { regionsNotComplete } from '../../../../lib/utils/hubregionstatus'
  *           reports `complete`; a `partial` region returns 200 with
  *           `success: false` and a message naming the region.
  *       403:
- *         description: Forbidden (non-admin).
+ *         description: Forbidden (caller's role lacks the required capability).
  *       502:
  *         description: >
  *           No hub instance reset its circuit breakers. Returned when every
@@ -133,9 +133,9 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// 'checkAdmin' stays alongside the capability for now, so removing the
-// isAdmin axis later is a pure subtraction rather than a re-gating.
-export default withMiddleware(
-  { capability: { page: 'adminoperations', capability: 'canResetHubCircuitBreakers' } },
-  'checkAdmin'
-)(handler)
+// Authorized by the matrix capability alone. IGDD-3547 dropped a second,
+// Okta-group check that the matrix could not see, which refused roles granted
+// canResetHubCircuitBreakers.
+export default withMiddleware({
+  capability: { page: 'adminoperations', capability: 'canResetHubCircuitBreakers' },
+})(handler)

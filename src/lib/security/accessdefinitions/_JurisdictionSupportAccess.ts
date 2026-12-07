@@ -47,7 +47,6 @@ const JurisdictionSupportAccess: RoleAccess = {
   history: {
     ...defaultHistoryPageAccessControl,
     canViewChangeHistory: true,
-    canViewChangeRequest: true,
     canViewConnectionInfo: true,
     canViewConnectionInfoDetails: true,
     canViewHubStatusHistory: true,
@@ -67,9 +66,7 @@ const JurisdictionSupportAccess: RoleAccess = {
 
   // [PROVISIONAL — IGDD-3472] accesscontrol, adminoperations and api-doc are
   // denied outright. Spreading the all-false defaults and adding nothing is
-  // what makes that deny deliberate rather than incidental. These reproduce
-  // today's access exactly: those surfaces are `isAdmin`-gated and
-  // Jurisdiction Support is not in OPERATIONS_GROUP.
+  // what makes that deny deliberate rather than incidental.
   accesscontrol: {
     ...defaultAccessControlPageAccessControl,
   },

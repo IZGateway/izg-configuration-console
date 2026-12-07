@@ -18,8 +18,6 @@ declare module 'next-auth' {
        * logic. Read this through `subjectOf()` rather than directly.
        */
       roles: CcRole[]
-      /** Member of OPERATIONS_GROUP. Separate from `roles` — see api-middleware-helper checkAdmin. */
-      isAdmin: boolean
       /** Jurisdiction prefixes from the Okta userinfo claim, lowercased. */
       jurisdictions: string[]
     }

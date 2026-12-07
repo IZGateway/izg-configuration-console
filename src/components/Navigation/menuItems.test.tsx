@@ -52,6 +52,37 @@ describe('nav visibility: existing roles are unchanged', () => {
   })
 })
 
+// IGDD-3500: API Key Management moved from Jurisdiction Operations to
+// Jurisdiction Security; neither sees an admin item.
+describe('nav visibility: Jurisdiction Security and Jurisdiction Operations', () => {
+  it('Jurisdiction Security sees Manage Connections, Onboarding Senders and API Key Management', () => {
+    const roles = ['Jurisdiction Security']
+    expect(item('Manage Connections').isVisible?.(roles)).toBe(true)
+    expect(item('Onboarding Senders').isVisible?.(roles)).toBe(true)
+    expect(item('API Key Management').isVisible?.(roles, enabledSession)).toBe(true)
+    for (const label of ['Admin Operations', 'Access Control', 'Console']) {
+      expect({ label, visible: item(label).isVisible?.(roles) }).toEqual({
+        label,
+        visible: false,
+      })
+    }
+  })
+
+  it('Jurisdiction Operations no longer sees API Key Management', () => {
+    expect(
+      item('API Key Management').isVisible?.(['Jurisdiction Operations'], enabledSession)
+    ).toBe(false)
+  })
+})
+
+// IGDD-3547: IZG Program holds canViewConnections and canViewOnboarding.
+describe('nav visibility: IZG Program', () => {
+  it('sees Manage Connections and Onboarding Senders', () => {
+    expect(item('Manage Connections').isVisible?.(['IZG Program'])).toBe(true)
+    expect(item('Onboarding Senders').isVisible?.(['IZG Program'])).toBe(true)
+  })
+})
+
 describe('nav visibility: no held roles', () => {
   it('hides every gated item even with the feature flag on', () => {
     expect(item('Manage Connections').isVisible?.([])).toBe(false)
@@ -72,18 +103,28 @@ describe('nav visibility: no held roles', () => {
 // IGDD-3472 — the three admin items moved from adminOnly to matrix capabilities
 // ---------------------------------------------------------------------------
 
-describe('nav visibility: admin items read the matrix, not isAdmin', () => {
+describe('nav visibility: admin items read the matrix', () => {
   const ADMIN_ITEMS = ['Admin Operations', 'Access Control', 'Console']
 
   it.each(ADMIN_ITEMS)('%s is visible for IZG Operations', (label) => {
     expect(item(label).isVisible?.(['IZG Operations'])).toBe(true)
   })
 
-  // Console (Admin Log Search) is granted beyond IZG Operations: IZG Support
-  // (IGDD-3170) and, own jurisdiction only, the two jurisdiction roles
-  // (IGDD-3474). The other two admin items stay IZG Operations only.
+  // Every menu item, not just the admin three: IZG Security holds every
+  // capability, so dropping canViewConnections, canViewOnboarding or
+  // canListApiKeys from _IZGSecurityAccess.ts must fail here too.
+  it.each(menuItems.map((m) => m.label))(
+    '%s is visible for IZG Security (IGDD-3498)',
+    (label) => {
+      expect(item(label).isVisible?.(['IZG Security'], enabledSession)).toBe(true)
+    }
+  )
+
+  // Console (Admin Log Search) is granted beyond IZG Operations, own
+  // jurisdiction only, to the two jurisdiction roles (IGDD-3474). Access
+  // Control stays with IZG Security and IZG Operations. IZG Support and
+  // IZG Program have their own cases below.
   it.each([
-    'IZG Support',
     'Jurisdiction Operations',
     'Jurisdiction Support',
   ])('%s sees Console and no other admin item', (role) => {
@@ -92,6 +133,30 @@ describe('nav visibility: admin items read the matrix, not isAdmin', () => {
         label,
         visible: label === 'Console',
       })
+    }
+  })
+
+  // IGDD-3498: IZG Support holds adminoperations.canViewAdminOperations
+  // (circuit-breaker reset / DB refresh) and console.canViewConsole
+  // (IGDD-3170), but not accesscontrol.canViewAccessControl.
+  it('IZG Support sees Admin Operations and Console, but not Access Control', () => {
+    for (const label of ADMIN_ITEMS) {
+      expect({
+        label,
+        visible: item(label).isVisible?.(['IZG Support']),
+      }).toEqual({ label, visible: label !== 'Access Control' })
+    }
+  })
+
+  // IGDD-3547: IZG Program holds adminoperations.canViewAdminOperations
+  // (circuit-breaker reset / DB refresh) but neither accesscontrol.
+  // canViewAccessControl nor console.canViewConsole.
+  it('IZG Program sees Admin Operations and no other admin item', () => {
+    for (const label of ADMIN_ITEMS) {
+      expect({
+        label,
+        visible: item(label).isVisible?.(['IZG Program']),
+      }).toEqual({ label, visible: label === 'Admin Operations' })
     }
   })
 
