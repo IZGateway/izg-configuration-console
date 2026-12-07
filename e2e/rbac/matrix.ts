@@ -47,7 +47,7 @@ import { RoleName } from './roles'
 export const MATRIX_SOURCE = {
   page: 'Role Based Access Control for IZ Gateway',
   pageId: '1006043137',
-  version: 14,
+  version: 15,
 } as const
 
 /**
@@ -124,15 +124,37 @@ export interface UiProbe {
  * while the payload still carries the data: this checks the payload.
  */
 export interface PageDataProbe {
+  /** `{dest}`, `{typeId}` and `{destId}` expand as in a UI probe; `state` is then required. */
   page: string
-  /** Key under `pageProps`; present and non-empty means the role got it. */
+  /**
+   * Key under `pageProps`, or a dotted path into it (`changeRequest.jiraId`);
+   * present and non-empty means the role got it.
+   */
   prop: string
+  /** What the destination must hold, for a page that names one. */
+  state?: DestinationState
   /**
    * Set when the page no longer sends this prop to anyone, allowed roles
    * included; the reason why. The prop must then be absent for every role,
    * and the row's API probe decides who gets the data.
    */
   noLongerSent?: string
+}
+
+/**
+ * A field of a GET response that only allowed roles should receive, from a
+ * route other roles may also read. The route answering is not enough: the
+ * field must be absent for a denied role. A refusal from the route's gate is
+ * a denial too.
+ */
+export interface ResponseDataProbe {
+  /** GET route. `{dest}` expands to a destination in `state`, as in a UI probe. */
+  path: string
+  state: DestinationState
+  /** Dotted path into the JSON body; present and non-empty means the role got it. */
+  field: string
+  /** The status the route's gate refuses with, as for an `ApiProbe`. */
+  refusal: 401 | 403
 }
 
 export interface KnownGap {
@@ -157,6 +179,8 @@ export interface MatrixRow {
   ui?: readonly UiProbe[]
   /** Page payload data that is sent iff allowed. */
   pageData?: readonly PageDataProbe[]
+  /** API response fields that are sent iff allowed. */
+  responseData?: readonly ResponseDataProbe[]
   /**
    * Also check what /api/destinations lists: only the session's
    * jurisdictions for a jurisdiction role, more than that for a global one.
@@ -201,29 +225,9 @@ const ALL_BUT_PROGRAM: readonly RoleName[] = ALL_TARGET_ROLES.filter((r) => r !=
 const SECURITY_AND_OPS: readonly RoleName[] = [IZG_SEC, JUR_SEC, IZG_OPS, JUR_OPS]
 const IZG_SEC_AND_OPS: readonly RoleName[] = [IZG_SEC, IZG_OPS]
 
-/** IZG Operations still holds what the target moves to IZG Security. */
-const MOVES_TO_IZG_SECURITY: KnownGap = {
-  ticket: 'IGDD-3495',
-  reason:
-    'Target moves this to IZG Security. IZG Operations keeps it until IZG Security exists.',
-}
-// Gap reasons stay short and point at the ticket: this repo is public, and
-// the ticket holds the detail.
-
-/**
- * IZG Program's two Manage Connections links are off in code on purpose:
- * each opens a page this role's matrix row denies (_IZGProgramAccess.ts).
- */
-const PROGRAM_LINK_HELD_BACK: KnownGap = {
-  ticket: 'IGDD-3547',
-  reason: 'Not yet granted: held back until the matrix intent is clarified.',
-}
-
-/**
- * For `uiOnly`: the control is hidden, but no server check reads the
- * capability. No ticket tracks these yet.
- */
-const UI_ONLY: KnownGap = { reason: 'UI-only: no server check for this capability yet.' }
+// No known gaps are open (IGDD-3853 closed the last ones). When one is
+// needed, keep its reason short and point at the ticket: this repo is public,
+// and the ticket holds the detail.
 
 // UI check targets. The connection table's row menu button is always there
 // once the row has rendered.
@@ -382,9 +386,19 @@ export const MATRIX: readonly MatrixRow[] = [
         ready: CHANGE_REQUEST_READY,
       },
     ],
-    // The Run button calls the connection test, which checks
-    // test.canRunConnectionTest; nothing on the server reads canRunHealthCheck.
-    uiOnly: UI_ONLY,
+    // The Run button tests the change request's proposed settings, which the
+    // connection test route decides on changerequest.canRunHealthCheck. The
+    // probe names a sentinel destination: if the check let it through, the
+    // handler finds no change request and answers 404 before any test runs.
+    api: [
+      {
+        method: 'POST',
+        path: '/api/tests/connectiontest/0/rbac-probe-nonexistent',
+        body: { configuration: 'deploy' },
+        denyOnly: 'runs a live test of a change request',
+        refusal: 403,
+      },
+    ],
   },
   {
     id: 'changerequest.viewdetails',
@@ -404,10 +418,14 @@ export const MATRIX: readonly MatrixRow[] = [
         ready: CHANGE_REQUEST_READY,
       },
     ],
-    // The ticket id is also in GET /api/changerequest/{dest}, which checks
-    // changerequest.canViewDetails; nothing on the server reads
-    // canViewJiraTicket.
-    uiOnly: UI_ONLY,
+    // The ticket id reaches the browser in two ways, the page's props and
+    // GET /api/changerequest/{dest}. Both leave it out for a role without
+    // changerequest.canViewJiraTicket. A role denied the page itself (no
+    // canViewDetails) gets a 404 and a 403, which are denials too.
+    pageData: [{ page: CHANGE_REQUEST_PAGE, state: 'changeRequest', prop: 'changeRequest.jiraId' }],
+    responseData: [
+      { path: '/api/changerequest/{dest}', state: 'changeRequest', field: 'jiraId', refusal: 403 },
+    ],
   },
   {
     id: 'changerequest.reschedule-cancel',
@@ -542,7 +560,7 @@ export const MATRIX: readonly MatrixRow[] = [
   {
     id: 'manageconnections.viewchangerequest',
     feature: 'Manage Connections — view change request',
-    allow: ALL_TARGET_ROLES,
+    allow: ALL_BUT_PROGRAM,
     ui: [
       {
         page: CONNECTION_TABLE,
@@ -551,7 +569,6 @@ export const MATRIX: readonly MatrixRow[] = [
         ready: TABLE_ROW_READY,
       },
     ],
-    knownGaps: { 'IZG Program': PROGRAM_LINK_HELD_BACK },
   },
   {
     id: 'manageconnections.view',
@@ -564,7 +581,7 @@ export const MATRIX: readonly MatrixRow[] = [
   {
     id: 'manageconnections.viewhistory',
     feature: 'Manage Connections — view history',
-    allow: ALL_TARGET_ROLES,
+    allow: ALL_BUT_PROGRAM,
     // An item in the row's More options menu.
     ui: [
       {
@@ -575,7 +592,6 @@ export const MATRIX: readonly MatrixRow[] = [
         ready: TABLE_ROW_READY,
       },
     ],
-    knownGaps: { 'IZG Program': PROGRAM_LINK_HELD_BACK },
   },
   {
     id: 'manageconnections.edit',
@@ -608,9 +624,6 @@ export const MATRIX: readonly MatrixRow[] = [
       { method: 'GET', path: '/api/status/reset/{dest}', dest: 'own', refusal: 403 },
       { method: 'GET', path: '/api/status/reset/{dest}', dest: 'foreign', refusal: 403 },
     ],
-    knownGaps: {
-      'Jurisdiction Support': { reason: 'Not yet granted (Implementation Status page: to grant).' },
-    },
   },
   {
     id: 'manageconnections.schedulemaintenance',
@@ -670,7 +683,6 @@ export const MATRIX: readonly MatrixRow[] = [
         noLongerSent: 'the page fetches the spec from /api/swaggerjson (IGDD-3550)',
       },
     ],
-    knownGaps: { 'IZG Operations': MOVES_TO_IZG_SECURITY },
   },
   {
     id: 'test.runconnectiontest',
