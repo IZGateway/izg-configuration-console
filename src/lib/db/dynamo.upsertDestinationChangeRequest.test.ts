@@ -138,3 +138,35 @@ describe('Dynamo.upsertDestinationChangeRequest password (IGDD-3742)', () => {
     expect(writtenItem()).not.toHaveProperty('password')
   })
 })
+
+describe('Dynamo.upsertDestinationChangeRequest submission id (IGDD-3853)', () => {
+  const dynamo = new Dynamo()
+
+  beforeEach(() => {
+    mockSend.mockReset()
+    mockSend.mockImplementation(async () => ({}))
+    jest
+      .spyOn(dynamo, 'convertResponseToDestinationChangeRequest')
+      .mockResolvedValue({} as DestinationChangeRequest)
+  })
+
+  it('writes the submission id of a submitted change request', async () => {
+    await dynamo.upsertDestinationChangeRequest({
+      ...changeRequest(),
+      submissionId: 'sub-0001-0001-0001',
+    })
+
+    expect(writtenItem().submissionId).toBe('sub-0001-0001-0001')
+  })
+
+  it('writes none for a draft, which has no ticket', async () => {
+    await dynamo.upsertDestinationChangeRequest({
+      ...changeRequest(),
+      jiraId: null,
+      isDraft: true,
+      submissionId: 'sub-0001-0001-0001',
+    })
+
+    expect(writtenItem()).not.toHaveProperty('submissionId')
+  })
+})

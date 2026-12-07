@@ -180,6 +180,43 @@ describe('GET /api/changerequest/{destTypeId}/{destId}', () => {
     expect(res.json).toHaveBeenCalledWith({ id: 5, destId: 'az' })
   })
 
+  // IGDD-3853: the Jira ticket id goes only to roles holding
+  // changerequest.canViewJiraTicket.
+  it('leaves the Jira ticket id out for a role without canViewJiraTicket', async () => {
+    signIn(['Jurisdiction Operations'], ['az'])
+    mockFetchDestinationChangeRequestByDestIdAndDestType.mockResolvedValue({
+      id: 5,
+      destId: 'az',
+      jiraId: 'FAKE-5',
+      isDraft: false,
+    })
+    const { req, res } = buildReqRes('GET', ['1', 'az'])
+
+    await loadHandler()(req, res)
+
+    expect(res.json).toHaveBeenCalledWith({ id: 5, destId: 'az', isDraft: false })
+  })
+
+  it('sends the Jira ticket id to a role holding canViewJiraTicket', async () => {
+    signIn(['IZG Support'])
+    mockFetchDestinationChangeRequestByDestIdAndDestType.mockResolvedValue({
+      id: 5,
+      destId: 'az',
+      jiraId: 'FAKE-5',
+      isDraft: false,
+    })
+    const { req, res } = buildReqRes('GET', ['1', 'az'])
+
+    await loadHandler()(req, res)
+
+    expect(res.json).toHaveBeenCalledWith({
+      id: 5,
+      destId: 'az',
+      jiraId: 'FAKE-5',
+      isDraft: false,
+    })
+  })
+
   it('a caller with no recognized role is refused', async () => {
     signIn([], ['az'])
     const { req, res } = buildReqRes('GET', ['1', 'az'])

@@ -376,9 +376,11 @@ const EditConnection = (props: editConnectionProps) => {
 
   const submitChangeRequest = async () => {
     let response
-    // Held before the submit so that the confirmation poll can tell a new ticket
-    // from one that already existed. A draft record carries a null jiraId.
-    const previousJiraId = draftData?.jiraId ?? null
+    // A fresh id for this submission, stored with the ticket the server raises.
+    // After a slow response the confirmation poll waits for this id on the
+    // record, so a change request that already existed, or one rescheduled
+    // meanwhile, is never read as this submission succeeding.
+    const submissionId = crypto.randomUUID()
     const scheduleAt = asapSelected
       ? new Date().toISOString()
       : scheduledDateTime
@@ -405,6 +407,7 @@ const EditConnection = (props: editConnectionProps) => {
       scheduledAt: moment.utc(scheduleAt).tz('America/New_York'),
       requestedBy: session.user.email,
       isDraft: false,
+      submissionId,
     })
 
     try {
@@ -414,7 +417,7 @@ const EditConnection = (props: editConnectionProps) => {
       })
     } catch (error) {
       console.error(`Error submitting the change request: ${error}`)
-      await confirmOutcome(previousJiraId)
+      await confirmOutcome(submissionId)
     }
     clearValue()
     if (!response) {
@@ -477,9 +480,9 @@ const EditConnection = (props: editConnectionProps) => {
         return
       }
       if (ticketCreated === true) {
-        // The ticket exists, so polling for its jiraId is futile: the only steps
-        // after creation are the password read and the write that stores that
-        // jiraId, so a throw here means the record was never updated.
+        // The ticket exists, so polling for the record is futile: the only steps
+        // after creation are the password read and the write that stores the
+        // change request, so a throw here means the record was never updated.
         setAlert({
           level: 'warning',
           jurisdiction: destData?.jurisdiction?.description,
@@ -493,7 +496,7 @@ const EditConnection = (props: editConnectionProps) => {
       // Stay on this step while the record lookup runs. Navigating away would
       // discard the completed form and replace a specific report with nothing the
       // user can act on.
-      await confirmOutcome(previousJiraId)
+      await confirmOutcome(submissionId)
     } else {
       setAlert({
         level: 'error',
@@ -524,12 +527,15 @@ const EditConnection = (props: editConnectionProps) => {
   }
 
   /**
-   * Reads the change request record until its jiraId differs from the value held
-   * before the submit. Returns the new jiraId, or null when the bounded wait ends
-   * first. The comparison uses the earlier value rather than null, because a draft
-   * record exists with a null jiraId and a change request may already exist.
+   * Reads the change request record until it is the submitted change request
+   * this submission raised: not a draft, and carrying this submission's id.
+   * Returns true when it is, or false when the bounded wait ends first.
+   *
+   * The Jira ticket id is not used: the server leaves it out for roles without
+   * changerequest.canViewJiraTicket, and some of them create change requests.
+   * Nor is requestedAt: a reschedule and a key rotation rewrite it too.
    */
-  const pollForChangeRequest = async (previousJiraId: string | null) => {
+  const pollForChangeRequest = async (submissionId: string) => {
     const deadline = Date.now() + CONFIRM_POLL_LIMIT_MS
     while (Date.now() < deadline) {
       await new Promise((resolve) =>
@@ -549,8 +555,11 @@ const EditConnection = (props: editConnectionProps) => {
         )
         if (lookup.ok) {
           const record = await lookup.json()
-          if (record?.jiraId && record.jiraId !== previousJiraId) {
-            return record.jiraId
+          if (
+            record?.isDraft === false &&
+            record?.submissionId === submissionId
+          ) {
+            return true
           }
         }
       } catch (error) {
@@ -558,15 +567,14 @@ const EditConnection = (props: editConnectionProps) => {
         console.error(`Change request lookup failed: ${error}`)
       }
     }
-    return null
+    return false
   }
 
-  const confirmOutcome = async (previousJiraId: string | null) => {
+  const confirmOutcome = async (submissionId: string) => {
     setIsConfirming(true)
-    const jiraId = await pollForChangeRequest(previousJiraId)
-    if (jiraId) {
+    if (await pollForChangeRequest(submissionId)) {
       console.info(
-        `Change request confirmed after a slow response: ${jiraId} for destination ${props.destId}`
+        `Change request confirmed after a slow response for destination ${props.destId}`
       )
       setAlert({
         level: 'success',

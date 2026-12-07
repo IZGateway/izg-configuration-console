@@ -6,14 +6,12 @@
  * a 403 from /api/swaggerjson.
  *
  * Accounts (.env.test). A test skips with a reason if its account is unset:
+ *   E2E_RBAC_IZG_SECURITY_USERNAME / E2E_RBAC_IZG_SECURITY_PASSWORD
+ *     IZG Security. Holds `canViewApiDoc`.
  *   OKTA_USERNAME / OKTA_PASSWORD
- *     IZG Operations. Holds `canViewApiDoc`.
+ *     IZG Operations. Does not hold `canViewApiDoc` (IGDD-3853).
  *   OKTA_NONADMIN_USERNAME / OKTA_NONADMIN_PASSWORD / OKTA_NONADMIN_EXPECTED_FULLNAME
  *     Jurisdiction Operations. Does not hold `canViewApiDoc`.
- *
- * NOTE: The target RBAC matrix moves `canViewApiDoc` from IZG Operations to
- * IZG Security (matrix.ts, MOVES_TO_IZG_SECURITY). When that change reaches
- * the code, point the first test at an IZG Security account.
  *
  * The RBAC matrix check (e2e/rbac) also covers this page, but it only
  * reports. This spec fails the run.
@@ -29,7 +27,9 @@ const DENIAL_TEXT = 'You do not have access to this page.'
 // icon, so the logout click opens the badge menu instead. A production build
 // has no badge, so this changes nothing there.
 const signOut = async (page: Page) => {
-  await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' })
+  await page.addStyleTag({
+    content: 'nextjs-portal { display: none !important; }',
+  })
   await logout(page)
 }
 
@@ -37,11 +37,18 @@ test('User with access sees the Swagger link and the API spec', async ({
   page,
 }) => {
   test.skip(
-    !process.env.OKTA_USERNAME || !process.env.OKTA_PASSWORD,
-    'OKTA_USERNAME / OKTA_PASSWORD are not set'
+    !process.env.E2E_RBAC_IZG_SECURITY_USERNAME ||
+      !process.env.E2E_RBAC_IZG_SECURITY_PASSWORD,
+    'E2E_RBAC_IZG_SECURITY_USERNAME / E2E_RBAC_IZG_SECURITY_PASSWORD are not set'
   )
 
-  await loginToOkta(page, process.env.OKTA_USERNAME, process.env.OKTA_PASSWORD)
+  // No name check (null): this account's display name is not pinned anywhere.
+  await loginToOkta(
+    page,
+    process.env.E2E_RBAC_IZG_SECURITY_USERNAME,
+    process.env.E2E_RBAC_IZG_SECURITY_PASSWORD,
+    null
+  )
   await page.waitForLoadState('networkidle')
 
   const apiLink = page.locator('#navigation a[href="/api-doc"]')
@@ -61,36 +68,55 @@ test('User with access sees the Swagger link and the API spec', async ({
   await signOut(page)
 })
 
-test('User without access sees no Swagger link and no API spec', async ({
-  page,
-}) => {
-  test.skip(
-    !process.env.OKTA_NONADMIN_USERNAME || !process.env.OKTA_NONADMIN_PASSWORD,
-    'OKTA_NONADMIN_USERNAME / OKTA_NONADMIN_PASSWORD are not set'
-  )
+const WITHOUT_ACCESS = [
+  {
+    role: 'IZG Operations',
+    vars: 'OKTA_USERNAME / OKTA_PASSWORD',
+    username: process.env.OKTA_USERNAME,
+    password: process.env.OKTA_PASSWORD,
+    fullName: undefined,
+  },
+  {
+    role: 'Jurisdiction Operations',
+    vars: 'OKTA_NONADMIN_USERNAME / OKTA_NONADMIN_PASSWORD',
+    username: process.env.OKTA_NONADMIN_USERNAME,
+    password: process.env.OKTA_NONADMIN_PASSWORD,
+    fullName: process.env.OKTA_NONADMIN_EXPECTED_FULLNAME,
+  },
+]
 
-  await loginToOkta(
+for (const account of WITHOUT_ACCESS) {
+  test(`User without access (${account.role}) sees no Swagger link and no API spec`, async ({
     page,
-    process.env.OKTA_NONADMIN_USERNAME,
-    process.env.OKTA_NONADMIN_PASSWORD,
-    process.env.OKTA_NONADMIN_EXPECTED_FULLNAME
-  )
-  await page.waitForLoadState('networkidle')
+  }) => {
+    test.skip(
+      !account.username || !account.password,
+      `${account.vars} are not set`
+    )
 
-  await expect(page.locator('#navigation')).toBeVisible()
-  await expect(page.locator('#navigation a[href="/api-doc"]')).toHaveCount(0)
+    await loginToOkta(
+      page,
+      account.username,
+      account.password,
+      account.fullName
+    )
+    await page.waitForLoadState('networkidle')
 
-  await page.goto('/api-doc')
-  await expect(page.getByText(DENIAL_TEXT)).toBeVisible()
-  await expect(page.locator('.swagger-ui')).toHaveCount(0)
+    await expect(page.locator('#navigation')).toBeVisible()
+    await expect(page.locator('#navigation a[href="/api-doc"]')).toHaveCount(0)
 
-  // The page data must not carry the spec either.
-  const nextData = await page.locator('#__NEXT_DATA__').textContent()
-  expect(nextData).not.toContain('"openapi"')
-  expect(nextData).not.toContain('"paths"')
+    await page.goto('/api-doc')
+    await expect(page.getByText(DENIAL_TEXT)).toBeVisible()
+    await expect(page.locator('.swagger-ui')).toHaveCount(0)
 
-  const spec = await callApi(page, 'GET', '/api/swaggerjson')
-  expect(spec.status).toBe(403)
+    // The page data must not carry the spec either.
+    const nextData = await page.locator('#__NEXT_DATA__').textContent()
+    expect(nextData).not.toContain('"openapi"')
+    expect(nextData).not.toContain('"paths"')
 
-  await signOut(page)
-})
+    const spec = await callApi(page, 'GET', '/api/swaggerjson')
+    expect(spec.status).toBe(403)
+
+    await signOut(page)
+  })
+}

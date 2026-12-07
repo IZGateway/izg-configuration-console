@@ -26,6 +26,7 @@ import {
   foreignDestination,
   resolveDestination,
   resolveJurisdiction,
+  sizeAt,
   usesJurisdiction,
 } from './probes'
 
@@ -50,6 +51,16 @@ test.describe('matrix.ts', () => {
     expect(missing).toEqual([])
   })
 
+  test('a data check that names a destination says what it must hold', () => {
+    // The destination comes from the role's listed ones in that state; with
+    // no state the page would be opened with {dest} unexpanded.
+    const named = (s: string) => /\{(dest|destId|typeId)\}/.test(s)
+    const missing = MATRIX.flatMap((row) =>
+      (row.pageData ?? []).filter((p) => named(p.page) && !p.state).map((p) => `${row.id}: ${p.page}`)
+    )
+    expect(missing).toEqual([])
+  })
+
   test('a probe acts on a destination or a jurisdiction, not both', () => {
     // Only one of the two is resolved for a probe, so the other would be
     // sent unexpanded.
@@ -63,7 +74,7 @@ test.describe('matrix.ts', () => {
 
   test('a row is either automated or says why not', () => {
     const automated = (r: (typeof MATRIX)[number]) =>
-      !!(r.nav?.length || r.pages?.length || r.api?.length || r.ui?.length || r.pageData?.length || r.checksDestinationList)
+      !!(r.nav?.length || r.pages?.length || r.api?.length || r.ui?.length || r.pageData?.length || r.responseData?.length || r.checksDestinationList)
     const neither = MATRIX.filter((r) => !r.notAutomated && !automated(r)).map((r) => r.id)
     const both = MATRIX.filter((r) => r.notAutomated && automated(r)).map((r) => r.id)
     // A row with nothing probed is notAutomated, not notCovered.
@@ -82,6 +93,17 @@ test.describe('matrix.ts', () => {
 
   test('a UI-only row has a UI check to report it on', () => {
     expect(MATRIX.filter((r) => r.uiOnly && !r.ui?.length).map((r) => r.id)).toEqual([])
+  })
+
+  test('a data check reads a dotted path and treats empty as absent', () => {
+    const body = { changeRequest: { jiraId: 'X-1', none: null, blank: '' }, list: [] }
+    expect(sizeAt(body, 'changeRequest.jiraId')).toBeGreaterThan(0)
+    expect(sizeAt(body, 'changeRequest.missing')).toBe(0)
+    expect(sizeAt(body, 'changeRequest.none')).toBe(0)
+    expect(sizeAt(body, 'changeRequest.blank')).toBe(0)
+    expect(sizeAt(body, 'list')).toBe(0)
+    expect(sizeAt(null, 'changeRequest.jiraId')).toBe(0)
+    expect(sizeAt({ a: 'text' }, 'a.b')).toBe(0)
   })
 
   test('known gaps name a real role', () => {
