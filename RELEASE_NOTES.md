@@ -1,5 +1,41 @@
 # Release Notes
 
+## [1.21.0] - 2026-12-07
+
+### Changes
+- feat(security): IZG Security role, narrow IZG Operations, IZG Support admin operations (IGDD-3498) ([#767](https://github.com/IZGateway/izg-configuration-console/pull/767))
+- IGDD-3550: stop embedding the API spec in /api-doc and ship it to the runner ([#769](https://github.com/IZGateway/izg-configuration-console/pull/769))
+- Protect connection pages and endpoints (IGDD-3545, IGDD-3548) ([#771](https://github.com/IZGateway/izg-configuration-console/pull/771))
+- IGDD-3621: Playwright RBAC matrix check for the CC ([#772](https://github.com/IZGateway/izg-configuration-console/pull/772))
+- IGDD-3547 - Reapply after 1.20.0 release ([#775](https://github.com/IZGateway/izg-configuration-console/pull/775))
+- IGDD-3554 - Remove five unreachable pages and API routes ([#776](https://github.com/IZGateway/izg-configuration-console/pull/776))
+- retire CDC Program/CDC CISO ([#777](https://github.com/IZGateway/izg-configuration-console/pull/777))
+- Declare permissions on seven API key endpoints (IGDD-3545/3548 follow-on, IGDD-3549) ([#778](https://github.com/IZGateway/izg-configuration-console/pull/778))
+- fix(security): guard draft fetch on canEditConnection, confirm Okta g… ([#779](https://github.com/IZGateway/izg-configuration-console/pull/779))
+- docs(security): drop stale CDC Program/CDC CISO references (IGDD-3501) ([#780](https://github.com/IZGateway/izg-configuration-console/pull/780))
+- playwright - fix API key, navbar, and logout failures in e2e tests ([#781](https://github.com/IZGateway/izg-configuration-console/pull/781))
+- fix: remove redundant npm audit fix that reverted dev-channel installs (IGDD-3645) ([#782](https://github.com/IZGateway/izg-configuration-console/pull/782))
+- chore(deps): security and dependency updates ([#783](https://github.com/IZGateway/izg-configuration-console/pull/783))
+- IGDD-3355 ([#784](https://github.com/IZGateway/izg-configuration-console/pull/784))
+- chore(deps): security and dependency updates ([#785](https://github.com/IZGateway/izg-configuration-console/pull/785))
+- Remove the isAdmin authorization mechanism (IGDD-3552) ([#786](https://github.com/IZGateway/izg-configuration-console/pull/786))
+- chore(deps): security and dependency updates ([#787](https://github.com/IZGateway/izg-configuration-console/pull/787))
+- chore(deps): security and dependency updates ([#788](https://github.com/IZGateway/izg-configuration-console/pull/788))
+- chore(deps): security and dependency updates ([#789](https://github.com/IZGateway/izg-configuration-console/pull/789))
+- feat(security): add Jurisdiction Security role, narrow Jurisdiction Operations ([#790](https://github.com/IZGateway/izg-configuration-console/pull/790))
+- chore(deps): security and dependency updates ([#791](https://github.com/IZGateway/izg-configuration-console/pull/791))
+- fix(change-request): keep the password when a change request is rescheduled (IGDD-3742) ([#792](https://github.com/IZGateway/izg-configuration-console/pull/792))
+- fix(e2e): RBAC matrix v14 follow-up (IGDD-3621) ([#793](https://github.com/IZGateway/izg-configuration-console/pull/793))
+- chore(deps): security and dependency updates ([#794](https://github.com/IZGateway/izg-configuration-console/pull/794))
+- chore(deps): security and dependency updates ([#795](https://github.com/IZGateway/izg-configuration-console/pull/795))
+- chore(deps): security and dependency updates ([#796](https://github.com/IZGateway/izg-configuration-console/pull/796))
+- chore(deps): security and dependency updates ([#797](https://github.com/IZGateway/izg-configuration-console/pull/797))
+- chore(deps): security and dependency updates ([#798](https://github.com/IZGateway/izg-configuration-console/pull/798))
+- fix(ci) Change NPM_TOKEN to BuildKit secret ([#801](https://github.com/IZGateway/izg-configuration-console/pull/801))
+- chore(deps): security and dependency updates ([#802](https://github.com/IZGateway/izg-configuration-console/pull/802))
+- chore(deps): security and dependency updates ([#803](https://github.com/IZGateway/izg-configuration-console/pull/803))
+
+
 ## [1.20.0] - 2026-11-04
 
 ### Changes
