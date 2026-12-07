@@ -147,17 +147,14 @@ test.describe('Create Change Request: a slow or failed submit (IGDD-3566)', () =
       // Stub the lookup only once the submit has failed. The page reads this same
       // endpoint through SWR to load the draft, so an earlier stub would change
       // the record that the confirmation compares against, and the console would
-      // report an uncertain outcome instead of a confirmed one. A submitted
-      // record written now is what a real submit leaves behind.
+      // report an uncertain outcome instead of a confirmed one. A real submit
+      // leaves a submitted record carrying the submission id the page sent.
+      const { submissionId } = route.request().postDataJSON()
       await page.route(LOOKUP_URL, (lookup) =>
         lookup.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            destId,
-            isDraft: false,
-            requestedAt: new Date().toISOString(),
-          }),
+          body: JSON.stringify({ destId, isDraft: false, submissionId }),
         })
       )
 

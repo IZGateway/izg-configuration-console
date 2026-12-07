@@ -214,6 +214,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
           await upsertChangeRequest({
             ...requestBody,
             jiraId: changeRequestTicketResponse.key,
+            submissionId: submissionIdOf(requestBody),
           })
           logger.info('Change request ticket created successfully', {
             destId: requestBody.destId,
@@ -311,7 +312,9 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
         // id is never trusted from the body — see the comment on
         // upsertChangeRequest below; dynamo.ts derives it from destId+destType,
         // which the route's `scope` extractor has already checked reach for.
-        const { id: _ignoredId, ...rest } = requestBody
+        // A plain PUT saves a draft, which carries no submission id.
+        const { id: _ignoredId, submissionId: _ignoredSubmissionId, ...rest } =
+          requestBody
         await dbClient.upsertDestinationChangeRequest(rest)
         logger.info(
           `Change Request with Jira ticket id ${requestBody.jiraId} was updated.`
@@ -328,6 +331,17 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     )
   }
 }
+
+/**
+ * The browser's id for this submission, when it is well formed (IGDD-3853).
+ * The Edit page generates it with crypto.randomUUID() and waits for it on the
+ * record after a slow response. Anything else is dropped, not stored.
+ */
+const SUBMISSION_ID = /^[A-Za-z0-9-]{16,64}$/
+const submissionIdOf = (body: { submissionId?: unknown }) =>
+  typeof body?.submissionId === 'string' && SUBMISSION_ID.test(body.submissionId)
+    ? body.submissionId
+    : undefined
 
 const upsertChangeRequest = async (
   changeRequestDetails: DestinationChangeRequest
@@ -354,6 +368,10 @@ const upsertChangeRequest = async (
     updatedBy: changeRequestDetails.updatedBy,
     updatedOn: changeRequestDetails.updatedOn,
     isPasswordDifferent: changeRequestDetails.isPasswordDifferent || false,
+    // Set by the submit path only; a draft has none.
+    submissionId: changeRequestDetails.isDraft
+      ? undefined
+      : changeRequestDetails.submissionId,
     requested: {
       destUri: changeRequestDetails.requested.destUri,
       password: changeRequestDetails.isDraft

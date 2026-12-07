@@ -58,10 +58,6 @@ const UNCERTAIN_OUTCOME_MESSAGE =
 const CONFIRMED_MESSAGE =
   'The server was slow to respond, but your change request was created.'
 
-// A record's requestedAt as JSON carries it, or null when there is no record.
-const requestedAtOf = (record?: { requestedAt?: unknown } | null) =>
-  record?.requestedAt ? String(record.requestedAt) : null
-
 // IGDD-3566: there is one change request record per destination, so a draft write
 // and a submission race for the same row. A draft write sets jiraId to null and a
 // reset deletes the row, so whichever lands last wins. Either order can erase the
@@ -380,10 +376,11 @@ const EditConnection = (props: editConnectionProps) => {
 
   const submitChangeRequest = async () => {
     let response
-    // Held before the submit so that the confirmation poll can tell a new change
-    // request from one that already existed. Every write stamps the record's
-    // requestedAt, so a new submission changes it.
-    const previousRequestedAt = requestedAtOf(draftData)
+    // A fresh id for this submission, stored with the ticket the server raises.
+    // After a slow response the confirmation poll waits for this id on the
+    // record, so a change request that already existed, or one rescheduled
+    // meanwhile, is never read as this submission succeeding.
+    const submissionId = crypto.randomUUID()
     const scheduleAt = asapSelected
       ? new Date().toISOString()
       : scheduledDateTime
@@ -410,6 +407,7 @@ const EditConnection = (props: editConnectionProps) => {
       scheduledAt: moment.utc(scheduleAt).tz('America/New_York'),
       requestedBy: session.user.email,
       isDraft: false,
+      submissionId,
     })
 
     try {
@@ -419,7 +417,7 @@ const EditConnection = (props: editConnectionProps) => {
       })
     } catch (error) {
       console.error(`Error submitting the change request: ${error}`)
-      await confirmOutcome(previousRequestedAt)
+      await confirmOutcome(submissionId)
     }
     clearValue()
     if (!response) {
@@ -498,7 +496,7 @@ const EditConnection = (props: editConnectionProps) => {
       // Stay on this step while the record lookup runs. Navigating away would
       // discard the completed form and replace a specific report with nothing the
       // user can act on.
-      await confirmOutcome(previousRequestedAt)
+      await confirmOutcome(submissionId)
     } else {
       setAlert({
         level: 'error',
@@ -529,15 +527,15 @@ const EditConnection = (props: editConnectionProps) => {
   }
 
   /**
-   * Reads the change request record until it is a submitted one (not a draft)
-   * written after the record held before the submit. Returns true when it is,
-   * or false when the bounded wait ends first. The comparison uses the earlier
-   * record's requestedAt, because a change request may already exist.
+   * Reads the change request record until it is the submitted change request
+   * this submission raised: not a draft, and carrying this submission's id.
+   * Returns true when it is, or false when the bounded wait ends first.
    *
    * The Jira ticket id is not used: the server leaves it out for roles without
    * changerequest.canViewJiraTicket, and some of them create change requests.
+   * Nor is requestedAt: a reschedule and a key rotation rewrite it too.
    */
-  const pollForChangeRequest = async (previousRequestedAt: string | null) => {
+  const pollForChangeRequest = async (submissionId: string) => {
     const deadline = Date.now() + CONFIRM_POLL_LIMIT_MS
     while (Date.now() < deadline) {
       await new Promise((resolve) =>
@@ -559,7 +557,7 @@ const EditConnection = (props: editConnectionProps) => {
           const record = await lookup.json()
           if (
             record?.isDraft === false &&
-            requestedAtOf(record) !== previousRequestedAt
+            record?.submissionId === submissionId
           ) {
             return true
           }
@@ -572,9 +570,9 @@ const EditConnection = (props: editConnectionProps) => {
     return false
   }
 
-  const confirmOutcome = async (previousRequestedAt: string | null) => {
+  const confirmOutcome = async (submissionId: string) => {
     setIsConfirming(true)
-    if (await pollForChangeRequest(previousRequestedAt)) {
+    if (await pollForChangeRequest(submissionId)) {
       console.info(
         `Change request confirmed after a slow response for destination ${props.destId}`
       )

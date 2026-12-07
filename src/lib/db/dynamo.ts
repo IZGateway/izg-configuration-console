@@ -732,6 +732,9 @@ class Dynamo implements DbClient {
     if (item.hasOwnProperty('isPasswordDifferent')) {
       changeRequest.isPasswordDifferent = item.isPasswordDifferent
     }
+    if (item.submissionId) {
+      changeRequest.submissionId = item.submissionId
+    }
     if (changeRequest.isPasswordDifferent) {
       changeRequest.requested.password = item.password
     }
@@ -890,6 +893,11 @@ class Dynamo implements DbClient {
     }
     if (changeRequestData.hasOwnProperty('isPasswordDifferent')) {
       params.Item.isPasswordDifferent = changeRequestData.isPasswordDifferent
+    }
+    // Only a submitted change request carries one (IGDD-3853). A rewrite of
+    // that record (key rotation) passes it back, so it survives.
+    if (changeRequestData.submissionId && changeRequestData.jiraId) {
+      params.Item.submissionId = changeRequestData.submissionId
     }
     if (changeRequestData.isPasswordDifferent) {
       // A body with no password keeps the stored one. Rebuilding the item

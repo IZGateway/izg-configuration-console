@@ -34,8 +34,8 @@ const destData = {
 }
 
 // A non-null draft keeps NEXT enabled on IDENTIFY without editing the form, and an
-// unchanged destUri keeps isDestUriAccepted from making a round trip. The
-// confirmation poll compares the record's requestedAt with this one's.
+// unchanged destUri keeps isDestUriAccepted from making a round trip. A draft
+// has no submission id, which is what the confirmation poll waits for.
 const draftData = {
   id: 42,
   jiraId: null,
@@ -73,6 +73,12 @@ const submitCalls = () =>
       return false
     }
   })
+
+// The id the component generated for its (last) submission.
+const sentSubmissionId = () => {
+  const calls = submitCalls()
+  return JSON.parse(calls[calls.length - 1][1].body).submissionId
+}
 
 const lookupCalls = () =>
   (global.fetch as jest.Mock).mock.calls.filter(([url]) => url === LOOKUP_URL)
@@ -440,7 +446,7 @@ describe('EditConnection change request submission (IGDD-3566)', () => {
       lookupRecord = {
         jiraId: 'FAKE-7',
         isDraft: false,
-        requestedAt: '2026-10-20T12:00:00.000Z',
+        submissionId: sentSubmissionId(),
       }
       await runConfirmWindow(4000)
 
@@ -458,11 +464,42 @@ describe('EditConnection change request submission (IGDD-3566)', () => {
       fireEvent.click(schedule)
       await screen.findByRole('button', { name: /CHECKING/i })
 
-      lookupRecord = { isDraft: false, requestedAt: '2026-10-20T12:00:00.000Z' }
+      lookupRecord = { isDraft: false, submissionId: sentSubmissionId() }
       await runConfirmWindow(4000)
 
       expect(latestAlert().level).toBe('success')
       expect(push).toHaveBeenCalledWith('/manageconnections')
+    })
+
+    it('sends a well-formed submission id with the submission', async () => {
+      submitResponder = () => Promise.resolve(jsonResponse(504))
+      const schedule = await renderAtScheduleStep()
+
+      fireEvent.click(schedule)
+      await screen.findByRole('button', { name: /CHECKING/i })
+
+      // The route stores only an id of this shape (changerequest/index.ts).
+      expect(sentSubmissionId()).toMatch(/^[A-Za-z0-9-]{16,64}$/)
+    })
+
+    it('does not read an existing change request rescheduled meanwhile as a success', async () => {
+      // A reschedule rewrites requestedAt but keeps the record's own
+      // submission id, so it must not pass for this submission.
+      draft = { ...draftData, jiraId: 'FAKE-1', isDraft: false }
+      submitResponder = () => Promise.resolve(jsonResponse(504))
+      const schedule = await renderAtScheduleStep()
+
+      fireEvent.click(schedule)
+      lookupRecord = {
+        ...draft,
+        requestedAt: '2026-10-21T09:00:00.000Z',
+        submissionId: 'an-earlier-submission-0001',
+      }
+      await runConfirmWindow()
+
+      expect(latestAlert().level).toBe('warning')
+      expect(latestAlert().message).toMatch(/may have been an issue/i)
+      expect(push).not.toHaveBeenCalled()
     })
 
     it('does not read a draft saved again as a success', async () => {
@@ -471,6 +508,9 @@ describe('EditConnection change request submission (IGDD-3566)', () => {
 
       fireEvent.click(schedule)
       lookupRecord = { isDraft: true, requestedAt: '2026-10-20T12:00:00.000Z' }
+      // A draft never carries one; even a matching id would not make it a
+      // submitted change request.
+      ;(lookupRecord as Record<string, unknown>).submissionId = sentSubmissionId()
       await runConfirmWindow()
 
       expect(latestAlert().level).toBe('warning')
