@@ -31,6 +31,10 @@ const JurisdictionSupportAccess: RoleAccess = {
     canRunConnectionTest: true,
     canViewHistory: true,
     canViewChangeRequest: true,
+    // Target matrix (v15): "Manage Connections — reset circuit breaker"
+    // grants Jurisdiction Support, for its own jurisdictions only: the reset
+    // route decides this capability and the destination together (IGDD-3853).
+    canResetCircuitBreaker: true,
   } as ManageConnectionsPageAccessControl,
   test: {
     ...defaultTestPageAccessControl,

@@ -632,3 +632,62 @@ describe('POST /api/changerequest password confirmation (IGDD-3742)', () => {
     expect(written.requested.password).toBe('stored-password')
   })
 })
+
+describe('POST /api/changerequest stores the browser submission id with the ticket (IGDD-3853)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(getServerSession as jest.Mock).mockResolvedValue({
+      user: { email: 'real-user@example.com', roles: ['IZG Operations'] },
+    })
+    ;(getToken as jest.Mock).mockResolvedValue({ sub: 'user-sub' })
+    ;(hasAccessToDestId as jest.Mock).mockReturnValue(true)
+    mockUpsertDestinationChangeRequest.mockResolvedValue({ id: 1 })
+    mockCreateChangeRequestTicket.mockResolvedValue({ key: 'CCT-1' })
+  })
+
+  const post = (body: Record<string, unknown>) =>
+    buildReqRes({
+      destId: 'ak',
+      destType: { typeId: 5, type: 'DEV' },
+      requested: { newPassword: '', confirmPassword: '' },
+      current: {},
+      ...body,
+    })
+
+  it('stores a well-formed id with the submitted change request', async () => {
+    const id = '0b6f2c1e-5d3a-4f8e-9a7b-1c2d3e4f5a6b'
+    const { req, res } = post({ isDraft: false, submissionId: id })
+
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(200)
+    const [written] = mockUpsertDestinationChangeRequest.mock.calls[0]
+    expect(written).toMatchObject({ jiraId: 'CCT-1', submissionId: id })
+  })
+
+  it.each([
+    ['too short', 'abc'],
+    ['not a string', 1234567890123456],
+    ['with other characters', '<script>alert(1)</script>-padding'],
+  ])('drops an id that is %s', async (_label, submissionId) => {
+    const { req, res } = post({ isDraft: false, submissionId })
+
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(200)
+    const [written] = mockUpsertDestinationChangeRequest.mock.calls[0]
+    expect(written.submissionId).toBeUndefined()
+  })
+
+  it('never stores one on a draft', async () => {
+    const { req, res } = post({
+      isDraft: true,
+      submissionId: '0b6f2c1e-5d3a-4f8e-9a7b-1c2d3e4f5a6b',
+    })
+
+    await handler(req, res)
+
+    const [written] = mockUpsertDestinationChangeRequest.mock.calls[0]
+    expect(written.submissionId).toBeUndefined()
+  })
+})

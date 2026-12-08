@@ -394,6 +394,18 @@ describe('policy: deny by default', () => {
   })
 })
 
+describe('policy: Jurisdiction Support resets a connection circuit breaker in its own jurisdictions (IGDD-3853)', () => {
+  const support = subject(['Jurisdiction Support'], ['az'])
+
+  it('resets one in its own jurisdiction', () => {
+    expect(can(support, 'manageconnections', 'canResetCircuitBreaker', 'az').allowed).toBe(true)
+  })
+
+  it('does not reset one in another jurisdiction', () => {
+    expect(can(support, 'manageconnections', 'canResetCircuitBreaker', 'ny').allowed).toBe(false)
+  })
+})
+
 describe('registry drift', () => {
   it('ROLE_PRECEDENCE and the access matrix describe the same role set', () => {
     expect([...ROLE_PRECEDENCE].sort()).toEqual(Object.keys(accessLevel).sort())
@@ -433,10 +445,12 @@ const NON_OPERATIONS_ROLES: CcRole[] = [
   'Sender Operations',
 ]
 
-// The two capabilities target matrix v13 takes from IZG Operations (IGDD-3498).
+// The capabilities the target matrix takes from IZG Operations: two in v13
+// (IGDD-3498), and the API doc (IGDD-3853).
 const NARROWED_FROM_OPERATIONS: CapabilityRef[] = [
   { page: 'accesscontrol', capability: 'canManageAccessGroups' },
   { page: 'adminoperations', capability: 'canManagePasswordEncryption' },
+  { page: 'api-doc', capability: 'canViewApiDoc' },
 ]
 const isNarrowed = (ref: CapabilityRef) =>
   NARROWED_FROM_OPERATIONS.some(
@@ -462,7 +476,7 @@ describe('admin capability holders follow the ratified matrix (IGDD-3472, IGDD-3
   )
 
   it.each(NARROWED_FROM_OPERATIONS)(
-    'IZG Operations does not hold $page.$capability (target matrix v13)',
+    'IZG Operations does not hold $page.$capability (target matrix)',
     (ref) => {
       const s = subject(['IZG Operations'])
       expect(can(s, ref.page, ref.capability as never, ANY_JURISDICTION).allowed).toBe(

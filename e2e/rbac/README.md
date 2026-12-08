@@ -158,6 +158,17 @@ allowed roles. Once a page stops sending the data to anyone, mark it
 probe decides who gets the data (`/api-doc` since IGDD-3550). No known gap
 explains that prop coming back: it is a ❌ FAIL for every role.
 
+`prop` may be a dotted path (`changeRequest.jiraId`). A page that names a
+destination (`/changerequest/{dest}`) sets `state`, and gets a destination in
+that state the way UI checks do (below).
+
+A `responseData` probe is the same check on an API response: the route
+answers every role that may read it, and the field must be in the body for
+allowed roles only. The route's own refusal counts as denied too. The
+Change Request "view Jira ticket" row uses both: the ticket id must be
+missing from the page's props and from `GET /api/changerequest/{dest}` for
+the roles the target denies (IGDD-3853).
+
 ## Known gaps in the report
 
 A `knownGaps` entry explains a mismatch in one direction only: "not yet
