@@ -163,11 +163,24 @@ const handler = async (
     // Jurisdiction Support, who hold no `edit.*` capability at all, run a
     // live connection test with arbitrary caller-supplied `values` for any
     // destination they reach.
-    const page = values ? 'edit' : 'test'
-    const capability = values ? 'canRunDraftConnectionTest' : 'canRunConnectionTest'
+    //
+    // Testing a pending change request's settings (`configuration: 'deploy'`,
+    // the Run button on the Change Request page) is a third test, of the
+    // proposed URL and password, not the live ones: gated on
+    // `changerequest.canRunHealthCheck` instead. IZG Program may test a
+    // connection but not a change request (IGDD-3853).
+    const isDeployTest = !values && configuration === 'deploy'
+    const page = values ? 'edit' : isDeployTest ? 'changerequest' : 'test'
+    const capability = values
+      ? 'canRunDraftConnectionTest'
+      : isDeployTest
+        ? 'canRunHealthCheck'
+        : 'canRunConnectionTest'
     const decision = values
       ? can(subject, 'edit', 'canRunDraftConnectionTest', destId?.toString())
-      : can(subject, 'test', 'canRunConnectionTest', destId?.toString())
+      : isDeployTest
+        ? can(subject, 'changerequest', 'canRunHealthCheck', destId?.toString())
+        : can(subject, 'test', 'canRunConnectionTest', destId?.toString())
     if (!decision.allowed) {
       logAccessDenied({
         reason: 'insufficient role for route access',
@@ -216,6 +229,9 @@ const handler = async (
           },
         ],
       })
+      // Nothing to test: without this the handler went on to test an
+      // undefined destination after answering.
+      return
     }
 
     const { connectionTestResult } = await connectionTest(fetchedDestination, {
@@ -239,5 +255,5 @@ const handler = async (
 
 export default withMiddleware({
   inHandler:
-    'IGDD-3545/3548: which capability applies (test.canRunConnectionTest vs edit.canRunDraftConnectionTest) depends on whether the request body carries draft `values`',
+    'IGDD-3545/3548: which capability applies (test.canRunConnectionTest, edit.canRunDraftConnectionTest or changerequest.canRunHealthCheck) depends on the request body',
 })(handler)

@@ -9,6 +9,7 @@ import logger from '../../../../logger'
 import { logAccessDenied } from '../../../lib/security/accessDeniedAudit'
 import { subjectOf } from '../../../lib/security/authzsubject'
 import { can } from '../../../lib/security/policy'
+import { changeRequestFor } from '../../../lib/security/changeRequestView'
 import { asyncRequestContext } from '../../../lib/Context'
 /**
  * @swagger
@@ -71,7 +72,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
         destId,
         destTypeId
       )
-    res.json(result)
+    // The Jira ticket id goes only to roles holding canViewJiraTicket.
+    res.json(changeRequestFor(subjectOf(session), result))
   } else if (req.method === 'DELETE') {
     const id = _.toNumber(slug[0])
     try {

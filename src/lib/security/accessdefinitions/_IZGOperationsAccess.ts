@@ -128,12 +128,10 @@ const IZGOperationsAccess: RoleAccess = {
     canViewConsole: true,
   },
 
-  // Diverges from the target matrix (v13): "Swagger API Doc" is IZG Security
-  // and the CDC roles, not IZG Operations. The decision to remove IZG
-  // Operations' access belongs to IGDD-3550, so the value is left as it is.
+  // Target matrix (v15): "Swagger API Doc" is IZG Security and the CDC roles,
+  // not IZG Operations (IGDD-3853).
   'api-doc': {
     ...defaultApiDocPageAccessControl,
-    canViewApiDoc: true,
   },
 }
 

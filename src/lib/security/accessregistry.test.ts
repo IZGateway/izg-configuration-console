@@ -268,10 +268,11 @@ describe('route coverage: a route that bypasses the wrapper is a test failure', 
   // sign-in must not depend on the authorization stack it bootstraps.
   const NEXT_AUTH = ['src/pages/api/auth/[...nextauth].ts', 'src/pages/api/auth/bind-session.ts']
 
-  // The .tsx half of this glob is not padding: changerequeststatus/[id].tsx is
-  // a real API route with a .tsx extension, and was one of the two files that
-  // bypassed the wrapper. A **/*.ts glob would skip precisely the file this
-  // test exists to catch.
+  // The .tsx half of this glob is not padding: an API route may have a .tsx
+  // extension. changerequeststatus/[id].tsx was one, and one of the two files
+  // that bypassed the wrapper (replaced by changerequeststatus/[...slug].ts,
+  // IGDD-3853). A **/*.ts glob would skip precisely the file this test
+  // exists to catch.
   const routeFiles = walk(API, ['.ts', '.tsx'])
 
   it('enumerates at least the 42 files known at the time of this change', () => {
