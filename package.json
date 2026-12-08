@@ -24,9 +24,9 @@
     "test:rbac": "playwright test -c playwright.rbac.config.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1185.0",
-    "@aws-sdk/client-secrets-manager": "^3.1185.0",
-    "@aws-sdk/lib-dynamodb": "^3.1185.0",
+    "@aws-sdk/client-dynamodb": "^3.1186.0",
+    "@aws-sdk/client-secrets-manager": "^3.1186.0",
+    "@aws-sdk/lib-dynamodb": "^3.1186.0",
     "@axe-core/react": "^4.14.1",
     "@babel/types": "^7.29.17",
     "@elastic/ecs-winston-format": "^1.5.3",
@@ -70,8 +70,8 @@
   },
   "devDependencies": {
     "@babel/preset-typescript": "^7.29.17",
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@izgateway/dependency-scripts": "^1.2.0",
     "@next/eslint-plugin-next": "^16.5.1",
     "@playwright/test": "^1.65.2",
