@@ -1,7 +1,7 @@
 {
   "name": "izg-configuration-console",
   "private": true,
-  "version": "1.21.0",
+  "version": "1.22.0",
   "scripts": {
     "dev": "next",
     "prebuild": "npm run swagger:generate-spec",
@@ -24,9 +24,9 @@
     "test:rbac": "playwright test -c playwright.rbac.config.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1184.0",
-    "@aws-sdk/client-secrets-manager": "^3.1184.0",
-    "@aws-sdk/lib-dynamodb": "^3.1184.0",
+    "@aws-sdk/client-dynamodb": "^3.1186.0",
+    "@aws-sdk/client-secrets-manager": "^3.1186.0",
+    "@aws-sdk/lib-dynamodb": "^3.1186.0",
     "@axe-core/react": "^4.14.1",
     "@babel/types": "^7.29.17",
     "@elastic/ecs-winston-format": "^1.5.3",
@@ -34,8 +34,8 @@
     "@emotion/react": "^11.14.0",
     "@emotion/server": "^11.11.0",
     "@emotion/styled": "^11.14.1",
-    "@fontsource/roboto": "^5.3.0",
-    "@fontsource/ubuntu": "^5.3.0",
+    "@fontsource/roboto": "^5.3.1",
+    "@fontsource/ubuntu": "^5.3.1",
     "@mui/icons-material": "5.18.0",
     "@mui/lab": "^5.0.0-alpha.177",
     "@mui/material": "^5.18.0",
@@ -53,7 +53,7 @@
     "lodash": "^4.18.1",
     "moment": "^2.31.0",
     "moment-timezone": "^0.6.6",
-    "next": "^16.5.0",
+    "next": "^16.5.1",
     "next-api-middleware": "^3.0.0",
     "next-auth": "^4.24.15",
     "next-swagger-doc": "^0.5.0",
@@ -70,10 +70,10 @@
   },
   "devDependencies": {
     "@babel/preset-typescript": "^7.29.17",
-    "@commitlint/cli": "^20.5.3",
-    "@commitlint/config-conventional": "^20.5.3",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@izgateway/dependency-scripts": "^1.2.0",
-    "@next/eslint-plugin-next": "^16.5.0",
+    "@next/eslint-plugin-next": "^16.5.1",
     "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^5.17.0",
     "@testing-library/react": "^14.3.1",
@@ -86,9 +86,8 @@
     "@typescript-eslint/parser": "^8.72.1",
     "concurrently": "^8.2.2",
     "cross-env": "^7.0.3",
-    "cypress": "^16.5.0",
     "dotenv": "^16.6.1",
-    "eslint-config-next": "^16.5.0",
+    "eslint-config-next": "^16.5.1",
     "eslint-config-prettier": "^8.10.2",
     "husky": "^8.0.3",
     "jest": "^30.5.2",
@@ -107,12 +106,31 @@
     },
     "fast-glob": "^3.3.3",
     "fast-uri": "4.2.4",
-    "glob": "14.0.7",
-    "js-yaml": "4.3.2",
+    "glob": "14.0.8",
+    "js-yaml": "4.3.3",
     "jsdom": "^28.1.0",
+    "nodemon": {
+      "minimatch": "^11.0.9"
+    },
+    "@swagger-api/apidom-reference": {
+      "minimatch": "^11.0.9"
+    },
     "swagger-ui-react": {
       "immutable": "^4.3.8"
     },
+    "test-exclude": {
+      "minimatch": "^11.0.9"
+    },
     "uuid": "npm:@izgateway/uuid-cjs@^14.0.0"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "@scarf/scarf": false,
+    "core-js-pure": false,
+    "@tree-sitter-grammars/tree-sitter-yaml": true,
+    "fsevents": true,
+    "tree-sitter": true,
+    "tree-sitter-json": true,
+    "unrs-resolver": true
   }
 }
