@@ -77,9 +77,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// Authorized by the matrix capability alone. IGDD-3547 dropped a second,
-// Okta-group check that the matrix could not see, which refused roles granted
-// canRefreshHubDatabase.
-export default withMiddleware({
-  capability: { page: 'adminoperations', capability: 'canRefreshHubDatabase' },
-})(handler)
+export default withMiddleware('status/refresh')(handler)

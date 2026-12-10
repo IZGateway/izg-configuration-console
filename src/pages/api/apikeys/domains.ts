@@ -4,10 +4,6 @@ import logger from '../../../../logger'
 import DbClientFactory from '../../../lib/db/DbClientFactory'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../auth/[...nextauth]'
-import {
-  isApiKeyManagementEnabled,
-  scopeFromJurisdictionIdInQuery,
-} from '../../../lib/security/apiKeyAuthz'
 
 const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   if (req.method !== 'GET') {
@@ -66,12 +62,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// IGDD-3549: declarative capability + reach, closing this route's
-// `in-handler` debt row. `canListApiKeys` is destination-scoped here (one
-// jurisdiction named in the query) — the other shape of the same capability
-// used capability-only on apikeys/index.ts GET and apikeysaudit/index.ts GET.
-export default withMiddleware({
-  featureFlag: isApiKeyManagementEnabled,
-  capability: { page: 'apikeys', capability: 'canListApiKeys' },
-  scope: scopeFromJurisdictionIdInQuery(),
-})(handler)
+export default withMiddleware('apikeys/domains')(handler)

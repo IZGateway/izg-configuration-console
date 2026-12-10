@@ -3,7 +3,6 @@
  */
 import fs from 'fs'
 import path from 'path'
-import ts from 'typescript'
 import {
   PAGE_ENTRY,
   ROUTE_ENTRY,
@@ -12,6 +11,7 @@ import {
   entryCapabilityOf,
 } from './accessregistry'
 import { AUTHZ_DEBT } from './authzDebt'
+import { ROUTE_AUTHZ, type RouteAuthz, type RouteKey } from './routeAuthz'
 
 /**
  * The coverage tests. **These, not the compiler, are the guarantee.**
@@ -22,14 +22,17 @@ import { AUTHZ_DEBT } from './authzDebt'
  * `withMiddleware` entirely before IGDD-3472, which is exactly the shape the
  * next one will take.
  *
- * The required `RouteAuthz` argument is a second, sharper layer on top: once a
- * file *does* call the wrapper, forgetting the declaration is a compile error.
- * It is a refinement of these tests, not a replacement for them.
+ * The required route key is a second, sharper layer on top: once a file
+ * *does* call the wrapper, forgetting the key — or naming one with no row in
+ * `ROUTE_AUTHZ` — is a compile error. It is a refinement of these tests, not a
+ * replacement for them.
  *
  * Both walk the tree with **static source regex, not dynamic import** —
  * importing a page or route would pull in `DbClientFactory` and need the full
  * mock stack — and normalize with `path.posix`, since this repo is developed
- * on Windows and built in Alpine.
+ * on Windows and built in Alpine. The route policy itself is read from
+ * `routeAuthz.ts` by plain import: that module defines only data and `scope`
+ * extractors, and nothing here calls an extractor (IGDD-3553).
  */
 
 const SRC = path.join(process.cwd(), 'src')
@@ -263,6 +266,53 @@ describe('page coverage: an ungated page is a test failure', () => {
   })
 })
 
+/**
+ * `src/pages/api/accessgroups/index.ts` -> `accessgroups`;
+ * `src/pages/api/accessgroups/[sortKey].ts` -> `accessgroups/[sortKey]`.
+ * The same normalisation `pageKeyOf` uses, without the page-key collapse: the
+ * route key is the route's own path, so it can be derived here with no
+ * configuration and compared with the key the file names (IGDD-3553).
+ */
+function routeKeyOf(file: string): string {
+  const rel = path.relative(API, file).split(path.sep).join(path.posix.sep)
+  return rel.replace(/\.tsx?$/, '').replace(/\/index$/, '')
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const ROUTE_ROWS = Object.entries(ROUTE_AUTHZ) as Array<[RouteKey, RouteAuthz]>
+
+/** Every `CapabilityRef` a row declares — top-level (any-of included), per method, or `detail` — with whether a `scope` extractor governs it. */
+function declaredRefs(
+  authz: RouteAuthz
+): Array<{ page: string; capability: string; hasScope: boolean }> {
+  const ref = (r: { page: string; capability: unknown }, hasScope: boolean) => ({
+    page: r.page,
+    capability: String(r.capability),
+    hasScope,
+  })
+  if ('capability' in authz) {
+    const refs = Array.isArray(authz.capability) ? authz.capability : [authz.capability]
+    return refs.map((r) => ref(r, !!authz.scope))
+  }
+  if ('byMethod' in authz) {
+    return Object.values(authz.byMethod)
+      .filter((entry) => !('inHandler' in entry))
+      .map((entry) => ref(entry as { page: string; capability: unknown }, 'scope' in entry))
+  }
+  if ('public' in authz && authz.detail) return [ref(authz.detail, false)]
+  return []
+}
+
+/** How many `{ inHandler }` declarations a row carries, top-level or per method. */
+function inHandlerCountOf(authz: RouteAuthz): number {
+  if ('inHandler' in authz) return 1
+  if ('byMethod' in authz) {
+    return Object.values(authz.byMethod).filter((entry) => 'inHandler' in entry).length
+  }
+  return 0
+}
+
 describe('route coverage: a route that bypasses the wrapper is a test failure', () => {
   // The two next-auth routes never call withMiddleware and never should —
   // sign-in must not depend on the authorization stack it bootstraps.
@@ -274,6 +324,7 @@ describe('route coverage: a route that bypasses the wrapper is a test failure', 
   // IGDD-3853). A **/*.ts glob would skip precisely the file this test
   // exists to catch.
   const routeFiles = walk(API, ['.ts', '.tsx'])
+  const wrappedRouteFiles = routeFiles.filter((f) => !NEXT_AUTH.includes(relPosix(f)))
 
   it('enumerates at least the 42 files known at the time of this change', () => {
     // A lower bound, so a future glob change cannot silently empty the test by
@@ -286,20 +337,46 @@ describe('route coverage: a route that bypasses the wrapper is a test failure', 
     expect(routeFiles.length).toBeGreaterThanOrEqual(42)
   })
 
+  // IGDD-3553: a route names its row in ROUTE_AUTHZ, and only its OWN row.
+  // `tsc` rejects a missing or unknown key; only this test can reject a real
+  // key that belongs to another route — copying a neighbour's key would
+  // otherwise silently give this route the neighbour's policy. And a route
+  // that called `wrapWithAuthz` would skip the table entirely.
   it.each(routeFiles.map((f) => [relPosix(f), f]))(
-    '%s declares its authorization',
+    '%s declares its authorization by naming its own ROUTE_AUTHZ row',
     (rel, file) => {
       const src = fs.readFileSync(file as string, 'utf8')
-      const expected = NEXT_AUTH.includes(rel as string)
-        ? { rel, declares: false, reason: 'allowlisted next-auth route' }
-        : { rel, declares: true, reason: 'declares' }
+      if (NEXT_AUTH.includes(rel as string)) {
+        expect({ rel, declares: src.includes('withMiddleware') }).toEqual({
+          rel,
+          declares: false,
+        })
+        return
+      }
+      const key = routeKeyOf(file as string)
+      const ownKey = new RegExp(
+        `export default withMiddleware\\(\\s*'${escapeRegExp(key)}'\\s*[,)]`
+      )
       expect({
         rel,
-        declares: src.includes('withMiddleware'),
-        reason: expected.reason,
-      }).toEqual(expected)
+        namesOwnKey: ownKey.test(src),
+        bypassesTable: src.includes('wrapWithAuthz'),
+      }).toEqual({ rel, namesOwnKey: true, bypassesTable: false })
     }
   )
+
+  it('every ROUTE_AUTHZ row belongs to exactly one route file on disk', () => {
+    // A stale row (route deleted or renamed) would read as policy for a route
+    // that no longer exists; a missing row already fails `tsc` at the route.
+    const keysOnDisk = wrappedRouteFiles.map(routeKeyOf).sort()
+    expect(new Set(keysOnDisk).size).toBe(keysOnDisk.length)
+    expect(Object.keys(ROUTE_AUTHZ).sort()).toEqual(keysOnDisk)
+  })
+
+  it('ROUTE_AUTHZ rows are sorted by key, so the table reads like the route tree', () => {
+    const keys = Object.keys(ROUTE_AUTHZ)
+    expect(keys).toEqual([...keys].sort())
+  })
 
   it('contains only routes — no helpers, types or test files', () => {
     // This is what would have caught the defect where the middleware helper
@@ -326,13 +403,12 @@ describe('route coverage: a route that bypasses the wrapper is a test failure', 
 })
 
 describe('the acknowledged-gap ratchet', () => {
-  const routeFiles = walk(API, ['.ts', '.tsx'])
-  const inHandlerCount = routeFiles.reduce(
-    (n, f) => n + (fs.readFileSync(f, 'utf8').match(/inHandler:/g) || []).length,
-    0
-  )
+  // Read from the table, not from route sources (IGDD-3553): the table is
+  // where declarations live now, and counting structure rather than the text
+  // `inHandler:` cannot be fooled by a comment or a string that mentions it.
+  const inHandlerCount = ROUTE_ROWS.reduce((n, [, authz]) => n + inHandlerCountOf(authz), 0)
 
-  it('every { inHandler } in source has a debt row naming a ticket', () => {
+  it('every { inHandler } in ROUTE_AUTHZ has a debt row naming a ticket', () => {
     // Derived, not a magic number: an { inHandler } cannot be added without a
     // row, and closing one means deleting its row, with no ceiling to
     // remember to decrement.
@@ -350,12 +426,29 @@ describe('the acknowledged-gap ratchet', () => {
     }
   })
 
-  it('every in-handler debt row points at a route file that exists', () => {
+  it('every in-handler debt row points at a route file that exists, whose row still has an { inHandler }', () => {
+    // The second half is what stops a gap being closed in ROUTE_AUTHZ while
+    // its debt row stays behind reading as still open.
     for (const subject of debtSubjects('in-handler')) {
+      const file = path.join(API, subject)
+      const row = (ROUTE_AUTHZ as Record<string, RouteAuthz>)[routeKeyOf(file)]
       expect({
         subject,
-        exists: fs.existsSync(path.join(API, subject)),
-      }).toEqual({ subject, exists: true })
+        exists: fs.existsSync(file),
+        rowHasInHandler: !!row && inHandlerCountOf(row) > 0,
+      }).toEqual({ subject, exists: true, rowHasInHandler: true })
+    }
+  })
+
+  it('every ROUTE_AUTHZ row with an { inHandler } is named by an in-handler debt row', () => {
+    // The converse, so the count above cannot balance by two debt rows naming
+    // one route while another route's gap has none.
+    const debtKeys = new Set(
+      debtSubjects('in-handler').map((subject) => routeKeyOf(path.join(API, subject)))
+    )
+    for (const [key, authz] of ROUTE_ROWS) {
+      if (inHandlerCountOf(authz) === 0) continue
+      expect({ key, hasDebtRow: debtKeys.has(key) }).toEqual({ key, hasDebtRow: true })
     }
   })
 
@@ -389,21 +482,21 @@ describe('the acknowledged-gap ratchet', () => {
   it('no unwired-flag row names a capability a route now declares', () => {
     // IGDD-3472 wires several previously-dead flags via route declarations.
     // A row left behind for one of them would be a false gap.
-    const routeSource = walk(API, ['.ts', '.tsx'])
-      .map((f) => fs.readFileSync(f, 'utf8'))
-      .join('\n')
+    //
+    // Matched page-qualified, not by bare capability name. Some capability
+    // names exist on more than one page block (e.g. `canRunConnectionTest` on
+    // both `manageconnections` and `test`), so a bare-name match would
+    // false-positive "wired" the moment a route declared the *other* page's
+    // identically-named flag, even though this row's own page still had
+    // nothing reading it. Every declared shape counts: a single capability,
+    // an any-of alternative, a per-method entry, and a public route's `detail`.
+    const declared = new Set(
+      ROUTE_ROWS.flatMap(([, authz]) => declaredRefs(authz)).map(
+        (r) => `${r.page}.${r.capability}`
+      )
+    )
     for (const subject of debtSubjects('unwired-flag')) {
-      // Match the page-qualified ref, not the bare capability name. Some
-      // capability names exist on more than one page block (e.g.
-      // `canRunConnectionTest` on both `manageconnections` and `test`), so a
-      // bare-name match would false-positive "wired" the moment a route
-      // declared the *other* page's identically-named flag, even though this
-      // row's own page still had nothing reading it.
-      const [page, capability] = subject.split('.')
-      const declared = new RegExp(
-        `page: '${page}',\\s*capability: '${capability}'`
-      ).test(routeSource)
-      expect({ subject, declaredAtARoute: declared }).toEqual({
+      expect({ subject, declaredAtARoute: declared.has(subject) }).toEqual({
         subject,
         declaredAtARoute: false,
       })
@@ -449,10 +542,11 @@ describe('the acknowledged-gap ratchet', () => {
  * acknowledgment-not-silence pattern `AUTHZ_DEBT` already uses elsewhere in
  * this file.
  *
- * Parsed with the TypeScript compiler API rather than regex: `scope` is a
- * sibling of `page`/`capability` for a `byMethod` entry, but a sibling of the
- * *parent* `capability:` key for the top-level form, and regex has no way to
- * track that nesting correctly across arbitrarily-formatted source.
+ * Reads `ROUTE_AUTHZ` directly (IGDD-3553). This used to parse every route
+ * file with the TypeScript compiler API, because the declarations were object
+ * literals scattered across 40 files and `scope` sits at a different nesting
+ * depth for the `byMethod` and top-level forms. With every declaration in one
+ * typed table, `declaredRefs` reads the same structure without parsing.
  */
 describe('REQUIRES_DESTINATION_SCOPE: a no-scope declaration must be named, not silent (IGDD-3549)', () => {
   const NO_SCOPE_ALLOWLIST: ReadonlyArray<{
@@ -488,103 +582,28 @@ describe('REQUIRES_DESTINATION_SCOPE: a no-scope declaration must be named, not 
     },
   ]
 
-  type Ref = { page: string; capability: string }
   const destScoped = new Set(
     REQUIRES_DESTINATION_SCOPE.map((r) => `${r.page}.${r.capability}`)
   )
   const allowed = new Set(
     NO_SCOPE_ALLOWLIST.map((a) => `${a.file}::${a.page}.${a.capability}`)
   )
-
-  /** Every `{ page: '...', capability: '...' }` object literal, with whether a `scope` property is a sibling of it (byMethod form) or of its parent `capability:` key (top-level form). */
-  function findCapabilityRefs(
-    source: string,
-    file: string
-  ): Array<Ref & { hasScope: boolean }> {
-    const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
-    const refs: Array<Ref & { hasScope: boolean }> = []
-
-    const stringProp = (obj: ts.ObjectLiteralExpression, name: string): string | undefined => {
-      for (const prop of obj.properties) {
-        if (
-          ts.isPropertyAssignment(prop) &&
-          ts.isIdentifier(prop.name) &&
-          prop.name.text === name &&
-          ts.isStringLiteral(prop.initializer)
-        ) {
-          return prop.initializer.text
-        }
-      }
-      return undefined
-    }
-    const hasProp = (obj: ts.ObjectLiteralExpression, name: string): boolean =>
-      obj.properties.some(
-        (prop) =>
-          ts.isPropertyAssignment(prop) &&
-          ts.isIdentifier(prop.name) &&
-          prop.name.text === name
-      )
-
-    const visit = (node: ts.Node) => {
-      if (ts.isObjectLiteralExpression(node)) {
-        const page = stringProp(node, 'page')
-        const capability = stringProp(node, 'capability')
-        if (page && capability) {
-          // byMethod form: `scope` (if any) sits on this same object.
-          if (hasProp(node, 'scope')) {
-            refs.push({ page, capability, hasScope: true })
-          } else {
-            // Top-level form: `scope` (if any) is a sibling of the
-            // `capability:` PropertyAssignment that points at this object —
-            // possibly through an any-of array first.
-            let up: ts.Node = node
-            if (ts.isArrayLiteralExpression(up.parent)) up = up.parent
-            const asCapabilityValue =
-              ts.isPropertyAssignment(up.parent) &&
-              ts.isIdentifier(up.parent.name) &&
-              up.parent.name.text === 'capability'
-            const grandparent = asCapabilityValue
-              ? up.parent.parent
-              : undefined
-            const hasScope =
-              !!grandparent &&
-              ts.isObjectLiteralExpression(grandparent) &&
-              hasProp(grandparent, 'scope')
-            refs.push({ page, capability, hasScope })
-          }
-        }
-      }
-      ts.forEachChild(node, visit)
-    }
-    visit(sf)
-    return refs
-  }
-
-  const API = path.join(process.cwd(), 'src', 'pages', 'api')
-  function walkFiles(dir: string): string[] {
-    const out: string[] = []
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name)
-      if (entry.isDirectory()) out.push(...walkFiles(full))
-      else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx'))
-        out.push(full)
-    }
-    return out
-  }
-  const relPosix = (file: string) =>
-    path.relative(process.cwd(), file).split(path.sep).join(path.posix.sep)
+  /** The repo-relative route file a key names, `.ts` or `.tsx`, flat or `/index`. */
+  const fileOfKey = (key: string): string | undefined =>
+    walk(API, ['.ts', '.tsx'])
+      .filter((f) => routeKeyOf(f) === key)
+      .map(relPosix)[0]
 
   it('every no-scope REQUIRES_DESTINATION_SCOPE declaration is on the allowlist', () => {
     const unnamed: string[] = []
-    for (const file of walkFiles(API)) {
-      const rel = relPosix(file)
-      const src = fs.readFileSync(file, 'utf8')
-      for (const ref of findCapabilityRefs(src, file)) {
-        const key = `${ref.page}.${ref.capability}`
-        if (!destScoped.has(key)) continue
+    for (const [key, authz] of ROUTE_ROWS) {
+      const rel = fileOfKey(key)
+      for (const ref of declaredRefs(authz)) {
+        const cap = `${ref.page}.${ref.capability}`
+        if (!destScoped.has(cap)) continue
         if (ref.hasScope) continue
-        if (allowed.has(`${rel}::${key}`)) continue
-        unnamed.push(`${rel} declares ${key} with no scope and no allowlist entry`)
+        if (allowed.has(`${rel}::${cap}`)) continue
+        unnamed.push(`${key} (${rel}) declares ${cap} with no scope and no allowlist entry`)
       }
     }
     expect(unnamed).toEqual([])
@@ -594,9 +613,11 @@ describe('REQUIRES_DESTINATION_SCOPE: a no-scope declaration must be named, not 
     for (const entry of NO_SCOPE_ALLOWLIST) {
       const full = path.join(process.cwd(), entry.file)
       const exists = fs.existsSync(full)
+      const row = (ROUTE_AUTHZ as Record<string, RouteAuthz>)[routeKeyOf(full)]
       const stillNoScope =
         exists &&
-        findCapabilityRefs(fs.readFileSync(full, 'utf8'), full).some(
+        !!row &&
+        declaredRefs(row).some(
           (ref) =>
             ref.page === entry.page &&
             ref.capability === entry.capability &&

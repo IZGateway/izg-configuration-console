@@ -56,5 +56,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   return res.status(405).json({ error: `Method ${req.method} Not Allowed` })
 }
 
-// Handler row-filters the destination list by the caller's reach.
-export default withMiddleware({ session: true })(handler)
+export default withMiddleware('destinations')(handler)

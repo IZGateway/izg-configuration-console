@@ -6,11 +6,6 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '../auth/[...nextauth]'
 import { isValidUseType } from '../../../lib/type/AllowedUseType'
 import type { ApiKeyCredential } from '../../../lib/type/ApiKeyCredential'
-import {
-  isApiKeyManagementEnabled,
-  scopeFromCredentialSortKeyInBody,
-  scopeFromJurisdictionIdInBody,
-} from '../../../lib/security/apiKeyAuthz'
 import { scopeToOwnedJurisdictions } from '../../../lib/apikeys/scope'
 import { logAccessDenied } from '../../../lib/security/accessDeniedAudit'
 import { recordApiKeyAudit } from '../../../lib/apikeys/audit'
@@ -603,30 +598,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   return res.status(405).json({ error: `Method ${req.method} Not Allowed` })
 }
 
-// IGDD-3549: declarative capability + reach for all four methods, closing
-// this route's `in-handler` debt row. GET declares no `scope` — the
-// capability-only shape `canListApiKeys` shares with `apikeysaudit/index.ts`
-// GET — because it lists every jurisdiction the caller reaches and
-// `scopeToOwnedJurisdictions` row-filters the result afterward, rather than
-// naming one destination up front.
-export default withMiddleware({
-  featureFlag: isApiKeyManagementEnabled,
-  byMethod: {
-    GET: { page: 'apikeys', capability: 'canListApiKeys' },
-    POST: {
-      page: 'apikeys',
-      capability: 'canCreateApiKey',
-      scope: scopeFromJurisdictionIdInBody(),
-    },
-    PATCH: {
-      page: 'apikeys',
-      capability: 'canRevokeApiKey',
-      scope: scopeFromCredentialSortKeyInBody(),
-    },
-    DELETE: {
-      page: 'apikeys',
-      capability: 'canCancelApiKey',
-      scope: scopeFromCredentialSortKeyInBody(),
-    },
-  },
-})(handler)
+export default withMiddleware('apikeys')(handler)

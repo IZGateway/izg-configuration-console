@@ -7,7 +7,11 @@ jest.mock('../../pages/api/auth/[...nextauth]', () => ({ authOptions: {} }))
 
 import { getServerSession } from 'next-auth'
 import { getToken } from 'next-auth/jwt'
-import withMiddleware, { type RouteAuthz } from './api-middleware-helper'
+import withMiddleware, {
+  type RouteAuthz,
+  wrapWithAuthz,
+} from './api-middleware-helper'
+import { ROUTE_AUTHZ } from '../../lib/security/routeAuthz'
 import { asyncRequestContext, Context } from '../../lib/Context'
 import logger from '../../../logger'
 
@@ -27,7 +31,7 @@ describe('withMiddleware request context population (IGDD-2223)', () => {
     const handler = jest.fn(async () => {
       captured = asyncRequestContext.getStore()
     })
-    const wrapped = withMiddleware({ session: true })(handler)
+    const wrapped = wrapWithAuthz({ session: true })(handler)
 
     const req: any = {
       url: '/api/test',
@@ -86,7 +90,7 @@ const response = () => {
 
 const run = async (authz: RouteAuthz, req: any, res: any) => {
   const handler = jest.fn(async () => undefined)
-  await withMiddleware(authz)(handler)(req, res)
+  await wrapWithAuthz(authz)(handler)(req, res)
   return handler
 }
 
@@ -161,11 +165,47 @@ describe('enforceRouteAuthz: capability rules', () => {
   it('stashes the granting role on the request context for an allowed capability', async () => {
     signIn(['IZG Security'])
     let captured: string | undefined
-    const wrapped = withMiddleware(ROTATEKEY)(async () => {
+    const wrapped = wrapWithAuthz(ROTATEKEY)(async () => {
       captured = asyncRequestContext.getStore()?.grantedBy
     })
     await wrapped(request('POST', '/api/rotatekey'), response())
     expect(captured).toBe('IZG Security')
+  })
+})
+
+// IGDD-3553 — routes name a row in ROUTE_AUTHZ instead of passing a
+// declaration. Every other test here drives the enforcer through
+// `wrapWithAuthz` with synthetic declarations; this one pins that the keyed
+// wrapper applies exactly its key's row.
+describe('withMiddleware(key) applies that key\'s ROUTE_AUTHZ row', () => {
+  let warnSpy: jest.SpyInstance
+  beforeEach(() => {
+    warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => undefined as never)
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  it('decides rotatekey by its row: adminoperations.canManagePasswordEncryption', async () => {
+    expect(ROUTE_AUTHZ.rotatekey).toEqual({
+      capability: {
+        page: 'adminoperations',
+        capability: 'canManagePasswordEncryption',
+      },
+    })
+
+    signIn(['Jurisdiction Operations'], ['az'])
+    const denied = jest.fn(async () => undefined)
+    const deniedRes = response()
+    await withMiddleware('rotatekey')(denied)(request('POST', '/api/rotatekey'), deniedRes)
+    expect(denied).not.toHaveBeenCalled()
+    expect(deniedRes.status).toHaveBeenCalledWith(403)
+    expect(deniedEvent(warnSpy)[0][1]).toMatchObject({
+      permission: 'adminoperations.canManagePasswordEncryption',
+    })
+
+    signIn(['IZG Security'])
+    const allowed = jest.fn(async () => undefined)
+    await withMiddleware('rotatekey')(allowed)(request('POST', '/api/rotatekey'), response())
+    expect(allowed).toHaveBeenCalled()
   })
 })
 
@@ -753,7 +793,7 @@ describe('enforceRouteAuthz: session, public and inHandler', () => {
       const handler = jest.fn(async () => {
         seen = asyncRequestContext.getStore()?.detailGranted
       })
-      await withMiddleware(authz)(handler)(request('GET', '/api/deephealthcheck'), response())
+      await wrapWithAuthz(authz)(handler)(request('GET', '/api/deephealthcheck'), response())
       return { handler, seen }
     }
 
@@ -856,7 +896,7 @@ describe('captureErrors log shape (IGDD-3541)', () => {
       throw new Error('boom')
     })
 
-    await withMiddleware({ session: true }, 'captureErrors')(handler)(
+    await wrapWithAuthz({ session: true }, 'captureErrors')(handler)(
       request('POST', '/api/status/reset?env=dev'),
       res
     )
