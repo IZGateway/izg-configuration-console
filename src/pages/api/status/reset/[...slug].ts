@@ -4,9 +4,7 @@ import path from 'path'
 import https from 'https'
 import axios from 'axios'
 import logger from '../../../../../logger'
-import withMiddleware, {
-  destIdFromSlug,
-} from '../../../../lib/api/api-middleware-helper'
+import withMiddleware from '../../../../lib/api/api-middleware-helper'
 import _ from 'lodash'
 import IZGHubStatusHistoryEndpoint from '../../../../lib/IZGHubStatusHistoryEndpoint'
 import { asyncRequestContext } from '../../../../lib/Context'
@@ -193,11 +191,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// No `checkAccessToDestIdSlug` here, and no separate reach check — `scope`
-// below is resolved combined with the capability, role-local, by
-// `decideRouteCapability` (REQUIRES_DESTINATION_SCOPE), which is what used to
-// make this route's own in-handler `can()` call the only correct gate.
-export default withMiddleware({
-  capability: { page: 'manageconnections', capability: 'canResetCircuitBreaker' },
-  scope: destIdFromSlug,
-})(handler)
+export default withMiddleware('status/reset/[...slug]')(handler)

@@ -1,9 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import _ from 'lodash'
 import getChangeRequestStatus from '../../../lib/getChangeRequestStatus'
-import withMiddleware, {
-  destIdFromSlug,
-} from '../../../lib/api/api-middleware-helper'
+import withMiddleware from '../../../lib/api/api-middleware-helper'
 import DbClientFactory from '../../../lib/db/DbClientFactory'
 
 /**
@@ -67,9 +65,4 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.json({ status: ticket?.fields?.status?.name ?? null })
 }
 
-// Anyone who may view the destination's change request may see its status.
-// Capability and reach are decided together for the destination in the path.
-export default withMiddleware({
-  capability: { page: 'changerequest', capability: 'canViewDetails' },
-  scope: destIdFromSlug,
-})(handler)
+export default withMiddleware('changerequeststatus/[...slug]')(handler)

@@ -6,13 +6,14 @@
  * allowlist, a numeric `inHandler` ceiling, and an unwired-permission list.
  * Three things fall out that four lists would not give:
  *
- *  - **One place to look.** Colocating route declarations at the route file is
- *    right for the declaration, but it gives up the single place to answer
- *    "what is still open?". This is that place.
+ *  - **One place to look.** `ROUTE_AUTHZ` (`routeAuthz.ts`) answers "who may
+ *    call what?" for every API route, but not "what is still open?" across
+ *    pages, routes and capabilities alike. This is that place.
  *  - **A ticket reference enforced by the type**, not by reviewer memory. A
  *    debt row cannot be written without naming who will close it.
  *  - **No magic number in the ratchet.** The coverage test asserts the count
- *    found in source equals the number of rows declared here, so an
+ *    of `{ inHandler }` declarations in `ROUTE_AUTHZ` equals the number of
+ *    rows declared here, so an
  *    `{ inHandler }` cannot be added without a row, and closing one means
  *    deleting its row — with no ceiling to remember to decrement.
  *

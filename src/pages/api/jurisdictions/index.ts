@@ -23,5 +23,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   return res.status(405).json({ error: `Method ${req.method} Not Allowed` })
 }
 
-// Reference lookup: the jurisdiction list is not tenant data.
-export default withMiddleware({ session: true })(handler)
+export default withMiddleware('jurisdictions')(handler)
