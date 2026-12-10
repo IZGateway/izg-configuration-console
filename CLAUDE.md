@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This is the single instruction file for AI coding agents (Claude Code and GitHub Copilot) in this repository. `.github/copilot-instructions.md` is an exact copy, kept for Copilot clients that do not read `CLAUDE.md`. Edit only this file, then run `cp CLAUDE.md .github/copilot-instructions.md`. A CI check fails the pull request if the two differ.
+This is the single instruction file for AI coding agents (Claude Code and GitHub Copilot) in this repository. `.github/copilot-instructions.md` is an exact copy, kept for Copilot clients that do not read `CLAUDE.md`. Edit only the root `CLAUDE.md` (never the copy), then run `cp CLAUDE.md .github/copilot-instructions.md`. A CI check fails the pull request if the two differ.
 
 `izg-configuration-console` is the IZ Gateway Configuration Console: a web app for managing IZ Gateway Hub destinations, change requests, connection tests, access control, API keys, and Hub status. Stack: Next.js 16 (**Pages Router**, `src/pages/`; there is no App Router), React 18, MUI v5, TypeScript (`strict: false`), next-auth@4 with Okta, DynamoDB. It runs as one Docker container on AWS ECS Fargate, with nginx in front of Next.js.
 
