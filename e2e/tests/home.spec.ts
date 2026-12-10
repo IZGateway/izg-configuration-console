@@ -21,11 +21,16 @@ test('Verify title', async () => {
   await expect(page).toHaveTitle('IZ Gateway Configuration Console')
 })
 
-test('Verify Manage connections and our api buttons', async () => {
+test('Verify Manage connections button and no OUR API button', async () => {
   await expect(
     page.getByRole('main').getByRole('button', { name: 'Manage Connections' })
   ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'OUR API' })).toBeVisible()
+  // This spec signs in as IZG Operations, which has no API doc access: the
+  // target matrix gives it to IZG Security and the CDC roles (IGDD-3853), so
+  // the home page shows no OUR API button. Who does see the API doc is
+  // checked in apiDocAccess.spec.ts. The Manage Connections check above
+  // proves the page rendered, so a count of zero is a real absence.
+  await expect(page.getByRole('button', { name: 'OUR API' })).toHaveCount(0)
 })
 
 test('Verify homepage section headers', async () => {
