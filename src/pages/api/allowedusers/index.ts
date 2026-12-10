@@ -228,8 +228,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
       }
 
       // Capability and reach are now evaluated combined, role-local, by
-      // enforceRouteAuthz before this handler runs — see this file's
-      // `withMiddleware` declaration (`scope` reads `body.destinationId`).
+      // enforceRouteAuthz before this handler runs — see this route's
+      // row in `ROUTE_AUTHZ` (`scope` reads `body.destinationId`).
       // Previously this block re-checked reach alone, independently of the
       // capability the middleware had already checked with ANY_JURISDICTION,
       // which is the split-decision gap protect-connection-pages-and-endpoints
@@ -490,34 +490,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// Before IGDD-3472 this route carried 'captureErrors' and NO authorization, so
-// any authenticated session could reach it. IGDD-3472 closed that with one
-// capability across every method. IGDD-3546 narrows further: GET (view) and
-// POST/DELETE (mutate) now require separate capabilities, so a view-only role
-// can see the list without being able to change it. GET is also row-scoped by
-// jurisdiction (fetchAllowedUsersByDestination).
-//
-// protect-connection-pages-and-endpoints (IGDD-3545/3548): POST/DELETE's
-// `scope` reads `body.destinationId`, so capability and reach are now
-// evaluated combined, role-local, by `decideRouteCapability`
-// (REQUIRES_DESTINATION_SCOPE) — closing the `split-decision` debt row that
-// used to track this route's independent capability+reach checks. GET needs
-// no `scope`: it has no single destination, only jurisdiction-filtered rows.
-export default withMiddleware(
-  {
-    byMethod: {
-      GET: { page: 'onboarding', capability: 'canViewOnboarding' },
-      POST: {
-        page: 'onboarding',
-        capability: 'canManageSenders',
-        scope: (req) => req.body?.destinationId,
-      },
-      DELETE: {
-        page: 'onboarding',
-        capability: 'canManageSenders',
-        scope: (req) => req.body?.destinationId,
-      },
-    },
-  },
-  'captureErrors'
-)(handler)
+export default withMiddleware('allowedusers', 'captureErrors')(handler)

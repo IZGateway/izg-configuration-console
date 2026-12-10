@@ -100,7 +100,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   const request = parsed.value
 
   // request.destId has already been authorized for this caller, per role, by
-  // the middleware: see the `scope` in the declaration below.
+  // the middleware: see the `scope` in this route's `ROUTE_AUTHZ` row.
 
   if (!elasticClient.isConfigured()) {
     return res.status(500).json({
@@ -154,15 +154,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// canViewConsole is in REQUIRES_DESTINATION_SCOPE, so the middleware decides it
-// for the destination `scope` names: ONE held role must grant canViewConsole
-// AND reach that destId, and a denial is audited with the destId. A body that
-// names no valid destId gives no scope, which passes only for roles reaching
-// every jurisdiction; the handler then answers those with 400.
-export default withMiddleware(
-  {
-    capability: { page: 'console', capability: 'canViewConsole' },
-    scope: (req) => parseConsoleMetricsRequest(req.body).value?.destId,
-  },
-  'captureErrors'
-)(handler)
+export default withMiddleware('console/metrics', 'captureErrors')(handler)

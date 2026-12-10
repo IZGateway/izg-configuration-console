@@ -4,11 +4,6 @@ import logger from '../../../../../logger'
 import DbClientFactory from '../../../../lib/db/DbClientFactory'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../../auth/[...nextauth]'
-import {
-  isApiKeyManagementEnabled,
-  scopeFromCredentialSortKeyInQuery,
-  scopeFromJurisdictionIdInBody,
-} from '../../../../lib/security/apiKeyAuthz'
 import { recordApiKeyAudit } from '../../../../lib/apikeys/audit'
 import { currentGrantedBy } from '../../../../lib/Context'
 import dns from 'dns/promises'
@@ -444,24 +439,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// IGDD-3549: declarative capability + reach for both methods, closing this
-// route's `in-handler` debt row. GET reads the credential's stored
-// jurisdictionId (never one the caller could supply directly — the IDOR
-// protection already in place, matching token.ts). POST keeps trusting the
-// body's `jurisdictionId` directly, matching today's code — it separately
-// validates the named domain belongs to that jurisdiction before acting.
-export default withMiddleware({
-  featureFlag: isApiKeyManagementEnabled,
-  byMethod: {
-    GET: {
-      page: 'apikeys',
-      capability: 'canCreateApiKey',
-      scope: scopeFromCredentialSortKeyInQuery(),
-    },
-    POST: {
-      page: 'apikeys',
-      capability: 'canCreateApiKey',
-      scope: scopeFromJurisdictionIdInBody(),
-    },
-  },
-})(handler)
+export default withMiddleware('apikeys/verify-domain')(handler)

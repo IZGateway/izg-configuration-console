@@ -174,9 +174,4 @@ const handler = async (
   }
 }
 
-export default withMiddleware({
-  byMethod: {
-    PUT: { page: 'accesscontrol', capability: 'canManageAccessGroups' },
-    DELETE: { page: 'accesscontrol', capability: 'canManageAccessGroups' },
-  },
-})(handler)
+export default withMiddleware('accessgroups/[sortKey]')(handler)

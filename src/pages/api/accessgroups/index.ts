@@ -103,11 +103,4 @@ const handler = async (
     )
   }
 }
-// Read and write in one handler, so one capability per file would conflate
-// viewing the access groups with changing them.
-export default withMiddleware({
-  byMethod: {
-    GET: { page: 'accesscontrol', capability: 'canViewAccessControl' },
-    POST: { page: 'accesscontrol', capability: 'canManageAccessGroups' },
-  },
-})(handler)
+export default withMiddleware('accessgroups')(handler)

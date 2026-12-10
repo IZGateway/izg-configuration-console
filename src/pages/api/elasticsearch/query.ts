@@ -62,7 +62,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// Every signed-in role may read the status report (target matrix: "Console —
-// status report" is granted to all roles). It returns hub-wide host metrics
-// only, no tenant data, so there is no capability or reach to decide.
-export default withMiddleware({ session: true })(handler)
+export default withMiddleware('elasticsearch/query')(handler)
