@@ -24,11 +24,11 @@
     "test:rbac": "playwright test -c playwright.rbac.config.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1186.0",
-    "@aws-sdk/client-secrets-manager": "^3.1186.0",
-    "@aws-sdk/lib-dynamodb": "^3.1186.0",
+    "@aws-sdk/client-dynamodb": "^3.1188.0",
+    "@aws-sdk/client-secrets-manager": "^3.1188.0",
+    "@aws-sdk/lib-dynamodb": "^3.1188.0",
     "@axe-core/react": "^4.14.1",
-    "@babel/types": "^7.29.17",
+    "@babel/types": "^7.29.18",
     "@elastic/ecs-winston-format": "^1.5.3",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
@@ -104,15 +104,15 @@
     "@eslint/eslintrc": {
       "ajv": "^6.14.0"
     },
+    "@swagger-api/apidom-reference": {
+      "minimatch": "^11.0.9"
+    },
     "fast-glob": "^3.3.3",
     "fast-uri": "4.2.4",
-    "glob": "14.0.8",
+    "glob": "14.0.9",
     "js-yaml": "4.3.3",
     "jsdom": "^28.1.0",
     "nodemon": {
-      "minimatch": "^11.0.9"
-    },
-    "@swagger-api/apidom-reference": {
       "minimatch": "^11.0.9"
     },
     "swagger-ui-react": {
