@@ -1,0 +1,107 @@
+# CLAUDE.md
+
+This is the single instruction file for AI coding agents (Claude Code and GitHub Copilot) in this repository. `.github/copilot-instructions.md` is an exact copy, kept for Copilot clients that do not read `CLAUDE.md`. Edit only this file, then run `cp CLAUDE.md .github/copilot-instructions.md`. A CI check fails the pull request if the two differ.
+
+`izg-configuration-console` is the IZ Gateway Configuration Console: a web app for managing IZ Gateway Hub destinations, change requests, connection tests, access control, API keys, and Hub status. Stack: Next.js 16 (**Pages Router**, `src/pages/`; there is no App Router), React 18, MUI v5, TypeScript (`strict: false`), next-auth@4 with Okta, DynamoDB. It runs as one Docker container on AWS ECS Fargate, with nginx in front of Next.js.
+
+## Rules
+
+- **Public repo.** Never put secrets, credentials, tokens, AWS account or resource IDs, internal hostnames or URLs, people's names, or PHI in code, test data, commits, PR descriptions, or docs (this file included). Test data must be synthetic.
+- **Definition of done:** `npm run code-quality-check` and `npm run build` both pass. tsc, jest, and eslint alone are not enough (see Commands).
+- **Never put a non-route file under `src/pages/`** (tests, helpers, types, fixtures). Next.js serves it as a route (see Architecture).
+- **Every API route** default-exports `withMiddleware(<RouteAuthz>)(handler)`. A test fails if a route skips it.
+- **Audit identity** (who created or changed a record) comes from the server session, never from the request body.
+- **Git:** branch off `develop`, named after the Jira ticket (`IGDD-1234`). PRs target `develop`. Commits follow Conventional Commits, enforced by commitlint in a Husky `commit-msg` hook, e.g. `fix(rbac): close the remaining gaps (IGDD-1234)`. Commit, push, or open a PR only when asked: a PR against `develop` builds an image and deploys it to the dev environment.
+- **Dependencies:** ask before adding or bumping one. Never pass the GitHub Packages token as a Docker `ARG`, on an npm command line, or with `npm config set ... _authToken`. npm writes its command line to its logs.
+- **OpenSpec:** `openspec/specs/` holds the current capability specs and `openspec/changes/` holds in-flight changes. The `/opsx:*` commands and skills (in `.claude/` and `.github/`) drive the workflow. Use them only when asked. Before you change behavior that a spec covers, read the spec and keep the code consistent with it.
+- **Style:** Prettier (no semicolons, single quotes, 2 spaces, es5 trailing commas). ESLint flat config is `eslint.config.cjs`. The legacy `.eslintrc.json` is still present.
+
+## Runtime environment
+
+- **Node 24.x** in production and CI. The base image `ghcr.io/izgateway/alpine-node-openssl-fips:latest` (Alpine 3.23, FIPS OpenSSL) supplies `nodejs`, `npm`, and nginx. Workflows use `setup-node` with `24.x`. Locally, Node 22.12 is the floor (commitlint 21 in the `commit-msg` hook requires it). Use 24 for production fidelity. `globalThis.crypto` is native, so no polyfill is needed.
+- The `:latest` base tag is deliberate. The base image is rebuilt daily with security patches and has no version tags, so don't pin a digest.
+- **nginx comes from the base image.** It was removed from this Dockerfile's `apk add` in IGDD-3010. This repo supplies only the config (`nginx.conf.template`, `mkdir -p /etc/nginx/conf.d`) and `EXPOSE 443`. The runner stage fails the build if the base image stops shipping the `nginx` binary or the `nginx` user that `user nginx;` needs.
+- **Dockerfile:** three stages. `deps` runs `npm ci`. `builder` runs `npm run build`. `runner` runs `npm ci --omit=dev` and copies `.next` and `generated/api-doc-spec.json`; it does not ship `src/`. The GitHub Packages token is a BuildKit secret: `--secret id=npm_token,env=NPM_TOKEN`.
+- **Container start** (`run_and_monitor.sh` under `tini`): generates a self-signed cert and DH params, renders `nginx.conf.template` with `envsubst` (`NGINX_READ_TIMEOUT`, default `60s`), starts nginx (TLS on :443, proxy to Next.js on :3000), runs `replace-variable.sh`, then runs `next start`. Filebeat and Metricbeat start only when `ELASTIC_API_KEY` is set. The container exits if any of these processes stops.
+- **`NEXT_PUBLIC_*` at runtime:** the builder bakes `BAKED_NEXT_PUBLIC_*` placeholders. `replace-variable.sh` replaces them in the `.next` and `public` JS with the container's env values, and fails startup if `NEXT_PUBLIC_OKTA_ISSUER`, `NEXT_PUBLIC_GA_ID`, or `NEXT_PUBLIC_APP_ENV` is unset. A new public var must be added to both the Dockerfile `ARG`s and the script's `VARIABLES` list. `NEXT_PUBLIC_BUILD_ID` is set from `BUILD_ID` at build time.
+- Server-side env vars are listed in `src/.env.template`.
+
+## Commands
+
+```bash
+npm ci                       # needs GitHub Packages auth for the @izgateway scope (see below)
+npm run dev                  # next dev on :3000
+npm run start:local-dev      # nginx container from local-docker/ (TLS :443 -> host :3000), then npm run dev
+npm run build                # prebuild generates generated/api-doc-spec.json, then next build
+npm run lint                 # eslint src (lint:fix to autofix)
+npm run type-check           # tsc --noEmit
+npm run code-quality-check   # lint + type-check (the CI gate)
+npm test                     # jest (jsdom); see Testing for the current failure baseline
+npx jest src/lib/security/policy.test.ts     # single test file
+npx jest -t "route coverage"                 # tests whose name matches
+npm run test:rbac            # Playwright RBAC matrix (playwright.rbac.config.ts, e2e/rbac/, Chrome only)
+npx playwright test e2e/tests/home.spec.ts --project=Chrome   # single e2e spec; needs .env.test
+npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path given as an argument)
+```
+
+- **`npm run build` is the real verification.** `prebuild` builds the API spec from JSDoc in `src/pages/api/*/*.ts` and `src/pages/api/*/*/*.ts`, and exits 1 if it finds no paths. `next build` then compiles every file under `src/pages/` as a route. CI's lint job runs only `code-quality-check`; the build itself happens inside the Docker image build.
+- **GitHub Packages:** the `@izgateway` scope resolves from GitHub Packages. `uuid` is overridden to `@izgateway/uuid-cjs`, and `@izgateway/dependency-scripts` is a devDependency. There is no repo `.npmrc`, so a local install needs a user-level npmrc with `@izgateway:registry=https://npm.pkg.github.com/` and a token that can read packages. Without it `npm ci` fails.
+- Jest loads `.env.test.local`. Playwright loads `.env.test` (`BASE_URL` plus Okta test accounts) and runs against a running instance. The `Chrome` and `Edge` projects use the installed browser channels.
+
+## Architecture
+
+- **Routing (Pages Router):** UI pages are in `src/pages/*/index.tsx` and `[...slug].tsx`. API routes are in `src/pages/api/**`. `next.config.js` sets no `pageExtensions`, so **every** `.ts/.tsx/.js/.jsx` file under `src/pages/` becomes a route, including a test or helper file. That is why route tests live in `src/__tests__/api/` and `src/__tests__/pages/`, the middleware helper lives in `src/lib/api/`, and test-only env setup lives in `jest.setup.js`.
+- **Authentication:** next-auth v4 with the Okta provider (`src/pages/api/auth/[...nextauth].ts`). Sessions are JWTs with a 30-minute max age. The `jwt` callback merges the Okta group sources and fetches Okta userinfo for `jurisdictions` (lowercased, `[]` when absent). The `session` callback exposes `roles` (every held role, via `rolesFromGroups`) and `jurisdictions`. There is deliberately no singular `session.user.role`.
+- **DPoP session binding** (RFC 9449): `_app.tsx` generates a key pair, binds the public key to the session through `POST /api/auth/bind-session` (stored in the JWT as `boundPublicKey`, write-once), then wraps `window.fetch` to attach an `x-dpop-proof` to each request. `src/middleware.ts` (Edge, wraps next-auth `withAuth`) checks the proof only on `/api/*` and only when the session has a bound key. A missing or invalid proof redirects to `/api/auth/signin`, so address-bar or `curl` calls to `/api/*` fail. Page navigations are gated by `withAuth` alone. Exempt paths: `/api/auth`, `/_next`, `/api/healthcheck`, `/api/deephealthcheck`. The jti replay cache is process-local.
+- **API authorization:** `withMiddleware` (`src/lib/api/api-middleware-helper.ts`) takes a required `RouteAuthz` first argument, so a missing declaration fails the build. The shapes are:
+  - `{ capability, scope?, featureFlag? }`. An array of capabilities means any-of. `scope` names the destination, and a `scope` that resolves to `null` denies every role.
+  - `{ byMethod: { GET: {...}, POST: {...} }, featureFlag? }`. A method that isn't listed returns 405.
+  - `{ session: true }`: any authenticated user; the handler filters rows by the caller's reach.
+  - `{ inHandler: '<ticket>' }`: an acknowledged gap. Each one has a matching `AUTHZ_DEBT` row (`src/lib/security/authzDebt.ts`), and a ratchet test keeps the two counts equal, so a gap can be closed but never added.
+  - `{ public: '<reason>', detail? }`: deliberately unauthenticated.
+
+  `featureFlag` returning false answers 403 before any RBAC decision. `src/lib/security/accessregistry.test.ts` fails if any file under `src/pages/api/` skips the wrapper or is not a route. Only `[...nextauth].ts` and `bind-session.ts` are exempt.
+- **RBAC model:** `src/lib/security/`: `rolemapping.ts` maps Okta groups to `CcRole`, `policy.ts` makes pure decisions on an `AuthzSubject`, `accessregistry.ts` holds the capabilities and destination-scope rules, `accessdefinitions/` holds per-role access levels, and `pageAccessGate.ts` / `useRoleAccess.ts` gate pages.
+- **Data access:** `DbClientFactory.getDbClient()` (`src/lib/db/`) always returns the DynamoDB client (`dynamo.ts`). It uses one table from `DYNAMODB_TABLE`, and `DYNAMODB_ENDPOINT` points it at a local endpoint. `DB_TYPE` is read but ignored. When `DB_ENCRYPTION_KEYNAME` is set, the client is wrapped in `EncryptedRepository` (field crypto in `src/lib/security/crypto/`). `MOCK_ENDPOINT_STATUS=true` swaps in mock destinations in non-production builds. The README and the root `docker-compose.yml` still describe MySQL; the code does not use it.
+- **Backends:**
+  - IZ Gateway Hub over mutual TLS. The client cert comes from `IZG_ENDPOINT_CRT_PATH` / `IZG_ENDPOINT_KEY_PATH` / `IZG_ENDPOINT_PASSCODE`, and the Hub endpoints are a JSON array in `IZG_STATUS_ENDPOINT_URL`. It serves status history, refresh, circuit-breaker reset, and connection tests (`src/lib/connectiontests/`, one class per test type in `impl/`).
+  - Jira REST API for change-request tickets (`src/lib/createchangerequestticket.ts`).
+  - Elasticsearch for console metrics (`src/lib/repositories/ElasticRepository.ts`, server-side only).
+  - AWS Secrets Manager for the DB field-encryption key and the API key signing material (`cryptoSupport.ts`, `src/lib/apikeys/jwt.ts`).
+- **Request context and logging:** `withMiddleware` stores per-request identity, including the role that granted access (`grantedBy`), in AsyncLocalStorage (`src/lib/Context.ts`, `requestContext.ts`). The winston/ECS logger (root `logger.ts`) reads it for audit attribution. Edge middleware cannot use either.
+- **API docs:** the `/api-doc` page renders Swagger UI from `/api/swaggerjson`, which serves `generated/api-doc-spec.json`. The spec is built at `prebuild` because the runtime image does not ship `src/`.
+
+## CI / deploy
+
+- `deploy.yml` runs on push **and pull requests** to `develop`, skipping changes that touch only other workflow files. It runs `npm ci`, then `code-quality-check`, then the release and scan script tests (`test:release-validation`, `test:scan-workflow`), then a Docker build pushed to ECR, then a forced ECS redeploy of the dev service. The Jest step is commented out.
+- `release.yml` / `hotfix.yml` (manual) call `_release_common.yml`, which creates the release branch and release notes and sets the version, then runs `code-quality-check`, `npm test` (`continue-on-error`), and `npm audit --audit-level=high`, then pushes the image.
+- `security-updates.yml` runs daily. It applies minor-version bumps (`ncu --target minor`) and adds or prunes `overrides` using `@izgateway/dependency-scripts`, then runs `code-quality-check`, Jest (non-blocking), and `npm run build`. It merges its own PR once the checks pass (see `.github/workflows/README.md`).
+- `playwright-nightly.yml` runs on weekdays. It starts the dev Hub and console, runs the e2e suite and then the RBAC matrix (report-only), stops them, and reports failures to Jira.
+- `scan-ecr-image.yml` reports Inspector2 findings for an image tag. `gitleaks.yml` and `create-image.yml` are manual. `copilot-setup-steps.yml` installs the OpenSpec CLI for the Copilot agent.
+
+## Dependency, CVE & deprecation notes
+
+The goal (IGDD-2804) is zero `npm warn deprecated` on a fresh `npm install`. The one expected exception is `@mui/base`. The `overrides` block changes often, because the daily security workflow adds and removes entries. Check `package.json` and `package-lock.json` before you rely on a version listed here.
+
+- **uuid (GHSA-w5hq-g745-h8pq):** next-auth@4 depends on `uuid@^11`. The override `uuid: npm:@izgateway/uuid-cjs@^14.0.0` (a CommonJS build of uuid 14) routes every `uuid` require to it and clears the finding (`openspec/specs/uuid-override/`). Removing it brings the CVE back.
+- **next-auth@4** is in maintenance mode. Moving to v5 is a separate change.
+- **@xmldom/xmldom:** a direct dependency (`^0.9.12`), used by the CONNECTIVITY, QBP, and WSDL connection tests. It is no longer an override. (`saml2-js` was removed as a dead dependency on 2026-04-29.)
+- **glob:** the maintainer deprecates every older major once a newer one ships (10, 11, and 13 are all flagged now). The override pins `glob` to exactly `14.0.9` for every consumer: jest 30 asks for `^13`, test-exclude for `^10`, swagger-jsdoc for `11.1.0`, and rimraf for `^14`. glob 14 keeps the v9+ API and supports Node 18, 20, and 22+. If 14 is deprecated, move the pin to the next release that isn't, then check that `npm test`, `npm run build`, and rimraf still work.
+- **inflight** went away with the last `glob@7` consumer. **react-axe** and **ts-node-dev** were removed as unused. `@axe-core/react` is the a11y checker (`src/pages/_app.tsx`).
+- **jest 30** (up from 29) dropped the old glob@7/test-exclude chain. `ts-jest@29.4.x` is compatible (its peer range accepts jest `^29 || ^30`). **rimraf `^6.1`** depends on `glob@^14`, which matches the pin.
+- **Swagger:** `swagger-jsdoc@6.3.0` comes in through `next-swagger-doc@0.5.0` and uses `@apidevtools/swagger-parser@12.1.0` (ajv-based). `lodash.get`, `lodash.isequal`, and `z-schema` are gone without any override.
+- **commitlint 21** (17, then 20, then 21 in IGDD-2974) replaced the deprecated `git-raw-commits` with `@conventional-changelog/git-client`. It requires Node 22.12 or later.
+- **jsdom:** the override `jsdom: ^28.1.0` (jest-environment-jsdom asks for `^26`) was added by the security tooling. The old `ERR_REQUIRE_ESM` from `html-encoding-sniffer@6` requiring the ESM-only `@exodus/bytes` no longer occurs on Node 22.12+ or 24 (native `require(esm)`), and jsdom suites run.
+- **@mui/base (cannot be removed yet):** every version is deprecated (replaced by `@base-ui/react`). It is pulled in by `@mui/lab@5` and `@mui/x-date-pickers@6`. Removing it means moving the MUI stack off v5, which is a separate change.
+
+## Testing
+
+- **Jest** uses `jest.config.js` (via `next/jest`, jsdom by default, `e2e/` ignored). `jest.setup.js` loads jest-dom and sets `FEATURE_API_KEY_MANAGEMENT_ENABLED=true` for the whole run. Unit tests sit next to their code as `*.test.ts(x)` under `src/lib/` and `src/components/`. Route and page tests go in `src/__tests__/`.
+- **Current baseline:** the scheduled CI run on Node 24 (Dec 2026) passed 86 of 98 suites. The failures:
+  - `dynamo.integration`, `DbCrypto`, and both `cryptoSupport` tests fail to load with "Must use import to load ES Module", because the jsdom environment resolves `@aws-sdk/core`'s ESM browser build.
+  - Several component suites fail (ConnectionTable, EditConnection, MetricCard, TestConnection).
+  - `scripts/tests/security-updates.test.js` fails.
+
+  This is why `deploy.yml` skips Jest and the other workflows run it non-blocking. Compare your results against this baseline, and report any new failure in an area you changed.
+- **Guard tests to keep green:** `src/lib/security/accessregistry.test.ts` (route coverage and the `inHandler` ratchet), `roleMatrixSnapshot.test.ts` (update the snapshot only for an intended role change), and `policy.test.ts`.
+- **Playwright:** `playwright.config.ts` runs `e2e/tests/` on Chrome, Firefox, Edge, and WebKit with 1 worker and 2 retries. `playwright.rbac.config.ts` runs `e2e/rbac/` on Chrome only, with no retries. In e2e code, `/api/*` calls need a DPoP proof: use `e2e/helpers/dpopFetch.ts`, which calls fetch inside the signed-in page. A Playwright `request` call with copied cookies is redirected to sign-in.
