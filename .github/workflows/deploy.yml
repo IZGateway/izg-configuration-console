@@ -55,9 +55,18 @@ jobs:
           echo "version=${APPLICATION_VERSION}" >> $GITHUB_OUTPUT
           echo "Application version: ${APPLICATION_VERSION}"
 
+  # Dependabot pull requests (IGDD-2320). A run started by Dependabot gets
+  # Dependabot secrets instead of Actions secrets, and a read-only GITHUB_TOKEN.
+  # It runs this job (install, lint, type-check, script tests) and skips the jobs
+  # that tag, push an image or deploy. github.actor stays dependabot[bot] when the
+  # run is re-run; if a person pushes to the Dependabot branch, the run is theirs
+  # and runs in full.
   code-quality-check:
     name: Test and Lint
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -70,10 +79,16 @@ jobs:
           node-version: '24.x'
           registry-url: 'https://npm.pkg.github.com'
           scope: '@izgateway'
+      # For Dependabot runs, secrets.NPM_TOKEN is the Dependabot secret of that
+      # name. Without one, the run's GITHUB_TOKEN (packages: read) is used, which
+      # works only if each @izgateway package grants this repository read access.
+      # Dependabot runs skip install scripts, so a newly bumped package does not
+      # run code while the token is in the environment.
       - name: Install Dependencies
-        run: npm ci
+        run: npm ci $NPM_CI_FLAGS
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ github.actor == 'dependabot[bot]' && (secrets.NPM_TOKEN || github.token) || secrets.NPM_TOKEN }}
+          NPM_CI_FLAGS: ${{ github.actor == 'dependabot[bot]' && '--ignore-scripts' || '' }}
       # - name: Run Jest Unit Tests
       #   run: npm run test
       - name: Lint
@@ -87,6 +102,7 @@ jobs:
     name: Create tag
     runs-on: ubuntu-latest
     needs: [code-quality-check, generate-release-timestamp]
+    if: github.actor != 'dependabot[bot]'
     steps:
       - name: Create tag
         uses: actions/github-script@v9
@@ -103,6 +119,7 @@ jobs:
     name: Build and push image to dev aws
     runs-on: ubuntu-latest
     needs: [code-quality-check, generate-release-timestamp]
+    if: github.actor != 'dependabot[bot]'
     permissions:
       contents: write
       packages: write
@@ -171,9 +188,13 @@ jobs:
     name: Deploy to Dev AWS environment
     runs-on: ubuntu-latest
     needs: [build-and-push-image-aws]
+    # The Dependabot check is repeated here on purpose, so this job never depends
+    # on the image job being skipped.
     if: |
-      github.ref == 'refs/heads/develop' ||
-      (github.event_name == 'pull_request' && github.base_ref == 'develop')
+      github.actor != 'dependabot[bot]' && (
+        github.ref == 'refs/heads/develop' ||
+        (github.event_name == 'pull_request' && github.base_ref == 'develop')
+      )
     steps:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6
