@@ -17,12 +17,4 @@ const swaggerHandler = (_req: NextApiRequest, res: NextApiResponse) => {
     })
   }
 }
-// Bypassed withMiddleware entirely before IGDD-3472 — the compiler could not
-// flag it, since a file that never calls the wrapper has nothing to type-check.
-// The route-coverage test is what holds that line.
-//
-// The /api-doc page fetches the spec from here, so this check and the page's
-// server-side gate cover both the page and its content (IGDD-3550).
-export default withMiddleware({
-  capability: { page: 'api-doc', capability: 'canViewApiDoc' },
-})(swaggerHandler)
+export default withMiddleware('swaggerjson')(swaggerHandler)

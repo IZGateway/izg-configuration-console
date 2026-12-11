@@ -90,5 +90,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   res.status(200).json({ valid: true })
 }
 
-// Stateless URI validation; reads and writes nothing.
-export default withMiddleware({ session: true })(handler)
+export default withMiddleware('destinationuri/validate')(handler)

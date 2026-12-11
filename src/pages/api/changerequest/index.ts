@@ -89,8 +89,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     )
   }
   // Capability (per method) and reach are now evaluated combined, role-local,
-  // by enforceRouteAuthz before this handler runs — see this file's
-  // `withMiddleware` declaration (`scope` reads `requestBody.destId`).
+  // by enforceRouteAuthz before this handler runs — see this route's
+  // row in `ROUTE_AUTHZ` (`scope` reads `requestBody.destId`).
   // Previously this was wrapped in a SEPARATE, independent reach check, after
   // a capability check the middleware had already run with ANY_JURISDICTION —
   // the split-decision gap protect-connection-pages-and-endpoints
@@ -391,44 +391,4 @@ const upsertChangeRequest = async (
   return response
 }
 
-// A privilege fix, not cleanup. This route was wrapped in withMiddleware()
-// with no authorization middleware at all and checked only hasAccessToDestId
-// in the handler - reach without capability. IZG Support holds
-// globalTenancy: true with canCancelRequest: false, so it could cancel or
-// reschedule a change request on ANY destination in the system. The flags
-// already said no; nothing read them.
-//
-// protect-connection-pages-and-endpoints (IGDD-3545/3548): each method's
-// `scope` reads `requestBody.destId`, so capability and reach are now
-// evaluated combined, role-local, by `decideRouteCapability`
-// (REQUIRES_DESTINATION_SCOPE) — closing this route's `split-decision` row.
-// `req.body` arrives as a raw string here, not a parsed object: the frontend
-// sends no `Content-Type: application/json` header, so Next's default body
-// parser leaves it untouched — the handler itself calls `JSON.parse(req.body)`
-// for the same reason. A throw (malformed body) is caught by the caller in
-// api-middleware-helper, which treats it as naming no destination.
-const destIdFromBody = (req: { body?: string }): string | undefined =>
-  JSON.parse(req.body || '{}').destId
-export default withMiddleware({
-  byMethod: {
-    POST: {
-      page: 'edit',
-      capability: 'canCreateChangeRequest',
-      scope: destIdFromBody,
-    },
-    PUT: {
-      page: 'changerequest',
-      capability: 'canRescheduleRequest',
-      scope: destIdFromBody,
-    },
-    // No DELETE here: no UI caller ever sends DELETE to this bare route (both
-    // real delete flows — Reset Draft, Cancel Request — use the path-param
-    // route `[...slug].ts`, which fetches the record by id and checks `can()`
-    // against its *stored* destId). This route's own DELETE branch used to
-    // trust a client-supplied `id` with no check that it belonged to the
-    // caller's validated `destId`, which let a caller authorized for one
-    // destination delete another jurisdiction's change request — removed
-    // rather than fixed, since `[...slug].ts` already does this correctly and
-    // nothing needs a second implementation.
-  },
-})(handler)
+export default withMiddleware('changerequest')(handler)

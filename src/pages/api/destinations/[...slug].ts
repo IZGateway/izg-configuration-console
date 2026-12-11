@@ -1,8 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import _ from 'lodash'
-import withMiddleware, {
-  destIdFromSlug,
-} from '../../../lib/api/api-middleware-helper'
+import withMiddleware from '../../../lib/api/api-middleware-helper'
 import logger from '../../../../logger'
 import DbClientFactory from '../../../lib/db/DbClientFactory'
 import { can } from '../../../lib/security/policy'
@@ -99,7 +97,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     )
   }
 }
-export default withMiddleware({
-  capability: { page: 'history', capability: 'canViewConnectionInfo' },
-  scope: destIdFromSlug,
-})(handler)
+export default withMiddleware('destinations/[...slug]')(handler)

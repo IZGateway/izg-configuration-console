@@ -33,7 +33,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// Reachable by ANY authenticated session before IGDD-3472.
-export default withMiddleware({
-  capability: { page: 'adminoperations', capability: 'canManagePasswordEncryption' },
-})(handler)
+export default withMiddleware('encrypt')(handler)
