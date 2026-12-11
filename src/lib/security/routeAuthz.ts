@@ -48,8 +48,9 @@ export const destIdFromSlug = (req: NextApiRequest): string | undefined =>
  * `req.body` arrives as a raw string here, not a parsed object: the frontend
  * sends no `Content-Type: application/json` header, so Next's default body
  * parser leaves it untouched — the handler itself calls `JSON.parse(req.body)`
- * for the same reason. A throw (malformed body) is caught by the caller in
- * api-middleware-helper, which treats it as naming no destination.
+ * for the same reason. A thrown extractor is treated by
+ * api-middleware-helper as an infrastructure failure: it logs the error and
+ * returns 500 rather than treating malformed JSON as naming no destination.
  */
 export const destIdFromBody = (req: { body?: string }): string | undefined =>
   JSON.parse(req.body || '{}').destId
