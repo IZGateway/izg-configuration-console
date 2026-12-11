@@ -103,9 +103,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   return res.status(405).json({ error: `Method ${req.method} Not Allowed` })
 }
 
-export default withMiddleware({
-  byMethod: {
-    GET: { page: 'accesscontrol', capability: 'canViewAccessControl' },
-    POST: { page: 'accesscontrol', capability: 'canManageAdsFileTypes' },
-  },
-})(handler)
+export default withMiddleware('adsfiletypes')(handler)

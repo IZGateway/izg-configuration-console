@@ -140,11 +140,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// Before IGDD-3472 this route carried 'captureErrors' and NO authorization, so
-// any authenticated session could reach it. This route only ever serves GET,
-// so — unlike allowedusers/index.ts (IGDD-3546) — there is no mutate method to
-// separate out; canViewOnboarding alone is the correct and complete gate.
-export default withMiddleware(
-  { capability: { page: 'onboarding', capability: 'canViewOnboarding' } },
-  'captureErrors'
-)(handler)
+export default withMiddleware('allowedusers/bydestination', 'captureErrors')(handler)

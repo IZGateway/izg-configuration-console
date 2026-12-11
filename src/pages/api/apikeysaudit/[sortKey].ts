@@ -4,10 +4,6 @@ import logger from '../../../../logger'
 import DbClientFactory from '../../../lib/db/DbClientFactory'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../auth/[...nextauth]'
-import {
-  isApiKeyManagementEnabled,
-  scopeFromCredentialSortKeyInQuery,
-} from '../../../lib/security/apiKeyAuthz'
 
 /**
  * @swagger
@@ -84,14 +80,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// IGDD-3549: declarative capability + reach, closing this route's
-// `in-handler` debt row. `canListApiKeys` is destination-scoped here (one
-// credential's jurisdiction) — the same capability is capability-only on
-// apikeysaudit/index.ts GET (a list, row-filtered after) — the regression
-// case for the shared-capability design decision (see the `hasScope` doc on
-// `decideRouteCapability`).
-export default withMiddleware({
-  featureFlag: isApiKeyManagementEnabled,
-  capability: { page: 'apikeys', capability: 'canListApiKeys' },
-  scope: scopeFromCredentialSortKeyInQuery(),
-})(handler)
+export default withMiddleware('apikeysaudit/[sortKey]')(handler)
