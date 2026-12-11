@@ -273,11 +273,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// Replaced the inline Okta-group check this handler used to carry:
-// canDeployChange already existed and was already IZG-Operations-only.
-// Moving it into the declaration also fixes a defect - the inline check had
-// no else branch, so a non-admin GET fell through, sent nothing, and the
-// request resolved without any response at all.
-export default withMiddleware({
-  capability: { page: 'changerequest', capability: 'canDeployChange' },
-})(handler)
+export default withMiddleware('changerequest/deploy/[...slug]')(handler)

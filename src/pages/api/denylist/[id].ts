@@ -110,8 +110,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   })
 }
 
-export default withMiddleware({
-  byMethod: {
-    DELETE: { page: 'accesscontrol', capability: 'canManageDenyList' },
-  },
-})(handler)
+export default withMiddleware('denylist/[id]')(handler)

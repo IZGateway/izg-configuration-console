@@ -4,7 +4,6 @@ import logger from '../../../../logger'
 import DbClientFactory from '../../../lib/db/DbClientFactory'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../auth/[...nextauth]'
-import { isApiKeyManagementEnabled } from '../../../lib/security/apiKeyAuthz'
 import { scopeToOwnedJurisdictions } from '../../../lib/apikeys/scope'
 
 /**
@@ -68,13 +67,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-// IGDD-3549: declarative capability, no `scope` — this list narrows to the
-// caller's owned jurisdictions afterward (scopeToOwnedJurisdictions), the
-// same capability-only shape as apikeys/index.ts GET. `canListApiKeys` is
-// destination-scoped on domains.ts (one jurisdiction named in the request);
-// declaring no `scope` here is the deliberate other half of that capability
-// (see the `hasScope` doc on `decideRouteCapability`), not an omission.
-export default withMiddleware({
-  featureFlag: isApiKeyManagementEnabled,
-  capability: { page: 'apikeys', capability: 'canListApiKeys' },
-})(handler)
+export default withMiddleware('apikeysaudit')(handler)

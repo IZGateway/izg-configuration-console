@@ -13,6 +13,19 @@ import {
   grantingRoleForRoute,
   requiresDestinationScope,
 } from '../../lib/security/accessregistry'
+import {
+  ROUTE_AUTHZ,
+  type HttpMethod,
+  type RouteAuthz,
+  type RouteKey,
+} from '../../lib/security/routeAuthz'
+
+// Re-exported so existing imports from this module keep working. The type and
+// the shared extractor live in `routeAuthz.ts` (IGDD-3553), which the table
+// needs and which this module imports — keeping them here would make the two
+// modules import each other.
+export { destIdFromSlug } from '../../lib/security/routeAuthz'
+export type { HttpMethod, RouteAuthz, RouteKey } from '../../lib/security/routeAuthz'
 
 /**
  * This module lives under `src/lib/api/`, NOT `src/pages/api/` (IGDD-3472).
@@ -36,133 +49,6 @@ import {
  */
 
 const LOG_LEVEL = process.env.LOG_LEVEL || 'info'
-
-/**
- * Shared `scope` extractor for the `/{destTypeId}/{destId}` slug shape used
- * by seven route declarations. Security-relevant and previously copied
- * inline into each: a fix to one copy (e.g. rejecting a non-string or array
- * slug) would not have reached the others. PR #771 review (Anusha).
- */
-export const destIdFromSlug = (req: NextApiRequest): string | undefined =>
-  (req.query.slug as string[] | undefined)?.[1]
-
-export type HttpMethod =
-  | 'GET'
-  | 'POST'
-  | 'PUT'
-  | 'PATCH'
-  | 'DELETE'
-  | 'HEAD'
-  | 'OPTIONS'
-
-/**
- * How a route is authorized. The **required first argument** of
- * `withMiddleware`, so once a file calls the wrapper, forgetting to declare is
- * a build failure rather than a silently-unprotected route.
- *
- * Declarations are colocated with the handler they govern. There is
- * deliberately no central `pattern → capability` table: adding a path-matching
- * layer to an authorization decision makes trailing slashes, URL-encoded
- * separators, case handling and rule ordering into bypass vectors, which is a
- * well-known authorization-bypass class. A required argument is fail-closed
- * *earlier* — build time rather than request time — with no matching layer at
- * all.
- *
- * This is a second layer, **not the guarantee**. It says nothing about a file
- * that bypasses the wrapper entirely; the route-coverage test in
- * `accessregistry.test.ts` is what holds that line.
- */
-export type RouteAuthz =
-  /**
-   * Authorized by capability. An array means **any-of** — the caller needs one
-   * of them, which is right for a lookup route shared by several surfaces.
-   *
-   * `scope` names the destination the request acts on, and may resolve it
-   * asynchronously (e.g. a database lookup keyed by a value on the request),
-   * not only read one already present on `req`. It is read only for
-   * capabilities in `REQUIRES_DESTINATION_SCOPE`, which are then decided for
-   * that destination, per role.
-   *
-   * Omitting `scope` entirely is a deliberate declaration, not an oversight:
-   * it authorizes the capability alone, any role, any jurisdiction — correct
-   * for a route whose data path narrows to the caller's own reach afterward
-   * rather than naming one destination up front. A declared `scope` that
-   * resolves to `undefined` falls back to roles with global reach only; `null`
-   * means the named destination is invalid and denies all roles. A thrown
-   * extractor is an infrastructure failure. Run before the handler, so it
-   * must not trust or mutate the request beyond reading the identifier.
-   */
-  | {
-      capability: CapabilityRef | CapabilityRef[]
-      scope?: (
-        req: NextApiRequest
-      ) => string | null | undefined | Promise<string | null | undefined>
-      /**
-       * A release/kill-switch flag, checked right after authentication and
-       * ahead of any capability/scope decision. `false` answers 403 directly
-       * and never reaches `scope`, the capability check, or the
-       * `AccessDenied` audit log — a disabled feature is not an RBAC
-       * decision, so it must not produce one (review follow-up, IGDD-3549:
-       * nine in-handler copies of this check across apikeys' seven routes
-       * were producing `AccessDenied` events for callers who simply lacked
-       * an apikeys role, in any environment where the feature is off).
-       */
-      featureFlag?: () => boolean
-    }
-  /**
-   * Per-method capability. Required, not a nicety: several route files handle
-   * a read and a write in one handler, and one capability per file would
-   * conflate view with mutate. A method absent from the map is `405`.
-   *
-   * A method entry carries its own `scope` extractor, same meaning as the
-   * top-level `capability` variant's - read only for capabilities in
-   * `REQUIRES_DESTINATION_SCOPE`, optional with the same deliberate-omission
-   * meaning, and may resolve asynchronously. A method entry may instead be
-   * `{ inHandler: string }` for the rare case where the destination can't be
-   * named without a database lookup the declaration site can't do; the string
-   * must name a follow-up ticket, same as the top-level escape hatch, and is
-   * counted by the same `inHandler:` ratchet.
-   */
-  | {
-      byMethod: Partial<
-        Record<
-          HttpMethod,
-          | (CapabilityRef & {
-              scope?: (
-                req: NextApiRequest
-              ) => string | null | undefined | Promise<string | null | undefined>
-            })
-          | { inHandler: string }
-        >
-      >
-      /** Same meaning as the top-level `capability` shape's `featureFlag`, shared across every method. */
-      featureFlag?: () => boolean
-    }
-  /** Authenticated session required; the handler does its own row filtering. */
-  | { session: true }
-  /**
-   * The handler decides. **The string must name a follow-up ticket.**
-   *
-   * This is a comment with a type and must be treated as one: nothing verifies
-   * the string describes what the handler actually does, and nothing stops a
-   * later change deleting the inline check while the reassuring declaration
-   * stays behind. Every one of these carries a matching `AUTHZ_DEBT` row, and
-   * a test asserts the two counts are equal — so an acknowledged gap may be
-   * closed, never added.
-   */
-  | { inHandler: string }
-  /**
-   * Deliberately unauthenticated. The string is the reason.
-   *
-   * `detail` is for a public route that returns more to some callers: the
-   * capability that unlocks the fuller response. It is decided here, like
-   * every other declared capability, and the answer is left on the request
-   * context for the handler to read through `currentDetailGranted()`. It never
-   * refuses a request. The handler must not decide it again itself, so the
-   * decision stays visible at the declaration, and removing `detail` fails
-   * closed: every caller gets the public response (IGDD-3552, PR #786 review).
-   */
-  | { public: string; detail?: CapabilityRef }
 
 // Catch any errors
 const captureErrors: Middleware = async (req, res, next) => {
@@ -495,7 +381,17 @@ const middlewareMap = {
 
 type MiddlewareName = keyof typeof middlewareMap
 
-const withMiddleware = (
+/**
+ * Wraps a handler with the middleware stack for an explicit `RouteAuthz`.
+ *
+ * **Not for route files.** A route names its row in `ROUTE_AUTHZ` through
+ * `withMiddleware(key)` instead, so the table stays the one place that answers
+ * who may call it; the route-coverage test fails any file under
+ * `src/pages/api/` that mentions this function. It is exported for the
+ * enforcer's own tests, which exercise synthetic declarations that are not
+ * any route's policy.
+ */
+export const wrapWithAuthz = (
   authz: RouteAuthz,
   ...middlewareNames: MiddlewareName[]
 ) => {
@@ -544,5 +440,19 @@ const withMiddleware = (
     }
   }
 }
+
+/**
+ * The route wrapper. `key` is the route's own path under `src/pages/api/`
+ * (extension and trailing `/index` stripped) and names its row in
+ * `ROUTE_AUTHZ`. Required, and typed against the table's keys, so a route that
+ * names no key or an unknown key fails `tsc`; the route-coverage test checks
+ * the key is the route's own (IGDD-3553).
+ *
+ * The lookup happens once, when the route module loads — the key is a literal
+ * written in the route file, never derived from or compared with the request
+ * URL.
+ */
+const withMiddleware = (key: RouteKey, ...middlewareNames: MiddlewareName[]) =>
+  wrapWithAuthz(ROUTE_AUTHZ[key], ...middlewareNames)
 
 export default withMiddleware

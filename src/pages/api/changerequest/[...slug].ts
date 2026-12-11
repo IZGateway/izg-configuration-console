@@ -1,8 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import _ from 'lodash'
-import withMiddleware, {
-  destIdFromSlug,
-} from '../../../lib/api/api-middleware-helper'
+import withMiddleware from '../../../lib/api/api-middleware-helper'
 import DbClientFactory from '../../../lib/db/DbClientFactory'
 import changeRequestTicketComment from '../../../lib/changerequestticketcomment'
 import logger from '../../../../logger'
@@ -65,8 +63,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     const destTypeId = _.toNumber(slug[0])
 
     // Capability and reach are now evaluated combined, role-local, by
-    // enforceRouteAuthz before this handler runs — see this file's
-    // `withMiddleware` declaration (`scope` reads `slug[1]`).
+    // enforceRouteAuthz before this handler runs — see this route's
+    // row in `ROUTE_AUTHZ` (`scope` reads `slug[1]`).
     const result =
       await dbClient.fetchDestinationChangeRequestByDestIdAndDestType(
         destId,
@@ -87,7 +85,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
       // change request itself has been fetched — there is nothing a
       // declarative `scope` extractor could point at before this lookup
       // runs. So, unlike GET above, this method stays in-handler (see the
-      // `inHandler` entry in this file's `withMiddleware` declaration) and
+      // `inHandler` entry in this route's `ROUTE_AUTHZ` row) and
       // does the combined capability+reach check itself, via `can()`, the
       // same primitive `decideRouteCapability` uses declaratively elsewhere.
       //
@@ -143,30 +141,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     )
   }
 }
-// Same shape as changerequest/index.ts before IGDD-3472: error capture plus an
-// in-handler reach check only, so reach was checked and capability never was.
-// See the note there.
-//
-// protect-connection-pages-and-endpoints (IGDD-3545/3548): GET's `scope`
-// reads `slug[1]`, closing its `split-decision` row via the same combined,
-// role-local check `decideRouteCapability` runs declaratively elsewhere.
-// DELETE stays `inHandler` — its destination id only exists after the
-// in-handler database lookup above, which no declarative `scope` extractor
-// can express — so this one row converts to `in-handler` rather than
-// disappearing; see authzDebt.ts.
-export default withMiddleware(
-  {
-    byMethod: {
-      GET: {
-        page: 'changerequest',
-        capability: 'canViewDetails',
-        scope: destIdFromSlug,
-      },
-      DELETE: {
-        inHandler:
-          'IGDD-3545/3548: destination id only known after fetching the change request by id',
-      },
-    },
-  },
-  'captureErrors'
-)(handler)
+export default withMiddleware('changerequest/[...slug]', 'captureErrors')(handler)

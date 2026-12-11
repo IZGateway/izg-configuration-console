@@ -253,7 +253,4 @@ const handler = async (
   }
 }
 
-export default withMiddleware({
-  inHandler:
-    'IGDD-3545/3548: which capability applies (test.canRunConnectionTest, edit.canRunDraftConnectionTest or changerequest.canRunHealthCheck) depends on the request body',
-})(handler)
+export default withMiddleware('tests/connectiontest/[...slug]')(handler)

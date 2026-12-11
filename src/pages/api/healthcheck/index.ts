@@ -28,6 +28,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     res.status(503).json(healthcheck)
   }
 }
-export default withMiddleware({
-  public: 'Liveness probe for the load balancer; returns no data.',
-})(handler)
+export default withMiddleware('healthcheck')(handler)

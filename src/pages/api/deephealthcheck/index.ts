@@ -260,10 +260,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     res.status(503).json(canViewDetail ? error.message : 'Service Unavailable')
   }
 }
-export default withMiddleware({
-  public:
-    'Readiness probe for the load balancer; reports dependency reachability, not data. ' +
-    'Callers get component/status/statusAt only; holders of `detail` get the full ' +
-    'result. It never narrows access.',
-  detail: { page: 'adminoperations', capability: 'canViewDeepHealthCheckDetail' },
-})(handler)
+export default withMiddleware('deephealthcheck')(handler)

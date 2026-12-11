@@ -107,8 +107,4 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   })
 }
 
-export default withMiddleware({
-  byMethod: {
-    DELETE: { page: 'accesscontrol', capability: 'canManageAdsFileTypes' },
-  },
-})(handler)
+export default withMiddleware('adsfiletypes/[id]')(handler)
