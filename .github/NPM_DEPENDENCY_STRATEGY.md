@@ -152,4 +152,4 @@ The `security-updates.yml` workflow will now:
 Most likely, the workflow will continue to work without any issues because:
 - The project already uses overrides for known conflicts
 - Modern npm is good at resolving peer dependencies
-- React 18 and Next.js 16 are mature and well-supported
+- React 19 and Next.js 16 are mature and well-supported
