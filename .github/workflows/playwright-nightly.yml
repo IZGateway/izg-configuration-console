@@ -86,6 +86,7 @@ jobs:
           aws-region: us-east-1
 
       - name: Start IZG Hub and IZG CC in AWS Dev
+        id: start-dev
         env:
           AWS_REGIONS: ${{ vars.AWS_REGIONS }}
           ECS_DESIRED_COUNT: ${{ vars.ECS_DESIRED_COUNT }}
@@ -109,6 +110,27 @@ jobs:
             echo "Wait for IZG Hub service stability in $region"
             aws ecs wait services-stable --region $region --cluster izgateway-dev-izgateway-services --service izgateway-devalb-service &
           done
+
+          # The test Hub serves the Test-type (type 2) rows that several specs
+          # expect. A schedule parks it outside working hours, when this
+          # workflow runs, so start it if it is parked (IGDD-4024). Don't
+          # redeploy it if it's already running: other work may be using it.
+          # Record the regions it was started in so the stop step parks only
+          # those.
+          test_hub_started=""
+          for region in $AWS_REGIONS; do
+            running=$(aws ecs describe-services --region $region --cluster izgateway-dev-izgateway-services --services izgateway-devalb-test-service --query 'services[0].runningCount' --output text)
+            if [ "$running" = "0" ] || [ -z "$running" ] || [ "$running" = "None" ]; then
+              echo "Start IZG test Hub in $region (runningCount=$running)"
+              aws ecs update-service --region $region --cluster izgateway-dev-izgateway-services --service izgateway-devalb-test-service --enable-execute-command --desired-count 1 | jq ".service.deployments[].id"
+              test_hub_started="$test_hub_started $region"
+            else
+              echo "IZG test Hub already running in $region (runningCount=$running)"
+            fi
+            echo "Wait for IZG test Hub service stability in $region"
+            aws ecs wait services-stable --region $region --cluster izgateway-dev-izgateway-services --service izgateway-devalb-test-service &
+          done
+          echo "test_hub_started_regions=${test_hub_started# }" >> "$GITHUB_OUTPUT"
 
           for region in $AWS_REGIONS; do
             echo "Start IZG CC in $region (starting $ECS_DESIRED_COUNT containers)"
@@ -168,6 +190,7 @@ jobs:
         env:
           AWS_REGIONS: ${{ vars.AWS_REGIONS }}
           ECS_DESIRED_COUNT: ${{ vars.ECS_DESIRED_COUNT }}
+          TEST_HUB_STARTED_REGIONS: ${{ steps.start-dev.outputs.test_hub_started_regions }}
         run: |
           if [ -z "$AWS_REGIONS" ]; then
             echo "AWS_REGIONS not set, defaulting to us-east-1"
@@ -192,6 +215,14 @@ jobs:
 
             echo "Stopping IZG CC in $region"
             aws ecs update-service --region $region --cluster izgateway-configuration-console --service izgateway-config-console --force-new-deployment --enable-execute-command --desired-count 0 | jq ".service.deployments[].id" &
+            pids+=($!)
+          done
+
+          # Park the test Hub again only where the start step started it. If it
+          # was already running, someone else is using it, so leave it alone.
+          for region in $TEST_HUB_STARTED_REGIONS; do
+            echo "Stopping IZG test Hub in $region"
+            aws ecs update-service --region $region --cluster izgateway-dev-izgateway-services --service izgateway-devalb-test-service --enable-execute-command --desired-count 0 | jq ".service.deployments[].id" &
             pids+=($!)
           done
 
