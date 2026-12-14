@@ -76,7 +76,7 @@ npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path 
 - `deploy.yml` runs on push **and pull requests** to `develop`, skipping changes that touch only other workflow files. It runs `npm ci`, then `code-quality-check`, then the release and scan script tests (`test:release-validation`, `test:scan-workflow`), then a Docker build pushed to ECR, then a forced ECS redeploy of the dev service. The Jest step is commented out.
 - `release.yml` / `hotfix.yml` (manual) call `_release_common.yml`, which creates the release branch and release notes and sets the version, then runs `code-quality-check`, `npm test` (`continue-on-error`), and `npm audit --audit-level=high`, then pushes the image.
 - `security-updates.yml` runs daily. It applies minor-version bumps (`ncu --target minor`) and adds or prunes `overrides` using `@izgateway/dependency-scripts`, then runs `code-quality-check`, Jest (non-blocking), and `npm run build`. It merges its own PR once the checks pass (see `.github/workflows/README.md`).
-- `playwright-nightly.yml` runs on weekdays. It starts the dev Hub and console, runs the e2e suite and then the RBAC matrix (report-only), stops them, and reports failures to Jira.
+- `playwright-nightly.yml` runs on weekdays. It starts the dev Hub and console, plus the test Hub if a schedule has parked it (the Test-type rows come from it). It runs the e2e suite and then the RBAC matrix (report-only), stops what it started, and reports failures to Jira.
 - `scan-ecr-image.yml` reports Inspector2 findings for an image tag. `gitleaks.yml` and `create-image.yml` are manual. `copilot-setup-steps.yml` installs the OpenSpec CLI for the Copilot agent.
 
 ## Dependency, CVE & deprecation notes
