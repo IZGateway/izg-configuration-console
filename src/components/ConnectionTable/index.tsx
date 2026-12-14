@@ -15,6 +15,7 @@ import {
   GridToolbarQuickFilter,
   GridRenderCellParams,
   GridToolbarProps,
+  GridPanel,
 } from '@mui/x-data-grid'
 import {
   Box,
@@ -27,11 +28,50 @@ import {
   CircularProgress,
 } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined'
 import WarningIcon from '@mui/icons-material/Warning'
 import SessionContext from '../../contexts/app'
 import ChangeRequestActionButtons from './ChangeRequestActionButtons'
 import palette from '../../styles/theme/palette'
+import { styled } from '@mui/material/styles'
+
+// MUI X v9 no longer accepts `sx` on the grid panel slot, so the filter
+// panel is styled through a styled() wrapper passed in as slots.panel.
+const FilterPanel = styled(GridPanel)({
+  '& .MuiTypography-root': {
+    fontSize: 20,
+  },
+  '& .MuiDataGrid-filterForm': {
+    flexDirection: 'column',
+    gap: '8px',
+  },
+  '& .MuiDataGrid-filterFormColumnInput': {
+    width: '100%',
+    display: 'flex',
+  },
+  '& .MuiDataGrid-filterFormOperatorInput': {
+    width: '100%',
+  },
+  '& .MuiDataGrid-paper': {
+    marginTop: '16px',
+    paddingBottom: '3vh',
+    paddingTop: '1vh',
+    paddingRight: '1vh',
+    paddingLeft: '1vh',
+    borderRadius: '0 0 30px 30px',
+    border: `1px solid ${palette.border}`,
+    width: 'fit-content',
+  },
+  '& .MuiDataGrid-filterFormDeleteIcon': {
+    flexDirection: 'row',
+    marginRight: '-4px',
+    marginBottom: '-16px',
+    color: 'green',
+  },
+  '& .MuiDataGrid-filterFormValueInput': {
+    width: '100%',
+  },
+})
 import PopOverActionButtons from './popOverActionButtons'
 import Cookies from 'js-cookie'
 import moment from 'moment'
@@ -70,18 +110,6 @@ const StatusDetailsTooltip = ({
       placement="top"
       enterTouchDelay={0}
       leaveTouchDelay={5000}
-      componentsProps={{
-        tooltip: {
-          sx: {
-            backgroundColor: palette.white,
-            boxShadow: '0px 3px 5px rgb(0 0 0 / 25%)',
-            border: `1px solid ${palette.border}`,
-            '& .MuiTooltip-arrow': {
-              color: palette.border,
-            },
-          },
-        },
-      }}
       title={
         <Card elevation={0}>
           <CardHeader
@@ -125,6 +153,18 @@ const StatusDetailsTooltip = ({
           )}
         </Card>
       }
+      slotProps={{
+        tooltip: {
+          sx: {
+            backgroundColor: palette.white,
+            boxShadow: '0px 3px 5px rgb(0 0 0 / 25%)',
+            border: `1px solid ${palette.border}`,
+            '& .MuiTooltip-arrow': {
+              color: palette.border,
+            },
+          },
+        },
+      }}
     >
       {children}
     </Tooltip>
@@ -216,14 +256,13 @@ const dataGridCustom = {
   '& .MuiDataGrid-row:hover': {
     bgcolor: '#00000010',
   },
-  '& .MuiFormControl-root.MuiTextField-root.css-3be3ve-MuiFormControl-root-MuiTextField-root-MuiDataGrid-toolbarQuickFilter':
-    {
-      width: '32vw',
-      '@media (max-width: 768px)': {
-        width: '100%',
-        maxWidth: '200px',
-      },
+  '& .MuiFormControl-root.MuiTextField-root.MuiDataGrid-toolbarQuickFilter': {
+    width: '32vw',
+    '@media (max-width: 768px)': {
+      width: '100%',
+      maxWidth: '200px',
     },
+  },
   '& .MuiDataGrid-columnHeaders': {
     backgroundColor: palette.white,
     '& .MuiDataGrid-columnHeaderTitle': {
@@ -259,10 +298,9 @@ const dataGridCustom = {
       alignItems: 'stretch',
     },
   },
-  '& svg.MuiSvgIcon-root.MuiSvgIcon-fontSizeSmall.MuiDataGrid-sortIcon.css-ptiqhd-MuiSvgIcon-root':
-    {
-      color: palette.primary,
-    },
+  '& svg.MuiSvgIcon-root.MuiSvgIcon-fontSizeSmall.MuiDataGrid-sortIcon': {
+    color: palette.primary,
+  },
   '& .MuiDataGrid-footerContainer.MuiDataGrid-footerContainer': {
     width: 'auto',
     // MUI draws a 1px top border on the footer; on this rounded pill it showed
@@ -278,10 +316,9 @@ const dataGridCustom = {
   '& .MuiTablePagination-actions': {
     color: palette.primary,
   },
-  '& .MuiTablePagination-selectIcon.MuiSelect-icon.MuiSelect-iconStandard.css-pqjvzy-MuiSvgIcon-root-MuiSelect-icon':
-    {
-      color: palette.primary,
-    },
+  '& .MuiTablePagination-selectIcon.MuiSelect-icon': {
+    color: palette.primary,
+  },
   '& .MuiDataGrid-virtualScroller': {
     overflow: 'hidden',
   },
@@ -491,7 +528,12 @@ const ConnectionsTable = (props) => {
                   gap: '16px',
                 }}
               >
-                <Box display={'flex'} flexDirection={'column'}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
                   <Typography
                     gutterBottom
                     variant="body1"
@@ -1120,6 +1162,7 @@ const ConnectionsTable = (props) => {
       ) : renderMode === 'desktop' ? (
         /* Desktop View */
         <DataGrid
+          showToolbar
           sx={dataGridCustom}
           rows={endpointStatuses}
           columns={columns}
@@ -1161,6 +1204,7 @@ const ConnectionsTable = (props) => {
           getRowHeight={getAutoRowHeight}
           pagination
           slots={{
+            panel: FilterPanel,
             toolbar: CustomToolbar,
             footer: () => <CustomFooter selectedRow={selectedRows} />,
           }}
@@ -1174,42 +1218,7 @@ const ConnectionsTable = (props) => {
               canRunConnectionTest: accessLevels.canRunConnectionTest,
             } as CustomToolbarProps,
             panel: {
-              anchorEl: filterButtonEl,
-              sx: {
-                '& .MuiTypography-root': {
-                  fontSize: 20,
-                },
-                '& .MuiDataGrid-filterForm': {
-                  flexDirection: 'column',
-                  gap: '8px',
-                },
-                '& .MuiDataGrid-filterFormColumnInput': {
-                  width: '100%',
-                  display: 'flex',
-                },
-                '& .MuiDataGrid-filterFormOperatorInput': {
-                  width: '100%',
-                },
-                '& .MuiDataGrid-paper': {
-                  marginTop: '16px',
-                  paddingBottom: '3vh',
-                  paddingTop: '1vh',
-                  paddingRight: '1vh',
-                  paddingLeft: '1vh',
-                  borderRadius: '0 0 30px 30px',
-                  border: `1px solid ${palette.border}`,
-                  width: 'fit-content',
-                },
-                '& .MuiDataGrid-filterFormDeleteIcon': {
-                  flexDirection: 'row',
-                  marginRight: '-4px',
-                  marginBottom: '-16px',
-                  color: 'green',
-                },
-                '& .MuiDataGrid-filterFormValueInput': {
-                  width: '100%',
-                },
-              },
+              target: filterButtonEl,
             },
           }}
         />

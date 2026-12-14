@@ -73,10 +73,12 @@ const CustomDialogBox: React.FC<CustomDialogBoxProps> = ({
       onClose={onClose}
       maxWidth={maxWidth}
       fullWidth={fullWidth}
-      PaperProps={{
-        sx: {
-          boxShadow: 'none',
-          border: `1px solid ${palette.border}`,
+      slotProps={{
+        paper: {
+          sx: {
+            boxShadow: 'none',
+            border: `1px solid ${palette.border}`,
+          },
         },
       }}
     >

@@ -1,5 +1,12 @@
 import * as React from 'react'
-import { Box, Typography, Button, Card, CardContent, Divider } from '@mui/material'
+import {
+  Box,
+  Typography,
+  Button,
+  Card,
+  CardContent,
+  Divider,
+} from '@mui/material'
 import ConfirmActionDialog from './ConfirmActionDialog'
 import Loader from '../Loader'
 import type { HubEnvironment } from '../../lib/utils/izghubenvironments'
@@ -79,11 +86,21 @@ const DatabaseRefreshCard = ({
         <Typography variant="h4" component="h2">
           Database Refresh
         </Typography>
-        <Typography variant="h6" component="p" color="text.secondary">
+        <Typography
+          variant="h6"
+          component="p"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
           Reload hub configuration from the database
         </Typography>
         <Divider sx={{ my: 2 }} />
-        <Typography paragraph>
+        <Typography
+          sx={{
+            marginBottom: '16px',
+          }}
+        >
           Signal a connected Hub environment to reload its configuration from
           the database, so recent changes take effect without a service restart.
         </Typography>
@@ -103,7 +120,11 @@ const DatabaseRefreshCard = ({
             </Button>
           ))}
           {environments.length === 0 && (
-            <Typography color="text.secondary">
+            <Typography
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               No Hub environments are configured for database refresh.
             </Typography>
           )}

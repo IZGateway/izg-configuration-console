@@ -67,7 +67,14 @@ const MakeChanges = ({
           already been scheduled. Please note that this is a significant change,
           and we want to ensure that you are certain about taking this action.
         </Typography>
-        <Box display={'flex'} flexDirection={'row'} gap={2} mt={4}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'row',
+            gap: 2,
+            mt: 4,
+          }}
+        >
           {canRescheduleRequest && (
             <Button
               id="reschedule"

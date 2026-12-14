@@ -48,7 +48,13 @@ const MetricCard = ({
   const getChangeText = () => {
     if (!change) {
       return (
-        <Typography fontWeight={600} variant="caption" color="textSecondary">
+        <Typography
+          variant="caption"
+          color="textSecondary"
+          sx={{
+            fontWeight: 600,
+          }}
+        >
           <Box component="span">- No change</Box>
         </Typography>
       )
@@ -56,7 +62,13 @@ const MetricCard = ({
 
     if (changeLabel === 'fasterslower') {
       return (
-        <Typography fontWeight={600} variant="caption" color="textSecondary">
+        <Typography
+          variant="caption"
+          color="textSecondary"
+          sx={{
+            fontWeight: 600,
+          }}
+        >
           <Box
             component="span"
             sx={{
@@ -69,13 +81,19 @@ const MetricCard = ({
             </Box>
             {change.percent}
           </Box>{' '}
-          {change.isUp ? 'Faster' : 'Slower'} Than Yesterday
+          {change.isUp ? 'Faster' : 'Slower'}Than Yesterday
         </Typography>
       )
     }
 
     return (
-      <Typography fontWeight={600} variant="caption" color="textSecondary">
+      <Typography
+        variant="caption"
+        color="textSecondary"
+        sx={{
+          fontWeight: 600,
+        }}
+      >
         <Box
           component="span"
           sx={{
@@ -88,7 +106,7 @@ const MetricCard = ({
           </Box>
           {change.percent}
         </Box>{' '}
-        {change.isUp ? 'Up' : 'Down'} From Yesterday
+        {change.isUp ? 'Up' : 'Down'}From Yesterday
       </Typography>
     )
   }
@@ -108,15 +126,6 @@ const MetricCard = ({
       <CardHeader
         title={title}
         subheader={subheader}
-        titleTypographyProps={{
-          component: 'h2',
-          fontWeight: 600,
-          fontSize: '1.25rem',
-        }}
-        subheaderTypographyProps={{
-          variant: 'body2',
-          color: palette.greyDarkTypography,
-        }}
         action={
           <Box
             sx={{
@@ -153,6 +162,18 @@ const MetricCard = ({
           </Box>
         }
         sx={{ pb: 2, px: 4 }}
+        slotProps={{
+          title: {
+            component: 'h2',
+            fontWeight: 600,
+            fontSize: '1.25rem',
+          },
+
+          subheader: {
+            variant: 'body2',
+            color: palette.greyDarkTypography,
+          },
+        }}
       />
     </Card>
   )

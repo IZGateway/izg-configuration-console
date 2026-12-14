@@ -1,11 +1,51 @@
 import useRoleAccess from '../../lib/security/useRoleAccess'
 import React, { useContext, useState } from 'react'
-import { DataGrid, GridColDef, GridFooter } from '@mui/x-data-grid'
+import { DataGrid, GridColDef, GridFooter, GridPanel } from '@mui/x-data-grid'
 import { Box, Typography, Button, IconButton, Tooltip } from '@mui/material'
 import BlockIcon from '@mui/icons-material/Block'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/DeleteOutlined'
 import palette from '../../styles/theme/palette'
+import { styled } from '@mui/material/styles'
+
+// MUI X v9 no longer accepts `sx` on the grid panel slot, so the filter
+// panel is styled through a styled() wrapper passed in as slots.panel.
+const FilterPanel = styled(GridPanel)({
+  '& .MuiTypography-root': {
+    fontSize: 20,
+  },
+  '& .MuiDataGrid-filterForm': {
+    flexDirection: 'column',
+    gap: '8px',
+    width: '100%',
+  },
+  '& .MuiDataGrid-filterFormColumnInput': {
+    width: '100%',
+    display: 'flex',
+  },
+  '& .MuiDataGrid-filterFormOperatorInput': {
+    width: '100%',
+  },
+  '& .MuiDataGrid-paper': {
+    marginTop: '16px',
+    paddingBottom: '3vh',
+    paddingTop: '1vh',
+    paddingRight: '1vh',
+    paddingLeft: '1vh',
+    borderRadius: '0 0 30px 30px',
+    border: `1px solid ${palette.border}`,
+    width: 'fit-content',
+  },
+  '& .MuiDataGrid-filterFormDeleteIcon': {
+    flexDirection: 'row',
+    marginRight: '-4px',
+    marginBottom: '-16px',
+    color: 'green',
+  },
+  '& .MuiDataGrid-filterFormValueInput': {
+    width: '100%',
+  },
+})
 import SessionContext from '../../contexts/app'
 import CustomDialogBox from '../DialogBox/CustomDialogBox'
 import useSWR, { mutate } from 'swr'
@@ -34,14 +74,13 @@ const dataGridCustom = {
   '& .MuiDataGrid-row:hover': {
     bgcolor: '#00000010',
   },
-  '& .MuiFormControl-root.MuiTextField-root.css-3be3ve-MuiFormControl-root-MuiTextField-root-MuiDataGrid-toolbarQuickFilter':
-    {
-      width: '32vw',
-      '@media (max-width: 768px)': {
-        width: '100%',
-        maxWidth: '200px',
-      },
+  '& .MuiFormControl-root.MuiTextField-root.MuiDataGrid-toolbarQuickFilter': {
+    width: '32vw',
+    '@media (max-width: 768px)': {
+      width: '100%',
+      maxWidth: '200px',
     },
+  },
   '& .MuiDataGrid-columnHeaders': {
     backgroundColor: palette.white,
     '& .MuiDataGrid-columnHeaderTitle': {
@@ -153,19 +192,48 @@ const MobileCard = ({ row }) => {
         <Typography variant="body1" sx={{ fontWeight: 'bold', mb: 1 }}>
           {row.name}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+            mb: 1,
+          }}
+        >
           Certificate Name: {row.certificationName || 'N/A'}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+            mb: 1,
+          }}
+        >
           Environment: {row.environment || 'Onboarding'}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+            mb: 1,
+          }}
+        >
           Reason: {row.reason}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+            mb: 1,
+          }}
+        >
           Date Denied: {row.dateDenied}
         </Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
           Denied By: {row.deniedBy}
         </Typography>
       </Box>
@@ -257,7 +325,12 @@ const DenyList: React.FC<DenyListComponentProps> = ({
           margin: '16px 0',
         }}
       >
-        <Typography variant="body1" color="text.secondary">
+        <Typography
+          variant="body1"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
           <Loader open={true} />
         </Typography>
       </Box>
@@ -408,7 +481,12 @@ const DenyList: React.FC<DenyListComponentProps> = ({
       flex: 1,
       minWidth: 180,
       renderCell: (params) => (
-        <Typography variant="body2" color="text.secondary">
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
           {params.value}
         </Typography>
       ),
@@ -520,50 +598,12 @@ const DenyList: React.FC<DenyListComponentProps> = ({
             density={'comfortable'}
             pagination
             slots={{
+              panel: FilterPanel,
               footer: () => (
                 <CustomFooter onAdd={handleAdd} canAdd={canManageDenyList} />
               ),
             }}
-            slotProps={{
-              panel: {
-                sx: {
-                  '& .MuiTypography-root': {
-                    fontSize: 20,
-                  },
-                  '& .MuiDataGrid-filterForm': {
-                    flexDirection: 'column',
-                    gap: '8px',
-                    width: '100%',
-                  },
-                  '& .MuiDataGrid-filterFormColumnInput': {
-                    width: '100%',
-                    display: 'flex',
-                  },
-                  '& .MuiDataGrid-filterFormOperatorInput': {
-                    width: '100%',
-                  },
-                  '& .MuiDataGrid-paper': {
-                    marginTop: '16px',
-                    paddingBottom: '3vh',
-                    paddingTop: '1vh',
-                    paddingRight: '1vh',
-                    paddingLeft: '1vh',
-                    borderRadius: '0 0 30px 30px',
-                    border: `1px solid ${palette.border}`,
-                    width: 'fit-content',
-                  },
-                  '& .MuiDataGrid-filterFormDeleteIcon': {
-                    flexDirection: 'row',
-                    marginRight: '-4px',
-                    marginBottom: '-16px',
-                    color: 'green',
-                  },
-                  '& .MuiDataGrid-filterFormValueInput': {
-                    width: '100%',
-                  },
-                },
-              },
-            }}
+            slotProps={{}}
           />
         </Box>
       )}

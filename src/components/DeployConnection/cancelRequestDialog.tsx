@@ -66,15 +66,19 @@ const CancelRequestDialog = (props: cancelRequestDialogProps) => {
     <div>
       <Container>
         <Dialog
-          PaperProps={{
-            style: customPaperStyles,
-          }}
           open={props.open}
-          TransitionComponent={Transition}
           onClose={props.handleClose}
           keepMounted
           aria-describedby="reschedule-dialog-slide-description"
           sx={{ borderRadius: '0px 0px 30px 30px' }}
+          slots={{
+            transition: Transition,
+          }}
+          slotProps={{
+            paper: {
+              style: customPaperStyles,
+            },
+          }}
         >
           <DialogTitle>
             <div>

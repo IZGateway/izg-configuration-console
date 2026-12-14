@@ -23,14 +23,21 @@ type AccessDeniedProps = {
 const AccessDenied = ({ title = 'Access Denied' }: AccessDeniedProps) => (
   <Container title={title}>
     <AppHeaderBar open />
-    <Box justifyContent="center" paddingLeft={10} paddingTop={10}>
+    <Box
+      sx={{
+        justifyContent: 'center',
+        paddingLeft: 10,
+        paddingTop: 10,
+      }}
+    >
       <Typography
         variant="h1"
-        display="flex"
-        flexGrow={1}
-        fontWeight={'700'}
-        lineHeight={'auto'}
         sx={{
+          display: 'flex',
+          flexGrow: 1,
+          fontWeight: '700',
+          lineHeight: 'auto',
+
           width: {
             xs: '6em',
             sm: '8em',
@@ -38,6 +45,7 @@ const AccessDenied = ({ title = 'Access Denied' }: AccessDeniedProps) => (
             lg: '10em',
             xl: '12em',
           },
+
           fontSize: {
             xs: '2rem',
             sm: '3rem',
@@ -50,13 +58,15 @@ const AccessDenied = ({ title = 'Access Denied' }: AccessDeniedProps) => (
         You do not have access to this page.
       </Typography>
       <Typography
-        paddingTop={2}
         variant="h2"
-        flexGrow={1}
-        display="flex"
-        fontWeight={'400'}
-        fontSize={'24px'}
-        lineHeight={'28px'}
+        sx={{
+          paddingTop: 2,
+          flexGrow: 1,
+          display: 'flex',
+          fontWeight: '400',
+          fontSize: '24px',
+          lineHeight: '28px',
+        }}
       >
         This page is restricted to specific roles.
       </Typography>

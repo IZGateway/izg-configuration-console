@@ -2,7 +2,7 @@ import * as React from 'react'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import ReportProblemIcon from '@mui/icons-material/ReportProblem'
 import ErrorIcon from '@mui/icons-material/Error'
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
@@ -67,12 +67,20 @@ const TestsResults = ({ testResults }: testListProps) => {
                 p: { xs: 0.2, md: 'auto' },
               }}
             >
-              <Box borderBottom="1px solid #ddd" width="100%" display="flex">
+              <Box
+                sx={{
+                  borderBottom: '1px solid #ddd',
+                  width: '100%',
+                  display: 'flex',
+                }}
+              >
                 <Box
-                  display="flex"
-                  alignContent={'center'}
-                  flexDirection={{ xs: 'column', md: 'row' }}
-                  width="100%"
+                  sx={{
+                    display: 'flex',
+                    alignContent: 'center',
+                    flexDirection: { xs: 'column', md: 'row' },
+                    width: '100%',
+                  }}
                 >
                   <Box
                     id={`${item.name}-status`}
@@ -115,7 +123,12 @@ const TestsResults = ({ testResults }: testListProps) => {
                         <Tooltip
                           arrow
                           placement="bottom"
-                          componentsProps={{
+                          title={
+                            <Typography>
+                              {tooltipText || 'No tooltip available'}
+                            </Typography>
+                          }
+                          slotProps={{
                             tooltip: {
                               sx: {
                                 backgroundColor: palette.white,
@@ -128,11 +141,6 @@ const TestsResults = ({ testResults }: testListProps) => {
                               },
                             },
                           }}
-                          title={
-                            <Typography>
-                              {tooltipText || 'No tooltip available'}
-                            </Typography>
-                          }
                         >
                           <InfoOutlinedIcon color="primary" />
                         </Tooltip>
@@ -218,16 +226,22 @@ const TestsResults = ({ testResults }: testListProps) => {
                     )}
                   </Box>
                   <Box
-                    display="flex"
-                    alignItems="center"
-                    flexDirection={{ xs: 'row', md: 'row' }}
-                    sx={{ display: { xs: 'none', md: 'flex' } }}
+                    sx={{
+                      alignItems: 'center',
+                      flexDirection: { xs: 'row', md: 'row' },
+                      display: { xs: 'none', md: 'flex' },
+                    }}
                   >
                     <Box sx={{ padding: '4px', textAlign: 'end' }}>
                       <Tooltip
                         arrow
                         placement="bottom"
-                        componentsProps={{
+                        title={
+                          <Typography>
+                            {tooltipText || 'No tooltip available'}
+                          </Typography>
+                        }
+                        slotProps={{
                           tooltip: {
                             sx: {
                               backgroundColor: palette.white,
@@ -240,11 +254,6 @@ const TestsResults = ({ testResults }: testListProps) => {
                             },
                           },
                         }}
-                        title={
-                          <Typography>
-                            {tooltipText || 'No tooltip available'}
-                          </Typography>
-                        }
                       >
                         <InfoOutlinedIcon
                           color="primary"
@@ -253,8 +262,11 @@ const TestsResults = ({ testResults }: testListProps) => {
                       </Tooltip>
                     </Box>
                     <Box
-                      padding="none"
-                      sx={{ paddingBottom: '8px', textAlign: 'end' }}
+                      sx={{
+                        padding: 'none',
+                        paddingBottom: '8px',
+                        textAlign: 'end',
+                      }}
                     >
                       <Chip
                         label={item.status === 'SKIPPED' ? 'N/A' : item.status}
@@ -289,7 +301,13 @@ const TestsResults = ({ testResults }: testListProps) => {
   return (
     <>
       <Typography variant="body1">
-        <Box component="span" fontWeight="fontWeightMedium" id="progress-bar">
+        <Box
+          component="span"
+          id="progress-bar"
+          sx={{
+            fontWeight: 'fontWeightMedium',
+          }}
+        >
           {progressPct}% Passed
         </Box>
       </Typography>

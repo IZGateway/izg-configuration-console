@@ -11,14 +11,21 @@ const PageNotFound = () => {
   }
 
   return (
-    <Box justifyContent="center" paddingLeft={10} paddingTop={10}>
+    <Box
+      sx={{
+        justifyContent: 'center',
+        paddingLeft: 10,
+        paddingTop: 10,
+      }}
+    >
       <Typography
         variant="h1"
-        display="flex"
-        flexGrow={1}
-        fontWeight={'700'}
-        lineHeight={'auto'}
         sx={{
+          display: 'flex',
+          flexGrow: 1,
+          fontWeight: '700',
+          lineHeight: 'auto',
+
           width: {
             xs: '6em',
             sm: '8em',
@@ -26,6 +33,7 @@ const PageNotFound = () => {
             lg: '10em',
             xl: '12em',
           },
+
           fontSize: {
             xs: '2rem',
             sm: '3rem',
@@ -38,13 +46,15 @@ const PageNotFound = () => {
         The page you were looking for does not exist.
       </Typography>
       <Typography
-        paddingTop={2}
         variant="h2"
-        flexGrow={1}
-        display="flex"
-        fontWeight={'400'}
-        fontSize={'24px'}
-        lineHeight={'28px'}
+        sx={{
+          paddingTop: 2,
+          flexGrow: 1,
+          display: 'flex',
+          fontWeight: '400',
+          fontSize: '24px',
+          lineHeight: '28px',
+        }}
       >
         There might be mutiple reasons why this page is not found.
       </Typography>
@@ -124,7 +134,7 @@ const PageNotFound = () => {
           width={600}
           height={500}
           alt="page not found image"
-          style={{ marginBottom: '-36px',}}
+          style={{ marginBottom: '-36px' }}
         />
       </Box>
     </Box>

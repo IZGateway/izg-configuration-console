@@ -51,11 +51,13 @@ const UseCases = () => {
         Learn More
       </Button>
       <Dialog
-        PaperProps={{
-          style: customPaperStyles,
-        }}
         open={open}
         onClose={handleClose}
+        slotProps={{
+          paper: {
+            style: customPaperStyles,
+          },
+        }}
       >
         <DialogTitle>
           Use Cases

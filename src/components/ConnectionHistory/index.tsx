@@ -57,9 +57,11 @@ const ConnectionHistory = (props: connectionHistoryProps) => {
       <Box sx={{ marginTop: 4 }}>
         <Typography
           variant="h1"
-          fontWeight={700}
-          fontSize="32px"
           id="title-history"
+          sx={{
+            fontWeight: 700,
+            fontSize: '32px',
+          }}
         >
           Connection History
         </Typography>
@@ -100,7 +102,10 @@ const ConnectionHistory = (props: connectionHistoryProps) => {
             <TestHistory destId={props.destId} destTypeId={props.destTypeId} />
           )}
           {accessLevels.canViewChangeHistory && (
-            <ChangeHistory destId={props.destId} destTypeId={props.destTypeId} />
+            <ChangeHistory
+              destId={props.destId}
+              destTypeId={props.destTypeId}
+            />
           )}
         </Item>
       </Box>

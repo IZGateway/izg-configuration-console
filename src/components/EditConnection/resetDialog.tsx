@@ -39,14 +39,18 @@ const ResetDialog = (props: resetDialogProps) => {
   return (
     <Container maxWidth="sm">
       <Dialog
-        PaperProps={{
-          style: customPaperStyles,
-        }}
         open={props.open}
-        TransitionComponent={Transition}
         onClose={props.handleClose}
         keepMounted
         aria-describedby="alert-dialog-slide-description"
+        slots={{
+          transition: Transition,
+        }}
+        slotProps={{
+          paper: {
+            style: customPaperStyles,
+          },
+        }}
       >
         <DialogTitle>
           {

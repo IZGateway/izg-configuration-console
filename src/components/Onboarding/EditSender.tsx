@@ -311,7 +311,12 @@ const EditSender: React.FC<EditSenderProps> = ({
               Close
             </Button>
           </Box>
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             {isAddMode ? (
               'Create a new entry to allow a sender to connect to your system'
             ) : (
@@ -580,7 +585,12 @@ const EditSender: React.FC<EditSenderProps> = ({
         </Box>
         {/* Help Text */}
         <Box sx={{ marginTop: '32px' }}>
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             Need help? Or have a unique requests, please contact:{' '}
             <Box
               component="span"
@@ -693,10 +703,12 @@ const EditSender: React.FC<EditSenderProps> = ({
         onClose={() => setStatusInfoOpen(false)}
         maxWidth="md"
         fullWidth
-        PaperProps={{
-          sx: {
-            boxShadow: 'none',
-            border: `1px solid ${palette.border}`,
+        slotProps={{
+          paper: {
+            sx: {
+              boxShadow: 'none',
+              border: `1px solid ${palette.border}`,
+            },
           },
         }}
       >

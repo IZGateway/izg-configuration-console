@@ -37,8 +37,10 @@ const TestDrawer = ({
           <Typography
             gutterBottom
             variant="h5"
-            fontWeight={700}
             id="test-connection"
+            sx={{
+              fontWeight: 700,
+            }}
           >
             Run health check with the new edits
           </Typography>
@@ -61,7 +63,12 @@ const TestDrawer = ({
             )}
           </CardContent>
         </Card>
-        <Box pt={4} textAlign="center">
+        <Box
+          sx={{
+            pt: 4,
+            textAlign: 'center',
+          }}
+        >
           <Button
             id="close"
             data-testid="close"

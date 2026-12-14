@@ -1,5 +1,5 @@
 import { Box, Typography } from '@mui/material'
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined'
 import AnimatedNumber from './AnimatedNumber'
 import palette from '../../../styles/theme/palette'
 

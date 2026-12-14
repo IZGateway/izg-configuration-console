@@ -76,10 +76,10 @@ const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
             }}
           />
         )}
-        renderTags={(tagValue, getTagProps) =>
+        renderValue={(tagValue, getItemProps) =>
           tagValue.map((option, index) => (
             <Chip
-              {...getTagProps({ index })}
+              {...getItemProps({ index })}
               key={option}
               label={option}
               deleteIcon={<CloseIcon />}
@@ -96,19 +96,6 @@ const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
             borderRadius: '8px',
           },
         }}
-        ListboxProps={{
-          style: { maxHeight: 200 },
-        }}
-        componentsProps={{
-          popper: {
-            modifiers: [
-              {
-                name: 'flip',
-                enabled: false,
-              },
-            ],
-          },
-        }}
         onOpen={() => {
           // Reset scroll to top when dropdown opens
           setTimeout(() => {
@@ -117,6 +104,20 @@ const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
               listbox.scrollTop = 0
             }
           }, 0)
+        }}
+        slotProps={{
+          listbox: {
+            style: { maxHeight: 200 },
+          },
+
+          popper: {
+            modifiers: [
+              {
+                name: 'flip',
+                enabled: false,
+              },
+            ],
+          },
         }}
       />
     </Box>
