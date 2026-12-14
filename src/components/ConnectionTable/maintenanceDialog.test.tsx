@@ -23,14 +23,21 @@ describe('MaintenanceDialog component', () => {
           destTypeId={1}
           destId={'test'}
           jurisdictionName="Test Jurisdiction"
-          destType="Test Type" updateRow={function (row: any): void {
+          destType="Test Type"
+          updateRow={function (row: any): void {
             throw new Error('Function not implemented.')
-          } } row={undefined}        />
+          }}
+          row={undefined}
+        />
       </CombinedContext.Provider>
     )
     expect(getByText('Disable Traffic Request')).toBeInTheDocument()
-    expect(getByLabelText('Start date and time*')).toBeInTheDocument()
-    expect(getByLabelText('Reinstatement date and time*')).toBeInTheDocument()
+    expect(
+      getByRole('group', { name: 'Start date and time*' })
+    ).toBeInTheDocument()
+    expect(
+      getByRole('group', { name: 'Reinstatement date and time*' })
+    ).toBeInTheDocument()
     expect(getByTestId('message-select')).toBeInTheDocument()
     expect(
       getByRole('button', { name: 'Disable connection' })
