@@ -32,6 +32,21 @@ import SessionContext from '../../contexts/app'
 import palette from '../../styles/theme/palette'
 import { styled } from '@mui/material/styles'
 
+import { type SenderData } from './SenderData'
+import type { SerializedAllowedUser } from '../../lib/type/AllowedUser'
+import EditSender from './EditSender'
+import AddSender from './AddSender'
+import StatusPromoteDemote from './StatusPromoteDemote'
+import CustomSnackbar from '../SnackBar'
+import CustomDialogBox from '../DialogBox/CustomDialogBox'
+import {
+  getEnvironmentName,
+  getDestinationType,
+} from '../../lib/desttypehelper'
+import PageHeader from '../PageHeader'
+
+import { DROP_SHADOW } from '../../styles/theme/shadows'
+
 // MUI X v9 no longer accepts `sx` on the grid panel slot, so the filter
 // panel is styled through a styled() wrapper passed in as slots.panel.
 const FilterPanel = styled(GridPanel)({
@@ -40,7 +55,7 @@ const FilterPanel = styled(GridPanel)({
   },
   '& .MuiDataGrid-filterForm': {
     flexDirection: 'column',
-    gap: '8px',
+    gap: '20px',
     width: '100%',
   },
   '& .MuiDataGrid-filterFormColumnInput': {
@@ -62,6 +77,14 @@ const FilterPanel = styled(GridPanel)({
   },
   '& .MuiDataGrid-filterFormDeleteIcon': {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    '&::before': {
+      content: '"Select a filter"',
+      alignSelf: 'center',
+      fontSize: 14,
+      fontWeight: 600,
+      color: palette.primaryDark,
+    },
     marginRight: '-4px',
     marginBottom: '-16px',
     color: 'green',
@@ -70,20 +93,7 @@ const FilterPanel = styled(GridPanel)({
     width: '100%',
   },
 })
-import { type SenderData } from './SenderData'
-import type { SerializedAllowedUser } from '../../lib/type/AllowedUser'
-import EditSender from './EditSender'
-import AddSender from './AddSender'
-import StatusPromoteDemote from './StatusPromoteDemote'
-import CustomSnackbar from '../SnackBar'
-import CustomDialogBox from '../DialogBox/CustomDialogBox'
-import {
-  getEnvironmentName,
-  getDestinationType,
-} from '../../lib/desttypehelper'
-import PageHeader from '../PageHeader'
 
-import { DROP_SHADOW } from '../../styles/theme/shadows'
 const dataGridCustom = {
   '&.MuiDataGrid-root.MuiDataGrid-autoHeight.MuiDataGrid-root--densityComfortable':
     {

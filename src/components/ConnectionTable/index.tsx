@@ -35,6 +35,17 @@ import ChangeRequestActionButtons from './ChangeRequestActionButtons'
 import palette from '../../styles/theme/palette'
 import { styled } from '@mui/material/styles'
 
+import PopOverActionButtons from './popOverActionButtons'
+import Cookies from 'js-cookie'
+import moment from 'moment'
+import _ from 'lodash'
+import TestConnectionButton from './TestConnectionButton'
+import useRoleAccess from '../../lib/security/useRoleAccess'
+import { ManageConnectionsPageAccessControl } from '../../lib/type/PageAccessControls'
+import { useRouter } from 'next/router'
+import Slide from '@mui/material/Slide'
+import PageHeader from '../PageHeader'
+
 // MUI X v9 no longer accepts `sx` on the grid panel slot, so the filter
 // panel is styled through a styled() wrapper passed in as slots.panel.
 const FilterPanel = styled(GridPanel)({
@@ -43,7 +54,7 @@ const FilterPanel = styled(GridPanel)({
   },
   '& .MuiDataGrid-filterForm': {
     flexDirection: 'column',
-    gap: '8px',
+    gap: '20px',
   },
   '& .MuiDataGrid-filterFormColumnInput': {
     width: '100%',
@@ -64,6 +75,14 @@ const FilterPanel = styled(GridPanel)({
   },
   '& .MuiDataGrid-filterFormDeleteIcon': {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    '&::before': {
+      content: '"Select a filter"',
+      alignSelf: 'center',
+      fontSize: 14,
+      fontWeight: 600,
+      color: palette.primaryDark,
+    },
     marginRight: '-4px',
     marginBottom: '-16px',
     color: 'green',
@@ -72,16 +91,6 @@ const FilterPanel = styled(GridPanel)({
     width: '100%',
   },
 })
-import PopOverActionButtons from './popOverActionButtons'
-import Cookies from 'js-cookie'
-import moment from 'moment'
-import _ from 'lodash'
-import TestConnectionButton from './TestConnectionButton'
-import useRoleAccess from '../../lib/security/useRoleAccess'
-import { ManageConnectionsPageAccessControl } from '../../lib/type/PageAccessControls'
-import { useRouter } from 'next/router'
-import Slide from '@mui/material/Slide'
-import PageHeader from '../PageHeader'
 
 // One tooltip for both status surfaces — the desktop STATUS column and the
 // mobile card's indicator — so they can't drift apart on what details they

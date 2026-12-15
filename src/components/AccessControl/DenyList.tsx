@@ -8,6 +8,15 @@ import DeleteIcon from '@mui/icons-material/DeleteOutlined'
 import palette from '../../styles/theme/palette'
 import { styled } from '@mui/material/styles'
 
+import SessionContext from '../../contexts/app'
+import CustomDialogBox from '../DialogBox/CustomDialogBox'
+import useSWR, { mutate } from 'swr'
+import { DenyListItem } from '../../lib/type/DenyList'
+import CombinedContext from '../../contexts/app'
+import Loader from '../Loader'
+import { DEST_TYPES } from '../../lib/desttypehelper'
+import { DROP_SHADOW } from '../../styles/theme/shadows'
+
 // MUI X v9 no longer accepts `sx` on the grid panel slot, so the filter
 // panel is styled through a styled() wrapper passed in as slots.panel.
 const FilterPanel = styled(GridPanel)({
@@ -16,7 +25,7 @@ const FilterPanel = styled(GridPanel)({
   },
   '& .MuiDataGrid-filterForm': {
     flexDirection: 'column',
-    gap: '8px',
+    gap: '20px',
     width: '100%',
   },
   '& .MuiDataGrid-filterFormColumnInput': {
@@ -38,6 +47,14 @@ const FilterPanel = styled(GridPanel)({
   },
   '& .MuiDataGrid-filterFormDeleteIcon': {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    '&::before': {
+      content: '"Select a filter"',
+      alignSelf: 'center',
+      fontSize: 14,
+      fontWeight: 600,
+      color: palette.primaryDark,
+    },
     marginRight: '-4px',
     marginBottom: '-16px',
     color: 'green',
@@ -46,14 +63,7 @@ const FilterPanel = styled(GridPanel)({
     width: '100%',
   },
 })
-import SessionContext from '../../contexts/app'
-import CustomDialogBox from '../DialogBox/CustomDialogBox'
-import useSWR, { mutate } from 'swr'
-import { DenyListItem } from '../../lib/type/DenyList'
-import CombinedContext from '../../contexts/app'
-import Loader from '../Loader'
-import { DEST_TYPES } from '../../lib/desttypehelper'
-import { DROP_SHADOW } from '../../styles/theme/shadows'
+
 const dataGridCustom = {
   '&.MuiDataGrid-root.MuiDataGrid-autoHeight.MuiDataGrid-root--densityComfortable':
     {
