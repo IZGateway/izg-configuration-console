@@ -22,7 +22,7 @@ import {
 import {
   Add as AddIcon,
   Edit as EditIcon,
-  DeleteOutlined as DeleteOutlineIcon,
+  DeleteOutlineOutlined as DeleteOutlineIcon,
   WifiOff as WifiOffIcon,
   Wifi as WifiIcon,
 } from '@mui/icons-material'

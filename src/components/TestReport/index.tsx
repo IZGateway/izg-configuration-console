@@ -8,7 +8,7 @@ import {
   GridToolbarQuickFilter,
 } from '@mui/x-data-grid'
 import ReportProblemIcon from '@mui/icons-material/ReportProblem'
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import { Box, Typography, Card, Chip, Button, Tooltip } from '@mui/material'
 import palette from '../../styles/theme/palette'
 import router from 'next/router'
