@@ -252,6 +252,10 @@ const dataGridCustom = {
       zIndex: 1,
       paddingTop: '1em',
       border: 'none',
+      // v9 paints the grid root white. The footer pill floats on the page
+      // background, so a white root shows as a box behind it. The table body
+      // keeps its own white via .MuiDataGrid-main below.
+      backgroundColor: 'transparent',
     },
   '& .MuiDataGrid-main': {
     marginTop: '-8px',

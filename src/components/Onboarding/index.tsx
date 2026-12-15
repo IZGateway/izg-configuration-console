@@ -101,6 +101,9 @@ const dataGridCustom = {
       zIndex: 1,
       paddingTop: '1em',
       border: 'none',
+      // v9 paints the grid root white. Keep it transparent so nothing shows
+      // behind the footer; the table body keeps its own white below.
+      backgroundColor: 'transparent',
     },
   '& .MuiDataGrid-main': {
     marginTop: '-8px',
