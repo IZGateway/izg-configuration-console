@@ -69,13 +69,20 @@ test('Connections table columns can be sorted except ACTION column', async () =>
   )
 })
 
+// A status cell shows Connected, Not Connected or Circuit Breaker Thrown,
+// unless the destination has active or future maintenance, which replaces it
+// with a maintenance message. Dev has test destinations under open-ended
+// maintenance, so whether one is on screen depends on the sort (IGDD-4024).
+const STATUS_CELL_TEXT =
+  /^(Connected|Not Connected|Circuit Breaker Thrown|This connection (is|will be) under maintenance\b.*)$/
+
 test('Connections table has status column with "Connected" or "Not Connected" status', async () => {
   const statuses = await page
     .locator('div[data-field="status"][role="gridcell"]')
     .allTextContents()
   console.log(statuses.length)
   for (const status of statuses) {
-    expect(['Connected', 'Not Connected']).toContain(status.trim())
+    expect(status.trim()).toMatch(STATUS_CELL_TEXT)
   }
 })
 

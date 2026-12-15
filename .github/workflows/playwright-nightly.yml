@@ -138,6 +138,9 @@ jobs:
           done
 
           wait
+          # Both Hubs are stable now. The wait step before the tests counts
+          # from here.
+          echo "HUB_READY_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
 
           for region in $AWS_REGIONS; do
             echo "Wait for IZG CC service stability in $region"
@@ -152,6 +155,26 @@ jobs:
 
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps
+
+      # A Hub that has just started reports every destination as Unknown
+      # until its own status checks run (IGDD-4024). It only inherits
+      # statuses logged in the last 10 minutes, which a Hub parked overnight
+      # doesn't have. The first checks land within about 14 minutes of
+      # start-up: the first resync is 3 to 8 minutes out, and its checks follow
+      # within 5 minutes. Wait out whatever is left of that after the install
+      # steps.
+      - name: Wait for the Hubs' first status checks
+        env:
+          HUB_STATUS_WARMUP_MINUTES: ${{ vars.HUB_STATUS_WARMUP_MINUTES }}
+        run: |
+          warmup_minutes="${HUB_STATUS_WARMUP_MINUTES:-15}"
+          remaining=$(( HUB_READY_EPOCH + warmup_minutes * 60 - $(date +%s) ))
+          if [ "$remaining" -gt 0 ]; then
+            echo "Waiting ${remaining}s so the Hubs have ${warmup_minutes} minutes to check destination status"
+            sleep "$remaining"
+          else
+            echo "The Hubs have been up for at least ${warmup_minutes} minutes; no wait needed"
+          fi
 
       # A scheduled run has no input, so it runs every project. The input goes
       # through an environment variable, not into the script text.
