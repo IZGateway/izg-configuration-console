@@ -20,15 +20,17 @@ const AppFooter = () => {
     >
       <Container>
         <Box
-          display={'flex'}
-          justifyContent={'space-between'}
-          flexDirection={{ xs: 'column', md: 'row' }}
-          alignItems={'center'}
-          gap={2}
-          pt={1}
-          pb={1}
-          px={{ xs: 4, md: 1 }}
-          textAlign={{ xs: 'center', md: 'left' }}
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            flexDirection: { xs: 'column', md: 'row' },
+            alignItems: 'center',
+            gap: 2,
+            pt: 1,
+            pb: 1,
+            px: { xs: 4, md: 1 },
+            textAlign: { xs: 'center', md: 'left' },
+          }}
         >
           <Typography
             variant="caption"
@@ -39,11 +41,13 @@ const AppFooter = () => {
             {new Date().getFullYear()}
           </Typography>
           <Box
-            display={'flex'}
-            justifyContent={{ xs: 'center', md: 'space-between' }}
-            alignItems={'center'}
-            gap={1}
-            flexDirection={{ xs: 'column', sm: 'row' }}
+            sx={{
+              display: 'flex',
+              justifyContent: { xs: 'center', md: 'space-between' },
+              alignItems: 'center',
+              gap: 1,
+              flexDirection: { xs: 'column', sm: 'row' },
+            }}
           >
             <Typography
               variant="caption"

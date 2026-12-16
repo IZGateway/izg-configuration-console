@@ -70,19 +70,6 @@ const StandardSelect: React.FC<StandardSelectProps> = ({
             borderRadius: '8px',
           },
         }}
-        ListboxProps={{
-          style: { maxHeight: 200 },
-        }}
-        componentsProps={{
-          popper: {
-            modifiers: [
-              {
-                name: 'flip',
-                enabled: false,
-              },
-            ],
-          },
-        }}
         onOpen={() => {
           // Reset scroll to top when dropdown opens
           setTimeout(() => {
@@ -91,6 +78,20 @@ const StandardSelect: React.FC<StandardSelectProps> = ({
               listbox.scrollTop = 0
             }
           }, 0)
+        }}
+        slotProps={{
+          listbox: {
+            style: { maxHeight: 200 },
+          },
+
+          popper: {
+            modifiers: [
+              {
+                name: 'flip',
+                enabled: false,
+              },
+            ],
+          },
         }}
       />
       {helperText && (

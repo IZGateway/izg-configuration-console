@@ -129,7 +129,12 @@ const EditAccessGroup: React.FC<EditAccessGroupProps> = ({
               Close
             </Button>
           </Box>
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             {!isEditing
               ? 'Create a new access group to organize users with similar permissions'
               : `Modify the access group settings, roles, and member assignments`}
@@ -235,7 +240,12 @@ const EditAccessGroup: React.FC<EditAccessGroupProps> = ({
 
         {/* Help Text */}
         <Box sx={{ mt: 4 }}>
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             Need help? Or have a unique requests, please contact:{' '}
             <Box
               component="span"

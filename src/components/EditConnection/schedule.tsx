@@ -60,8 +60,18 @@ const Schedule = (props: any) => {
             deployment timing. This is not an automated scheduling system, and
             the changes will not take effect immediately upon submission.
           </div>
-          <Box mb={2}>
-            <Typography variant="body1" paragraph sx={{ mt: 2 }}>
+          <Box
+            sx={{
+              mb: 2,
+            }}
+          >
+            <Typography
+              variant="body1"
+              sx={{
+                mt: 2,
+                marginBottom: '16px',
+              }}
+            >
               You have two options for scheduling the implementation:
             </Typography>
             <ol>
@@ -94,8 +104,18 @@ const Schedule = (props: any) => {
               </li>
             </ol>
           </Box>
-          <Box mt={3}>
-            <Typography variant="h6" fontWeight="bold" gutterBottom>
+          <Box
+            sx={{
+              mt: 3,
+            }}
+          >
+            <Typography
+              variant="h6"
+              gutterBottom
+              sx={{
+                fontWeight: 'bold',
+              }}
+            >
               Select a Method
             </Typography>
             <RadioGroup name="schedule-change-radio-buttons-group">

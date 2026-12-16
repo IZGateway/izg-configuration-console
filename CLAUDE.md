@@ -2,7 +2,7 @@
 
 This is the single instruction file for AI coding agents (Claude Code and GitHub Copilot) in this repository. `.github/copilot-instructions.md` is an exact copy, kept for Copilot clients that do not read `CLAUDE.md`. Edit only the root `CLAUDE.md` (never the copy), then run `cp CLAUDE.md .github/copilot-instructions.md`. A CI check fails the pull request if the two differ.
 
-`izg-configuration-console` is the IZ Gateway Configuration Console: a web app for managing IZ Gateway Hub destinations, change requests, connection tests, access control, API keys, and Hub status. Stack: Next.js 16 (**Pages Router**, `src/pages/`; there is no App Router), React 18, MUI v5, TypeScript (`strict: false`), next-auth@4 with Okta, DynamoDB. It runs as one Docker container on AWS ECS Fargate, with nginx in front of Next.js.
+`izg-configuration-console` is the IZ Gateway Configuration Console: a web app for managing IZ Gateway Hub destinations, change requests, connection tests, access control, API keys, and Hub status. Stack: Next.js 16 (**Pages Router**, `src/pages/`; there is no App Router), React 19, MUI v9, TypeScript (`strict: false`), next-auth@4 with Okta, DynamoDB. It runs as one Docker container on AWS ECS Fargate, with nginx in front of Next.js.
 
 ## Rules
 
@@ -81,7 +81,7 @@ npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path 
 
 ## Dependency, CVE & deprecation notes
 
-The goal is zero `npm warn deprecated` on a fresh `npm install`. The one expected exception is `@mui/base`. The `overrides` block changes often, because the daily security workflow adds and removes entries. Check `package.json` and `package-lock.json` before you rely on a version listed here.
+The goal is zero `npm warn deprecated` on a fresh `npm install`, and the lockfile currently has none. The `overrides` block changes often, because the daily security workflow adds and removes entries. Check `package.json` and `package-lock.json` before you rely on a version listed here.
 
 - **uuid (GHSA-w5hq-g745-h8pq):** next-auth@4 depends on `uuid@^11`. The override `uuid: npm:@izgateway/uuid-cjs@^14.0.0` (a CommonJS build of uuid 14) routes every `uuid` require to it and clears the finding (`openspec/specs/uuid-override/`). Removing it brings the CVE back.
 - **next-auth@4** is in maintenance mode. Moving to v5 is a separate change.
@@ -92,7 +92,8 @@ The goal is zero `npm warn deprecated` on a fresh `npm install`. The one expecte
 - **Swagger:** `swagger-jsdoc@6.3.0` comes in through `next-swagger-doc@0.5.0` and uses `@apidevtools/swagger-parser@12.1.0` (ajv-based). `lodash.get`, `lodash.isequal`, and `z-schema` are gone without any override.
 - **commitlint 21** uses `@conventional-changelog/git-client` (no deprecated `git-raw-commits`). It requires Node 22.12 or later.
 - **jsdom:** the security tooling overrides it to `^28.1.0` (jest-environment-jsdom asks for `^26`). That pulls `html-encoding-sniffer@6` → ESM-only `@exodus/bytes`, which works only on Node 22.12+ (native `require(esm)`). On older Node every jsdom suite fails with `ERR_REQUIRE_ESM`.
-- **@mui/base (cannot be removed yet):** every version is deprecated (replaced by `@base-ui/react`). It is pulled in by `@mui/lab@5` and `@mui/x-date-pickers@6`. Removing it means moving the MUI stack off v5, which is a separate change.
+- **React 19 and MUI v9 (IGDD upgrade):** `@mui/base` is gone (it came from `@mui/lab@5` and `@mui/x-date-pickers@6`). `@mui/material`, `@mui/icons-material`, `@mui/x-data-grid`, and `@mui/x-date-pickers` move together, so bump them as a set. `@mui/lab` has only a beta for v9, so it is pinned exactly. swagger-ui-react still declares React 18 peers for `react-debounce-input` and `react-inspector`, so `overrides` raises `react-inspector` to `^9` and points the `react-debounce-input` React peer at the root `react`. Drop these overrides once swagger-ui-react ships React 19 peers.
+- **MUI v9 rules:** system props (`justifyContent`, `paddingLeft`, `display`, and so on) are no longer accepted on `Box`, `Typography`, `Stack`, and similar, so write them in `sx`. The v7-deprecated props (`InputProps`, `PaperProps`, `TransitionComponent`, `FormHelperTextProps`, `componentsProps`) are removed: use `slotProps` and `slots`. MUI X data-grid panels take no `sx` or `anchorEl`: style them with `styled(GridPanel)` passed as `slots.panel`, and use `slotProps.panel.target` to anchor. Alert theme overrides use `styleOverrides.root` (there is no `filledSuccess` key). `react-to-print` v3 is the `useReactToPrint({ contentRef })` hook. MUI's codemods (`npx @mui/codemod v9.0.0/system-props`, `deprecations/all`) cover most of this.
 
 ## Testing
 

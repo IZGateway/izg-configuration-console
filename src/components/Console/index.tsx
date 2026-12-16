@@ -307,11 +307,13 @@ const Console = () => {
   if (status === 'loading') {
     return (
       <Box
-        display="flex"
-        justifyContent="center"
-        alignItems="center"
-        minHeight="100vh"
         aria-busy="true"
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: '100vh',
+        }}
       >
         <CircularProgress aria-label="Loading" />
       </Box>
@@ -388,8 +390,11 @@ const Console = () => {
           >
             <Typography
               variant="body2"
-              fontWeight={700}
-              sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}
+              sx={{
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+              }}
             >
               Status Key:
             </Typography>
@@ -517,8 +522,8 @@ const Console = () => {
                 ) : selectedConnection ? (
                   <Typography
                     component="span"
-                    fontWeight={700}
                     sx={{
+                      fontWeight: 700,
                       fontSize: '20px',
                       lineHeight: 1.2,
                       color: 'text.primary',
@@ -582,11 +587,13 @@ const Console = () => {
               }}
               anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
               transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-              PaperProps={{
-                role: 'dialog',
-                'aria-modal': true,
-                'aria-label': 'Destination and environment selector',
-                sx: { mt: 0.5, borderRadius: 2, boxShadow: 4, width: 420 },
+              slotProps={{
+                paper: {
+                  role: 'dialog',
+                  'aria-modal': true,
+                  'aria-label': 'Destination and environment selector',
+                  sx: { mt: 0.5, borderRadius: 2, boxShadow: 4, width: 420 },
+                },
               }}
             >
               {/* Env chips + search row */}
@@ -660,7 +667,6 @@ const Console = () => {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search for destinations"
                   size="small"
-                  inputProps={{ 'aria-label': 'Search destinations' }}
                   sx={{
                     flex: 1,
                     minWidth: 160,
@@ -669,15 +675,19 @@ const Console = () => {
                       fontSize: '13px',
                     },
                   }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon
-                          aria-hidden="true"
-                          sx={{ fontSize: 16, color: 'text.secondary' }}
-                        />
-                      </InputAdornment>
-                    ),
+                  slotProps={{
+                    input: {
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SearchIcon
+                            aria-hidden="true"
+                            sx={{ fontSize: 16, color: 'text.secondary' }}
+                          />
+                        </InputAdornment>
+                      ),
+                    },
+
+                    htmlInput: { 'aria-label': 'Search destinations' },
                   }}
                 />
               </Box>
@@ -697,8 +707,11 @@ const Console = () => {
                 return filtered.length === 0 ? (
                   <Typography
                     variant="body2"
-                    color="text.secondary"
-                    sx={{ px: 2, py: 1.5 }}
+                    sx={{
+                      color: 'text.secondary',
+                      px: 2,
+                      py: 1.5,
+                    }}
                   >
                     No destinations found
                   </Typography>
@@ -746,11 +759,18 @@ const Console = () => {
                         >
                           <Typography
                             variant="body2"
-                            fontWeight={isSelected ? 600 : 400}
+                            sx={{
+                              fontWeight: isSelected ? 600 : 400,
+                            }}
                           >
                             {dest.jurisdiction?.description ?? dest.destId}
                           </Typography>
-                          <Typography variant="caption" color="text.secondary">
+                          <Typography
+                            variant="caption"
+                            sx={{
+                              color: 'text.secondary',
+                            }}
+                          >
                             {dest.destId}
                           </Typography>
                         </Box>

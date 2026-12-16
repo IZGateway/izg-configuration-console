@@ -54,11 +54,13 @@ const SupportingDocumentation = () => {
         View Documentation
       </Button>
       <Dialog
-        PaperProps={{
-          style: customPaperStyles,
-        }}
         open={open}
         onClose={handleClose}
+        slotProps={{
+          paper: {
+            style: customPaperStyles,
+          },
+        }}
       >
         <DialogTitle>
           Supporting Documentation

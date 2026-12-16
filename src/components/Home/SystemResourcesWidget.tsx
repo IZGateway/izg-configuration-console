@@ -111,13 +111,15 @@ const SystemResourcesWidget = () => {
       }}
     >
       <CardHeader
-        titleTypographyProps={{
-          fontSize: { xs: '1.1em', md: '1.3em' },
-          fontWeight: '500',
-        }}
         title="System Resources"
         subheader="All Resources"
         sx={{ pt: 2, pl: 2, pb: 0 }}
+        slotProps={{
+          title: {
+            fontSize: { xs: '1.1em', md: '1.3em' },
+            fontWeight: '500',
+          },
+        }}
       />
       <CardContent sx={{ px: { xs: 2, md: 3 } }}>
         {error && (

@@ -8,6 +8,7 @@ import {
   GridToolbarFilterButton,
   GridToolbarQuickFilter,
   GridToolbarProps,
+  GridPanel,
 } from '@mui/x-data-grid'
 import {
   Box,
@@ -21,7 +22,7 @@ import {
 import {
   Add as AddIcon,
   Edit as EditIcon,
-  DeleteOutline as DeleteOutlineIcon,
+  DeleteOutlineOutlined as DeleteOutlineIcon,
   WifiOff as WifiOffIcon,
   Wifi as WifiIcon,
 } from '@mui/icons-material'
@@ -29,6 +30,8 @@ import { useSession } from 'next-auth/react'
 import useRoleAccess from '../../lib/security/useRoleAccess'
 import SessionContext from '../../contexts/app'
 import palette from '../../styles/theme/palette'
+import { styled } from '@mui/material/styles'
+
 import { type SenderData } from './SenderData'
 import type { SerializedAllowedUser } from '../../lib/type/AllowedUser'
 import EditSender from './EditSender'
@@ -43,6 +46,54 @@ import {
 import PageHeader from '../PageHeader'
 
 import { DROP_SHADOW } from '../../styles/theme/shadows'
+
+// MUI X v9 no longer accepts `sx` on the grid panel slot, so the filter
+// panel is styled through a styled() wrapper passed in as slots.panel.
+const FilterPanel = styled(GridPanel)({
+  '& .MuiTypography-root': {
+    fontSize: 20,
+  },
+  '& .MuiDataGrid-filterForm': {
+    flexDirection: 'column',
+    gap: '20px',
+    width: '100%',
+  },
+  '& .MuiDataGrid-filterFormColumnInput': {
+    width: '100%',
+    display: 'flex',
+  },
+  '& .MuiDataGrid-filterFormOperatorInput': {
+    width: '100%',
+  },
+  '& .MuiDataGrid-paper': {
+    marginTop: '16px',
+    paddingBottom: '3vh',
+    paddingTop: '1vh',
+    paddingRight: '1vh',
+    paddingLeft: '1vh',
+    borderRadius: '0 0 30px 30px',
+    border: `1px solid ${palette.border}`,
+    width: 'fit-content',
+  },
+  '& .MuiDataGrid-filterFormDeleteIcon': {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    '&::before': {
+      content: '"Select a filter"',
+      alignSelf: 'center',
+      fontSize: 14,
+      fontWeight: 600,
+      color: palette.primaryDark,
+    },
+    marginRight: '-4px',
+    marginBottom: '-16px',
+    color: 'green',
+  },
+  '& .MuiDataGrid-filterFormValueInput': {
+    width: '100%',
+  },
+})
+
 const dataGridCustom = {
   '&.MuiDataGrid-root.MuiDataGrid-autoHeight.MuiDataGrid-root--densityComfortable':
     {
@@ -50,6 +101,9 @@ const dataGridCustom = {
       zIndex: 1,
       paddingTop: '1em',
       border: 'none',
+      // v9 paints the grid root white. Keep it transparent so nothing shows
+      // behind the footer; the table body keeps its own white below.
+      backgroundColor: 'transparent',
     },
   '& .MuiDataGrid-main': {
     marginTop: '-8px',
@@ -75,14 +129,13 @@ const dataGridCustom = {
   '& .MuiDataGrid-row:last-of-type .MuiDataGrid-cell': {
     borderBottom: 'none',
   },
-  '& .MuiFormControl-root.MuiTextField-root.css-3be3ve-MuiFormControl-root-MuiTextField-root-MuiDataGrid-toolbarQuickFilter':
-    {
-      width: '32vw',
-      '@media (max-width: 768px)': {
-        width: '100%',
-        maxWidth: '200px',
-      },
+  '& .MuiFormControl-root.MuiTextField-root.MuiDataGrid-toolbarQuickFilter': {
+    width: '32vw',
+    '@media (max-width: 768px)': {
+      width: '100%',
+      maxWidth: '200px',
     },
+  },
   '& .MuiDataGrid-columnHeaders': {
     backgroundColor: palette.white,
     '& .MuiDataGrid-columnHeaderTitle': {
@@ -567,7 +620,7 @@ const OnboardSender: React.FC<OnboardSenderProps> = ({
       }
 
       const rawStatus = normalizeStatus(newStatus)
-      
+
       // Set validatedOn based on status: timestamp if 'ready', null if 'validate'
       const validatedOn =
         rawStatus === 'ready' ? new Date().toISOString() : null
@@ -715,14 +768,22 @@ const OnboardSender: React.FC<OnboardSenderProps> = ({
       flex: 0.5,
       minWidth: 100,
       renderCell: (params) => (
-        <Box display={'flex'} flexDirection="column" gap={0.5}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 0.5,
+          }}
+        >
           <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
             {params.row.sender}
           </Typography>
           <Typography
-            fontFamily="monospace"
             variant="caption"
-            color="text.secondary"
+            sx={{
+              fontFamily: 'monospace',
+              color: 'text.secondary',
+            }}
           >
             {params.row.senderDetails}
           </Typography>
@@ -735,7 +796,13 @@ const OnboardSender: React.FC<OnboardSenderProps> = ({
       flex: 0.5,
       minWidth: 200,
       renderCell: (params) => (
-        <Box display={'flex'} flexDirection="column" gap={0.5}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 0.5,
+          }}
+        >
           <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
             {params.row.destination}
           </Typography>
@@ -1147,6 +1214,7 @@ const OnboardSender: React.FC<OnboardSenderProps> = ({
         /* Desktop DataGrid */
         <Box sx={{ mt: -5 }}>
           <DataGrid
+            showToolbar
             sx={dataGridCustom}
             rows={filteredData}
             columns={columns}
@@ -1167,6 +1235,7 @@ const OnboardSender: React.FC<OnboardSenderProps> = ({
             density={'comfortable'}
             pagination
             slots={{
+              panel: FilterPanel,
               toolbar: CustomToolbar as GridSlots['toolbar'],
               footer: CustomFooterWithButton as GridSlots['footer'],
             }}
@@ -1177,43 +1246,7 @@ const OnboardSender: React.FC<OnboardSenderProps> = ({
                 quickFilterProps: { debounceMs: 500 },
               } as any,
               panel: {
-                anchorEl: filterButtonEl,
-                sx: {
-                  '& .MuiTypography-root': {
-                    fontSize: 20,
-                  },
-                  '& .MuiDataGrid-filterForm': {
-                    flexDirection: 'column',
-                    gap: '8px',
-                    width: '100%',
-                  },
-                  '& .MuiDataGrid-filterFormColumnInput': {
-                    width: '100%',
-                    display: 'flex',
-                  },
-                  '& .MuiDataGrid-filterFormOperatorInput': {
-                    width: '100%',
-                  },
-                  '& .MuiDataGrid-paper': {
-                    marginTop: '16px',
-                    paddingBottom: '3vh',
-                    paddingTop: '1vh',
-                    paddingRight: '1vh',
-                    paddingLeft: '1vh',
-                    borderRadius: '0 0 30px 30px',
-                    border: `1px solid ${palette.border}`,
-                    width: 'fit-content',
-                  },
-                  '& .MuiDataGrid-filterFormDeleteIcon': {
-                    flexDirection: 'row',
-                    marginRight: '-4px',
-                    marginBottom: '-16px',
-                    color: 'green',
-                  },
-                  '& .MuiDataGrid-filterFormValueInput': {
-                    width: '100%',
-                  },
-                },
+                target: filterButtonEl,
               },
             }}
           />

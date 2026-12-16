@@ -44,7 +44,7 @@ describe('RescheduleDialog', () => {
   })
 
   it('displays appropriate radio buttons and date picker', () => {
-    const { getByLabelText } = render(
+    const { getByLabelText, getByRole } = render(
       <CombinedContext.Provider value={combinedContextValueMock}>
         <RescheduleDialog changeRequest={undefined} {...props} />
       </CombinedContext.Provider>
@@ -60,7 +60,9 @@ describe('RescheduleDialog', () => {
         'Reschedule at a future date and time (Eastern Standard Time)'
       )
     )
-    expect(getByLabelText('Deployment date and time')).toBeInTheDocument()
+    expect(
+      getByRole('group', { name: 'Deployment date and time' })
+    ).toBeInTheDocument()
   })
 
   it('calls handleASAPPicker when Reschedule ASAP radio button is clicked', () => {

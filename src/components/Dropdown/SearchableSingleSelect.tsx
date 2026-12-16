@@ -53,19 +53,6 @@ const SearchableSingleSelect: React.FC<SearchableSingleSelectProps> = ({
             }}
           />
         )}
-        ListboxProps={{
-          style: { maxHeight: 200 },
-        }}
-        componentsProps={{
-          popper: {
-            modifiers: [
-              {
-                name: 'flip',
-                enabled: false,
-              },
-            ],
-          },
-        }}
         onOpen={() => {
           // Reset scroll to top when dropdown opens
           setTimeout(() => {
@@ -74,6 +61,20 @@ const SearchableSingleSelect: React.FC<SearchableSingleSelectProps> = ({
               ;(listbox as HTMLElement).scrollTop = 0
             }
           }, 0)
+        }}
+        slotProps={{
+          listbox: {
+            style: { maxHeight: 200 },
+          },
+
+          popper: {
+            modifiers: [
+              {
+                name: 'flip',
+                enabled: false,
+              },
+            ],
+          },
         }}
       />
     </Box>

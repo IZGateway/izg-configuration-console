@@ -92,11 +92,13 @@ function HomeComponent() {
                   <strong>Configuration Console</strong>
                 </Typography>
                 <Box
-                  display={'flex'}
-                  flexDirection={{ xs: 'column', sm: 'row' }}
-                  gap={2}
-                  mt={4}
-                  justifyContent={{ xs: 'center', md: 'flex-start' }}
+                  sx={{
+                    display: 'flex',
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    gap: 2,
+                    mt: 4,
+                    justifyContent: { xs: 'center', md: 'flex-start' },
+                  }}
                 >
                   {connectionsAccess.canViewConnections && (
                     <Link href="/manageconnections">
@@ -180,21 +182,25 @@ function HomeComponent() {
 
         <Container sx={{ px: { xs: 2, md: 3 } }}>
           <Box
-            display={'flex'}
-            flexDirection={{ xs: 'column', lg: 'row' }}
-            gap={4}
-            justifyContent={'space-between'}
-            width={'-webkit-fill-available'}
-            mt={4}
-            pb={8}
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', lg: 'row' },
+              gap: 4,
+              justifyContent: 'space-between',
+              width: '-webkit-fill-available',
+              mt: 4,
+              pb: 8,
+            }}
           >
             <Box
-              display={'flex'}
-              flexDirection={'column'}
-              gap={6}
-              justifyContent={'flex-start'}
-              width={'100%'}
-              sx={{ flex: { lg: 2 } }}
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                justifyContent: 'flex-start',
+                width: '100%',
+                flex: { lg: 2 },
+              }}
             >
               <Slide in={true} timeout={1200} direction="up">
                 <Card
@@ -205,13 +211,15 @@ function HomeComponent() {
                   }}
                 >
                   <CardHeader
-                    titleTypographyProps={{
-                      fontSize: { xs: '1.1em', md: '1.3em' },
-                      fontWeight: '500',
-                    }}
                     sx={{ pt: 2, pl: 2, pb: 0 }}
                     title="How does the IZ Gateway work?"
                     subheader="Here is a breakdown from our team."
+                    slotProps={{
+                      title: {
+                        fontSize: { xs: '1.1em', md: '1.3em' },
+                        fontWeight: '500',
+                      },
+                    }}
                   />
                   <CardContent sx={{ px: { xs: 2, md: 3 } }}>
                     <Typography
@@ -269,7 +277,12 @@ function HomeComponent() {
                           the movement and use of the data by the receiving
                           party.
                         </Typography>
-                        <Typography variant="caption" fontWeight={700}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            fontWeight: 700,
+                          }}
+                        >
                           The IZ Gateway moves data; it does not store any
                           immunization information and never acts as a database
                           or data repository.
@@ -299,11 +312,13 @@ function HomeComponent() {
               <HomeCircleCallouts />
             </Box>
             <Box
-              display={'flex'}
-              flexDirection={'column'}
-              gap={4}
-              width={'-webkit-fill-available'}
-              sx={{ flex: { lg: 1 } }}
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                width: '-webkit-fill-available',
+                flex: { lg: 1 },
+              }}
             >
               <Slide in={true} timeout={1200} direction="up">
                 <Card
@@ -313,12 +328,14 @@ function HomeComponent() {
                   }}
                 >
                   <CardHeader
-                    titleTypographyProps={{
-                      fontSize: { xs: '1.1em', md: '1.3em' },
-                      fontWeight: '500',
-                    }}
                     title="Frequently Asked Questions"
                     sx={{ pt: 2, pl: 2, pb: 0 }}
+                    slotProps={{
+                      title: {
+                        fontSize: { xs: '1.1em', md: '1.3em' },
+                        fontWeight: '500',
+                      },
+                    }}
                   />
                   <CardContent sx={{ px: { xs: 2, md: 3 } }}>
                     <Typography
@@ -343,12 +360,14 @@ function HomeComponent() {
                   }}
                 >
                   <CardHeader
-                    titleTypographyProps={{
-                      fontSize: { xs: '1.1em', md: '1.3em' },
-                      fontWeight: '500',
-                    }}
                     sx={{ pt: 2, pl: 2, pb: 0 }}
                     title="Use Cases"
+                    slotProps={{
+                      title: {
+                        fontSize: { xs: '1.1em', md: '1.3em' },
+                        fontWeight: '500',
+                      },
+                    }}
                   />
                   <CardContent sx={{ px: { xs: 2, md: 3 } }}>
                     <Typography
@@ -374,12 +393,14 @@ function HomeComponent() {
                   }}
                 >
                   <CardHeader
-                    titleTypographyProps={{
-                      fontSize: { xs: '1.1em', md: '1.3em' },
-                      fontWeight: '500',
-                    }}
                     sx={{ pt: 2, pl: 2, pb: 0 }}
                     title="Supporting Documentation"
+                    slotProps={{
+                      title: {
+                        fontSize: { xs: '1.1em', md: '1.3em' },
+                        fontWeight: '500',
+                      },
+                    }}
                   />
                   <CardContent sx={{ px: { xs: 2, md: 3 } }}>
                     <Typography

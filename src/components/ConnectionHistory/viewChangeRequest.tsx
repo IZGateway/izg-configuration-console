@@ -20,10 +20,21 @@ const ViewChangeRequest = (props) => {
         <CardHeader title="View Change Request?" />
         <Divider />
         <CardContent>
-          <Typography pt={2} pb={2} variant="body1">
+          <Typography
+            variant="body1"
+            sx={{
+              pt: 2,
+              pb: 2,
+            }}
+          >
             Use the button below to access the most recent change request.
           </Typography>
-          <Box pt={4} textAlign="center">
+          <Box
+            sx={{
+              pt: 4,
+              textAlign: 'center',
+            }}
+          >
             <Link
               prefetch={false}
               href={{

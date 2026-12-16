@@ -1,5 +1,5 @@
 import * as React from 'react'
-import ReactToPrint from 'react-to-print'
+import { useReactToPrint } from 'react-to-print'
 import PrintIcon from '@mui/icons-material/Print'
 import { useRef } from 'react'
 import {
@@ -29,7 +29,8 @@ const TestsList = ({
   jurisdictionUrl,
 }: testListProps) => {
   const handleReload = () => window.location.reload()
-  const componentRef = useRef(null)
+  const componentRef = useRef<HTMLDivElement>(null)
+  const handlePrint = useReactToPrint({ contentRef: componentRef })
 
   const buttonGroup = () => (
     <Container
@@ -60,23 +61,19 @@ const TestsList = ({
         >
           RERUN TEST
         </Button>
-        <ReactToPrint
-          trigger={() => (
-            <Button
-              id="print"
-              variant="contained"
-              color="primary"
-              endIcon={<PrintIcon />}
-              sx={{
-                borderRadius: '30px',
-                minHeight: { xs: '69px', sm: 'auto' },
-              }}
-            >
-              PRINT
-            </Button>
-          )}
-          content={() => componentRef.current}
-        />
+        <Button
+          id="print"
+          variant="contained"
+          color="primary"
+          endIcon={<PrintIcon />}
+          onClick={() => handlePrint()}
+          sx={{
+            borderRadius: '30px',
+            minHeight: { xs: '69px', sm: 'auto' },
+          }}
+        >
+          PRINT
+        </Button>
       </ButtonGroup>
     </Container>
   )
@@ -90,9 +87,11 @@ const TestsList = ({
               gutterBottom
               align="center"
               variant="h1"
-              fontWeight={700}
-              fontSize={{ xs: '1.5rem', md: '2rem' }}
               id="test-connection"
+              sx={{
+                fontWeight: 700,
+                fontSize: { xs: '1.5rem', md: '2rem' },
+              }}
             >
               Connection testing for{' '}
               {destination === 'unknown' ? '' : destination} {destinationType}

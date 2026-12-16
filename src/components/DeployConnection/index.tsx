@@ -48,9 +48,11 @@ const DeployConnection: React.FC<DeployConnectionProps> = (props) => {
       <Box sx={{ marginTop: 4 }}>
         <Typography
           variant="h1"
-          fontWeight={700}
-          fontSize="32px"
           id="title-change-request"
+          sx={{
+            fontWeight: 700,
+            fontSize: '32px',
+          }}
         >
           {changeRequest.jurisdiction.description} {changeRequest.destType.type}{' '}
           changes requested for {humanReadableScheduledTime.toLocaleString()} ET

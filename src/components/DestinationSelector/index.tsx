@@ -169,13 +169,23 @@ const DestinationSelector: React.FC<DestinationSelectorProps> = ({
           >
             {isLoadingTypes ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   Loading destination types...
                 </Typography>
               </MenuItem>
             ) : destinationTypes.length === 0 ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   No destination types available
                 </Typography>
               </MenuItem>
@@ -225,19 +235,34 @@ const DestinationSelector: React.FC<DestinationSelectorProps> = ({
           >
             {!destinationTypeValue ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   Select an environment first
                 </Typography>
               </MenuItem>
             ) : isLoadingDestinations ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   Loading destinations...
                 </Typography>
               </MenuItem>
             ) : availableDestinations.length === 0 ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   No destinations available for this environment
                 </Typography>
               </MenuItem>
