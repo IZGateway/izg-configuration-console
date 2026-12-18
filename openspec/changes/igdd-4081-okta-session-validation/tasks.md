@@ -1,0 +1,138 @@
+---
+schema_version: '1.0'
+created:
+  date: '2026-12-18T22:45:17.997Z'
+  user: boonek
+  agent:
+    name: claude-code
+    version: unknown
+  llm:
+    name: claude-sonnet-5-5
+    version: '5.5'
+  prompt_uri: >-
+    prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
+  summary: Draft tasks.md for IGDD-4081
+updated:
+  - date: '2026-12-18T23:00:08.371Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~73f27690-890e-47d4-9db1-bbd1ee469680
+    summary: >-
+      Group 1 complete; move token-lifetime code to group 2 and the dev reading
+      to group 9; add tsconfig fix note
+  - date: '2026-12-18T22:56:30.471Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~fb14c4e1-fb7a-4c6a-af4a-000733dbcf1a
+    summary: >-
+      Rewrite task 1.1: read access token lifetime from account.expires_at and
+      log it, no token decoding
+  - date: '2026-12-18T22:53:32.110Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~8e524d84-218f-4b18-8e53-9d16fa2e1084
+    summary: Mark 1.3 and 1.4 complete
+  - date: '2026-12-18T22:51:13.432Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~d99b7bf9-f590-421a-a7b6-b190e4a90c32
+    summary: >-
+      Playwright: verify the suites still pass; fix only if a problem appears;
+      Okta-admin scenarios verified in code review
+change_request: igdd-4081-okta-session-validation
+ticket: IGDD-4081
+---
+The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by the `hotfix.yml` workflow, so no version bump is made in `package.json`.
+
+## 1. Groundwork
+
+- [x] 1.1 Moved: the code part is task 2.6 and reading the value from dev's logs is task 9.3.
+- [x] 1.2 Prove the in-memory store is shared: write a throwaway store on `globalThis`, write to it from the sign-in route and read it from a second API route in a production build (`next build` then `next start`), and confirm both see the same data.
+- [x] 1.3 Confirm `/api/healthcheck` and `/api/deephealthcheck` are declared `public`, and list what each of the 12 `getServerSideProps` pages reads server-side, to confirm the page check (Decision 5) does not break a legitimate page.
+- [x] 1.5 Restore the build on the hotfix branch: take develop's `tsconfig.json`, which drops the `cypress` type reference that develop's dependency set no longer installs. Without it `tsc` and `next build` fail with TS2688.
+- [x] 1.4 Add the configuration values with defaults to `src/.env.template`: `SESSION_RECORD_IDLE_MINUTES` (30), `OKTA_RECHECK_INTERVAL_MINUTES` (30), `OKTA_VERIFY_TIMEOUT_MS` (2000), `OKTA_VERIFY_RETRIES` (2), `OKTA_VERIFY_RETRY_DELAY_MS` (200). All have defaults, so no ECS or environment change is required.
+
+## 2. Sign-in record store
+
+- [ ] 2.1 Create `src/lib/security/oktaSessionCheck.ts` with the record type (subject, `jti`, auth time, access token, last Okta verification time, idle expiry, bound-key flag) and the store held on `globalThis` under a symbol key.
+- [ ] 2.2 Implement create, lookup-and-match, touch (slide the idle expiry on each admitted request), delete, and expiry sweep. The access token is never returned by any accessor used for logging.
+- [ ] 2.3 In the `jwt` callback (`[...nextauth].ts`), create the record at sign-in only when the `userinfo` call succeeds. If it fails, do not mint a `sessionId`, create no record, and fail sign-in.
+- [ ] 2.4 Add the next-auth sign-out event that deletes the record for the signing-out session.
+- [ ] 2.6 Store the access token's expiry from `account.expires_at` (Okta's `expires_in`) in the record, and log its lifetime in seconds at sign-in (a number only, never the token).
+- [ ] 2.5 Unit tests: create, match, mismatch, missing, idle expiry and sliding, delete on sign-out, no token in any log output.
+
+## 3. Okta verification calls
+
+- [ ] 3.1 Implement the `userinfo` call with the configured timeout, retries, and delay. A 401 or 403 is invalid and not retried. A network error, timeout, 5xx, or 429 is unreachable and retried.
+- [ ] 3.2 Share one in-flight call between concurrent requests for the same session.
+- [ ] 3.3 Implement the recheck: when 30 minutes have passed since the last verification, call Okta. Success updates the verification time. An invalid answer deletes the record. An unreachable answer keeps the record and reports unreachable.
+- [ ] 3.4 Use the same call and retry rules for `userinfo` at sign-in (task 2.3).
+- [ ] 3.5 Unit tests with a mocked Okta: success, 401, 403, timeout, 5xx, 429, retry counts and total time, single-flight sharing, recheck timing.
+
+## 4. Request context and enforcement
+
+- [ ] 4.1 In `buildRequestContext`, run the check (bound key present, markers, record match, recheck) and return the session and identity fields only when verified. Return the verification result (pass, or failure subtype, claimed details, and whether it was unreachable).
+- [ ] 4.2 In `withMiddleware`, act on the result before any authorization branch, including the `inHandler` return: log the invalid-session event and answer 401 with body `unauthorized`, or log the unreachable event and answer 503 with the JSON body from Decision 8. `public` routes are exempt.
+- [ ] 4.3 In `withPageAccess`, redirect an unverified session to sign-in and render `VerificationFailed` in place when Okta is unreachable.
+- [ ] 4.4 Add the bound-key presence field to `sessionUser` in the audit identity.
+- [ ] 4.5 Update the comment in `src/middleware.ts` that says unbound sessions pass through, to say Node enforces binding.
+- [ ] 4.6 Guard test in the style of `accessregistry.test.ts`: a non-public route cannot reach its handler without passing the check.
+- [ ] 4.7 Tests: forged session (no record) on an API route and on a page, record mismatch, unbound session, deactivated user at recheck, Okta unreachable at recheck, a real session passing, `inHandler` route covered, no `sessionUser` on any rejected request.
+
+## 5. Failure page and shared help desk link
+
+- [ ] 5.1 Move the help desk URL out of `RequestSupport.tsx` into one shared constant and import it in both places.
+- [ ] 5.2 Create the `VerificationFailed` component with the spec's text and the "Help Desk ticket" link.
+- [ ] 5.3 Extend the existing coverage test so every file using `withPageAccess` also references `VerificationFailed`, and add `verificationFailed` handling to each such page.
+- [ ] 5.4 Component test for the message text and link.
+
+## 6. Logging events
+
+- [ ] 6.1 Implement the `InvalidSession` event (error level) and the `OktaUnreachable` event (warn level) with the fields in Decision 7, `url` converted through `toEcsUrl`, and `subtype` always present and `null` when undetermined.
+- [ ] 6.2 Implement `claimedSession` with 256-character truncation, control-character and line-break escaping, and a `truncated` list.
+- [ ] 6.3 Tests: every subtype, null subtype, a hostile claim value, no raw token or cookie in any event, no `sessionUser` on the event.
+
+## 7. Elasticsearch alert document
+
+- [ ] 7.1 Write `docs/elastic-okta-invalid-session-alert.md` with the `PUT _watcher/watch/...` request in a code block: every minute, last 70 seconds, `eventType: InvalidSession`, at most 100 hits, one plain-text email per hit with the subtype and document `_id` in the subject, sent to support@izgateway.org. Include the placeholders (index pattern, email account), the cluster email-account requirement, the 100-hit limit, and the test step using `_execute`.
+- [ ] 7.2 Confirm with the monitoring owners that support@izgateway.org (or another approved connection) is the delivery path.
+
+## 8. Documentation
+
+- [ ] 8.1 Update the Authentication section of `CLAUDE.md` (sign-in record, check in `buildRequestContext`, bound-key rule now enforced in Node) and `src/.env.template`.
+- [ ] 8.2 Mention the new records and recheck in the user-facing and technical docs that describe sessions, and note that everyone signs in again after this release.
+
+## 9. Verification and release
+
+- [ ] 9.1 Run `npm ci` then `npm audit fix` (npm hygiene), `npm run code-quality-check`, `npm test` (compare against the known-failure list in `CLAUDE.md`), and `npm run build`.
+- [ ] 9.2 Run the Playwright suites (`e2e/tests/` and the RBAC matrix) against dev to confirm they still pass, including a real Okta sign-in, a page load plus its API calls, and a full RBAC role column. Change the tests only if a problem appears, and then investigate it first. One known thing to watch: the RBAC harness checks `/api/auth/session` on a 401, and that endpoint does not reflect a missing sign-in record.
+- [ ] 9.2a Scenarios that need Okta administrator access (deactivating a user, ending an Okta session mid-session) cannot be tested by the team. They are verified in code review against the unit tests that mock Okta (task group 3).
+- [ ] 9.3 On dev, read the access token lifetime from the sign-in log line, record it in `design.md` (Risks), and decide whether a session can outlive it (expected: one hour, the fixed lifetime for Okta's org authorization server). Then, confirm a deployment produces the expected burst of `no_sign_in_record` events and the alert email arrives.
+- [ ] 9.4 Commit the CR and code on `hotfix/1.21.1` when asked, open the PR against the hotfix branch, tag `@copilot`, run `/review`, and reconcile both reviews.
+- [ ] 9.5 Run the manual `hotfix.yml` workflow from `hotfix/1.21.1` when asked.
+- [ ] 9.6 Update IGDD-4081 with notes and test results at each phase gate.
+- [ ] 9.7 Archive the change with `openspec archive igdd-4081-okta-session-validation -y` after release.

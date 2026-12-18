@@ -1,0 +1,326 @@
+---
+schema_version: '1.0'
+created:
+  date: '2026-12-18T21:49:55.115Z'
+  user: boonek
+  agent:
+    name: claude-code
+    version: unknown
+  llm:
+    name: claude-sonnet-5-5
+    version: '5.5'
+  prompt_uri: >-
+    prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~75b6a9e1-a682-4d07-9430-28a992ae3044
+  summary: 'Start design.md: context, goals, Decision 1 (server-held sign-in record)'
+updated:
+  - date: '2026-12-18T23:00:11.675Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~73f27690-890e-47d4-9db1-bbd1ee469680
+    summary: Record the shared-store experiment result (task 1.2)
+  - date: '2026-12-18T22:44:49.313Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
+    summary: Update risks for later decisions
+  - date: '2026-12-18T22:43:01.797Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~b1c939b7-9f57-4df4-b5af-4bc2f9bd74b2
+    summary: >-
+      Add Decision 9 (watcher document) with user amendments; remove empty
+      pending list
+  - date: '2026-12-18T22:40:07.497Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~95351745-43ca-43e4-87fb-4349de0a2344
+    summary: 'Add approved Decision 8: failure page and API responses'
+  - date: '2026-12-18T22:38:28.670Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~93f9b914-6f17-4528-b59f-d0cf55c5f7ba
+    summary: 'Add approved Decision 7: event names and log fields'
+  - date: '2026-12-18T22:37:15.443Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~36fdf510-ac06-429a-b1b2-e5083a180513
+    summary: 'Add approved Decision 6: invalid vs unreachable, retry policy'
+  - date: '2026-12-18T22:36:01.848Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~dc57d669-57b0-4506-b98d-904c4322f4eb
+    summary: >-
+      Decision 1: refuse to mint a session when userinfo fails at sign-in;
+      delete the record on sign-out; Fix list of record deletion situations
+  - date: '2026-12-18T22:25:00.455Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~eb905881-d10b-4518-8d07-76fcf8330da4
+    summary: >-
+      Add approved Decision 5 (one check in buildRequestContext for API and
+      pages); amend Decision 3
+  - date: '2026-12-18T22:02:39.594Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~2097bc69-f461-40d0-9c9f-58307046f19a
+    summary: 'Add approved Decision 4: bound-key rejection in the Node check'
+  - date: '2026-12-18T21:55:35.087Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~5ba7574e-7322-4fb5-a436-63fbe1836ef8
+    summary: 'Add approved Decision 3: Okta check placement in withMiddleware'
+  - date: '2026-12-18T21:53:46.606Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~b79758e6-a03b-4da6-b7d7-ffdbd73dd74c
+    summary: >-
+      Add approved Decision 2: sliding record lifetime and 30-minute Okta
+      recheck
+change_request: igdd-4081-okta-session-validation
+ticket: IGDD-4081
+---
+## Context
+
+The console's session is a next-auth JWT in a cookie, signed and encrypted with `NEXTAUTH_SECRET`. Today a correctly signed session is enough to be treated as authenticated: nothing on the server checks that the session came from a real Okta sign-in. Anyone able to produce a correctly signed session can therefore call the API as any user. The DPoP binding added earlier defends against a stolen cookie, not against a forged one, because whoever forges the cookie also chooses the bound key.
+
+At sign-in, the `jwt` callback in `src/pages/api/auth/[...nextauth].ts` runs on the server with Okta's response in hand. At that moment the server knows everything Okta vouched for: the subject, the ID token's `jti` and auth time, the access token, and the userinfo result. It then generates a console `sessionId` (a random UUID, not an Okta value). The design carries that knowledge forward so a later request can be checked against it.
+
+Deployment facts that shape the design:
+
+- One Node process per container; one container per region (east and west). Traffic is balanced by geography and latency, so a user normally stays in one region.
+- The Edge middleware (`src/middleware.ts`) cannot use Node APIs, so the Okta origin check runs in the Node `withMiddleware` path.
+- Signing in again after a deployment or restart is always acceptable.
+
+## Goals / Non-Goals
+
+**Goals**
+
+- Admit an `/api/*` request only if the server can show the session came from a real Okta sign-in and Okta still considers the user and session valid.
+- Keep Okta tokens out of the cookie and out of anything persisted.
+- Log every rejected request with full forensic detail, and make each one alertable.
+- Fail closed when Okta cannot be reached and no recent verification exists, with a distinct error.
+
+**Non-Goals**
+
+- Making the DPoP binding resist forged sessions (it cannot; the bound-key rejection in the spec only closes the unbound case).
+- Moving secrets to Secrets Manager (tracked separately).
+- A shared session store across regions. A request that reaches the other region signs in again.
+- Okta's `sid` claim, which this tenant does not emit.
+
+## Decisions
+
+### Decision 1: A server-held sign-in record proves Okta origin
+
+**Status: approved.**
+
+At sign-in, the `jwt` callback creates a sign-in record in the memory of that server process, keyed by `sessionId`. The record holds the subject, the ID token `jti`, the auth time, an expiry, and the Okta access token. The access token stays in memory and is never put in the cookie. The ID token is not kept: the existence of the record already proves a real sign-in happened.
+
+On each `/api/*` request, the Node `withMiddleware` path looks up the record by the cookie's `sessionId` and requires the cookie's subject, `jti`, and auth time to match. A missing record or a mismatch rejects the request as an invalid session (subtypes "no sign-in record on this server" and "sign-in record mismatch"). A user with a real session who loses their record (restart, or a request handled by the other region) is told to sign in again.
+
+The record is created only if the `userinfo` call at sign-in succeeds. Today the `jwt` callback logs a `userinfo` failure and carries on; under this design a failure means no `sessionId` is minted, no record is created, and sign-in fails. A record therefore exists only for a sign-in that Okta authenticated and `userinfo` confirmed. The record is deleted when the user signs out of the console (next-auth's sign-out event receives the session token), so a copied cookie stops working at once.
+
+A record is deleted in four situations: 30 minutes of inactivity (Decision 2), a failed Okta recheck, sign-out, and a server restart. Between rechecks a cache hit proves origin as strongly as an Okta call does; the only staleness is what happened in Okta since the last check (the user deactivated, or their Okta session ended), for at most the recheck interval.
+
+The store lives on `globalThis` (for example under a symbol key), because Next.js can bundle API routes separately and a plain module-level `Map` could be instantiated once per bundle, leaving the sign-in route and the other routes with different copies. The store assumes one Node process per container and is never touched by the Edge middleware.
+
+Alternatives considered:
+
+| Alternative | Why not |
+|---|---|
+| Okta token inside the cookie | Cookie size limit (the bind step already strips tokens to stay under it); the user does not want tokens passed around. |
+| Record in DynamoDB | Adds a shared store and a DynamoDB read to every request; regional split makes cross-region use rare, so memory is enough. |
+| Okta Sessions API via `sid` | This tenant does not emit `sid`, and the call needs a service credential. |
+| Second signing key | Adds key management, and the key sits in the same environment as `NEXTAUTH_SECRET`. |
+| Markers only | The public spec lists the markers, so a forger can supply them. |
+
+Consequences:
+
+- A restart or deployment discards all records, so every user signs in again. Accepted.
+- A request routed to the other region fails the lookup and the user signs in again. Accepted; geographic and latency routing makes this uncommon.
+- Each such rejection logs one invalid-session event and alerts. Operators expect a burst after a deployment and correlate it using the logged server start time. Deduplication is handled downstream by Elasticsearch or the help desk system.
+
+### Decision 2: The record slides with activity and is rechecked with Okta every 30 minutes
+
+**Status: approved.**
+
+next-auth re-issues the session cookie with a fresh 30-minute expiry each time `/api/auth/session` is called, and the app does not disable the session provider's refetch on window focus. A session therefore slides: 30 minutes of inactivity ends it, and an active user can stay signed in indefinitely. The record follows the same rule so that active users are not signed out earlier than they are today.
+
+- Each admitted API request moves the record's expiry to 30 minutes from now. 30 minutes without a request deletes it.
+- The record also stores the time of its last Okta verification (sign-in, then each recheck). When 30 minutes have passed since that time, the next request triggers a recheck: the server calls Okta `userinfo` with the stored access token. Success updates the verification time. Failure deletes the record and rejects the request.
+- There is no absolute session cap beyond what Okta enforces, which matches today's behavior. If the stored access token has expired at recheck time, `userinfo` fails and the user signs in again. The tenant's access token lifetime (Okta's default is one hour) is therefore a soft cap, and is confirmed in task group 1.
+- Both values (30-minute inactivity expiry and 30-minute recheck interval) are configuration values with these defaults, so either can be shortened without a code change.
+- `userinfo` does not say why it fails, so a failed recheck is logged with a null subtype, as the spec allows.
+
+Alternatives considered: a fixed record expiry from sign-in (logs active users out at 30 minutes, which is a behavior change); a recheck on every request (adds an Okta call to every API request).
+
+### Decision 3: The check lives in one new module, and `withMiddleware` acts on it first (amended by Decision 5)
+
+**Status: approved.**
+
+`withMiddleware` (`src/lib/api/api-middleware-helper.ts`) builds the request context from the session, then decides authorization. Two branches return before the existing 401 check: `public` routes (correctly, since they have no caller) and `inHandler` routes (the acknowledged-gap routes, which are where an unchecked session would do the most harm). A check placed after those branches would skip every `inHandler` route.
+
+- The Okta origin check runs inside `buildRequestContext` (Decision 5), which `withMiddleware` calls first. `withMiddleware` acts on its result before every authorization branch: before the `inHandler` return, the 401 check, the feature flag, and the RBAC decision.
+- The only exemption is a route declared `public`. `[...nextauth].ts` and `bind-session.ts` are not wrapped by `withMiddleware`, so sign-in and session binding stay exempt without extra code.
+- A failed check ends the request there with a 401 (the body is a later decision). The handler does not run, and one invalid-session event is logged.
+- The check lives in one new module (for example `src/lib/security/oktaSessionCheck.ts`). It owns the record store, the lookup and compare, the recheck call to Okta, and the retry. `buildRequestContext` calls it.
+- A test fails if a non-public route can reach its handler without passing the check, in the style of `accessregistry.test.ts`, so the rule cannot erode later.
+
+Alternatives considered: the Edge middleware (cannot read Node memory); the check inside each handler (the `inHandler` pattern this repo is working to eliminate).
+
+### Decision 4: Unbound sessions are rejected in the Node check
+
+**Status: approved.**
+
+The server rejects a session with no bound browser key in the same Node check as Decision 3, as its first step, and logs it as an invalid-session event with the subtype "no bound browser key". The Edge middleware stays as it is: it cannot write the structured log event the spec requires, so the rejection cannot live there. Its comment about unbound sessions is updated to say Node enforces binding.
+
+- Sign-in, session binding, framework assets, and the health checks stay exempt, as today.
+- `_app.tsx` already holds back all page rendering until key binding has settled, so a normal sign-in is not affected. Only a user whose binding failed gets a 401 and must sign in again.
+- Tests: a failed bind is rejected with the right subtype; a normal sign-in and bind reaches the handler.
+
+### Decision 5: One check in `buildRequestContext`, used by API requests and page rendering
+
+**Status: approved.**
+
+API routes (`withMiddleware`) and gated pages (`withPageAccess`) each test `session?.user` separately, and both get their session from `buildRequestContext`. Checking only in the API path would leave pages trusting a forged session, and would leave a forged identity stamped on page-render log lines. So the check lives in `buildRequestContext`, the one function both paths call.
+
+- `buildRequestContext` runs the Decision 1 and 2 logic (record lookup and match, and the recheck with Okta when it is due). It returns the session only if verification succeeded. An unverified session comes back with no session and no identity fields, so no `sessionUser` is attached to logs and no audit authorship is taken from it.
+- It also returns the verification result: pass, or the failure subtype and the claimed details for the log.
+- API requests: the existing no-session test in `withMiddleware` produces the 401. Before any authorization branch, `withMiddleware` logs the one invalid-session event, or answers with the distinct Okta-unreachable response.
+- Pages: the existing no-session test in `withPageAccess` redirects to sign-in, so a forged session cannot render a gated page. The same event is logged.
+- The first request of a session after sign-in may call Okta (when a recheck is due). The request that follows is normally served from the record without calling Okta, so rendering a page and the API calls it triggers share one verification.
+- The claimed identity appears only in the event, under one field named `claimedSession`.
+- `sessionUser` gains the "bound key present or absent" field from the audit delta, set where the other identity fields are set.
+- Tests: a forged API request produces the event and no `sessionUser`; a forged page render redirects to sign-in with no `sessionUser`; a real session produces both as today.
+
+Alternatives considered: checking only in `withMiddleware` (leaves page attribution and page gates trusting a forged session).
+
+### Decision 6: Flat rejection for a bad record; retries only for the two Okta calls
+
+**Status: approved.**
+
+A missing record, a record that does not match the cookie, or no bound browser key is a flat rejection: the session was never valid. The server does not call Okta, does not retry, and does not show the "could not verify" page. It returns a 401, logs one invalid-session event, and the user signs in again. A real user whose record was lost to a restart gets the same result, and the resulting alert is the accepted cost.
+
+Okta is called in only two places: the recheck of a present record that is due, and the `userinfo` call at sign-in. Both follow the same rules.
+
+- A 401 or 403 from Okta means invalid. It is not retried. The record is deleted, or at sign-in the sign-in fails.
+- A network error, a timeout, a 5xx, or a 429 means unreachable. It is retried: each attempt has a 2-second timeout, with up to 2 retries after a 200 ms pause (3 attempts, about 6.4 seconds at worst). All three numbers are configuration values.
+- After the retries fail on a recheck, the request is refused with the distinct Okta-unreachable response and a lower-severity event under its own name. The record stays, so the next request tries again.
+- After the retries fail at sign-in, sign-in fails with the same "could not verify" message and no record is created.
+- Requests that arrive while a recheck is in flight for the same session share that one call to Okta.
+
+### Decision 7: Event names and log fields
+
+**Status: approved.**
+
+The events follow the existing `logAccessDenied` pattern (`eventType` plus a message). `url` goes through `toEcsUrl`, because a plain string `url` is silently rejected by the Elastic index (IGDD-3541).
+
+- Invalid session: `logger.error('Invalid session: request rejected', { eventType: 'InvalidSession', ... })`. The alert matches this event.
+- Okta unreachable: `logger.warn('Okta unreachable: session not verified', { eventType: 'OktaUnreachable', ... })`. A different name at a lower severity, so the alert never fires on it.
+- Subtype values are snake_case: `user_not_active`, `session_ended`, `missing_okta_markers`, `no_bound_key`, `no_sign_in_record`, `sign_in_record_mismatch`. The field is always present and is `null` when the reason cannot be determined.
+- Fields on the invalid-session event: `subtype`, `url`, `method`, `deniedAt` (`api` or `page`), the source IP and forwarding header, `user-agent`, `boundKey` (`present` or `absent`, never the key), `failedChecks`, `serverStartedAt`, and `claimedSession`.
+- `claimedSession` holds the decoded claims (name, email, subject, session identifier, token reference, auth time). It is used instead of ECS `user.*` so claimed values cannot be mistaken for an authenticated user in Elastic. Each value is truncated to 256 characters and control characters and line breaks are escaped. A `truncated` list names any value that was cut.
+- Never logged: the raw token or cookie. The logger's injector adds no `sessionUser`, because an unverified session has no identity (Decision 5).
+
+### Decision 8: The failure page and the API responses
+
+**Status: approved.**
+
+- Invalid session on a page: redirect to sign-in, as `withPageAccess` already does for "no session".
+- Okta unreachable on a page: `withPageAccess` returns `{ props: { verificationFailed: true } }` and the page renders a new `VerificationFailed` component in place, with no redirect. This is the pattern `AccessDenied` uses, and it is a different page from the authorization-denied one. The text is the spec's message, with "Help Desk ticket" linking to the help desk request page.
+- The help desk URL is a private constant in `RequestSupport.tsx` today. It moves to one shared constant that `RequestSupport.tsx` and `VerificationFailed` both import.
+- The existing coverage test (every file using `withPageAccess` also references `AccessDenied`) is extended to require `VerificationFailed`.
+- Invalid session on an API call: the existing 401 with body `unauthorized`. The body never says why; the reason goes only to the log.
+- Okta unreachable on an API call: 503 with JSON `{ "error": "okta_unreachable", "message": "<the same sentence as the page>" }`, distinct from the 401 and from the 403 of an authorization denial.
+- No new handling is added to the UI's data fetching; it shows its existing generic error for the 503, and the full page appears on the next navigation.
+
+### Decision 9: The Elasticsearch alert document
+
+**Status: approved, with the file name, interval, and window set by the user.**
+
+- File: `docs/elastic-okta-invalid-session-alert.md`. It holds one `PUT _watcher/watch/...` request in a code block, the event name it matches, where it sends mail, and a test step using the watch's `_execute` API.
+- The log index pattern and the email account name are placeholders, since they differ per environment and the repository is public. Watcher email also needs an email account configured in the cluster, and the document says so.
+- The watch runs every minute and searches the last 70 seconds for `eventType: InvalidSession`, so late-arriving events fall inside a 10-second overlap. It returns at most 100 hits per run.
+- A `foreach` action sends one email per hit to support@izgateway.org. The subject carries the subtype and the document `_id`. The body is plain text, so a hostile claimed value is never rendered as markup.
+- Debouncing and deduplication (including an event emailed twice at a window edge) are left to the help desk system (JSM).
+- A burst of more than 100 events in one window emails only the first 100; the document says so and how to raise the limit. All events remain in the logs.
+- The watch does not match `OktaUnreachable`.
+
+## Risks / Trade-offs
+
+- A shared in-process store is only correct with one Node process per container. If that changes, the store must move.
+- If the store is not shared across route bundles, every user would be asked to sign in repeatedly. This fails closed. Task 1.2 tested it on a production build (`next build`, `next start`): two ordinary API routes that import the same module saw the same module instance, and even a plain module-level `Map` was shared. The `globalThis` store is kept anyway, because that result depends on how the bundler splits chunks, and it also survives hot reload in development.
+- An Okta outage at the moment of sign-in now blocks sign-in, where today it produces a session with no jurisdictions. This is intended (fail closed).
+- Rejecting unbound sessions can lock out a user whose key binding fails; they must sign in again.
+- A burst of more than 100 invalid-session events in one watch window emails only the first 100. All events stay in the logs.
+- A deployment or restart makes every active user fail the record lookup once, which raises one alert per user. Operators expect this and correlate it with the logged server start time.
+- The access token lifetime for this tenant is not yet known. It is determined in task group 1 and may bound how long a session can last.
+
+## Migration Plan
+
+Release as hotfix 1.21.1 from the `v1.21.0` tag. Existing sessions have no record on the new version, so every user signs in again once after deployment. No data migration is needed.
