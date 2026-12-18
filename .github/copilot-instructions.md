@@ -1,3 +1,22 @@
+---
+schema_version: '1.0'
+updated:
+  - date: '2026-12-18T19:03:10.210Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~884cb84b-b310-4d11-a6be-9f285f9d67d0
+    summary: Sync copilot-instructions.md with CLAUDE.md hotfix guidance (IGDD-4081)
+ticket: IGDD-4081
+created:
+  date: '2026-04-29T15:12:44.000Z'
+  user: Keith W. Boone
+---
 # CLAUDE.md
 
 This is the single instruction file for AI coding agents (Claude Code and GitHub Copilot) in this repository. `.github/copilot-instructions.md` is an exact copy, kept for Copilot clients that do not read `CLAUDE.md`. Edit only the root `CLAUDE.md` (never the copy), then run `cp CLAUDE.md .github/copilot-instructions.md`. A CI check fails the pull request if the two differ.
@@ -11,7 +30,7 @@ This is the single instruction file for AI coding agents (Claude Code and GitHub
 - **Never put a non-route file under `src/pages/`** (tests, helpers, types, fixtures). Next.js serves it as a route (see Architecture).
 - **Every API route** default-exports `withMiddleware(<RouteAuthz>)(handler)`. A test fails if a route skips it.
 - **Audit identity** (who created or changed a record) comes from the server session, never from the request body.
-- **Git:** branch off `develop`, named after the Jira ticket (`IGDD-1234`). PRs target `develop`. Commits follow Conventional Commits, enforced by commitlint in a Husky `commit-msg` hook, e.g. `fix(rbac): close the remaining gaps (IGDD-1234)`. Commit, push, or open a PR only when asked: a PR against `develop` builds an image and deploys it to the dev environment.
+- **Git:** branch off `develop`, named after the Jira ticket (`IGDD-1234`). PRs target `develop`. **Hotfixes** are the exception: branch `hotfix/<version>` (for example `hotfix/1.21.1`) from the release tag on `main`, open PRs against that hotfix branch, and run the manual `hotfix.yml` workflow from it. Commits follow Conventional Commits, enforced by commitlint in a Husky `commit-msg` hook, e.g. `fix(rbac): close the remaining gaps (IGDD-1234)`. Commit, push, or open a PR only when asked: a PR against `develop` builds an image and deploys it to the dev environment.
 - **Dependencies:** ask before adding or bumping one. Never pass the GitHub Packages token as a Docker `ARG`, on an npm command line, or with `npm config set ... _authToken`. npm writes its command line to its logs.
 - **OpenSpec:** `openspec/specs/` holds the current capability specs and `openspec/changes/` holds in-flight changes. This repo requires the OpenSpec CLI **2.0.0 or later**. The `openspec-*` skills drive the workflow. OpenSpec installs them globally on each machine (for Claude Code, in `~/.claude/skills/`), and this repo does not contain them. Use them only when asked. Before any OpenSpec work, run `openspec --version`. If the command is missing, the version is below 2.0.0, or the `openspec-*` skills are not available, stop and tell the user to upgrade (`npm install -g @fission-ai/openspec@latest`, then `openspec update` in this repo). Before you change behavior that a spec covers, read the spec and keep the code consistent with it.
 - **Style:** Prettier (no semicolons, single quotes, 2 spaces, es5 trailing commas). ESLint flat config is `eslint.config.cjs`. The legacy `.eslintrc.json` is still present.
