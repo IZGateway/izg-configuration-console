@@ -3,6 +3,11 @@
  */
 import { authOptions } from '../../../pages/api/auth/[...nextauth]'
 import logger from '../../../../logger'
+import {
+  clearSignInRecordsForTest,
+  matchSignInRecord,
+  signInRecordCount,
+} from '../../../lib/security/oktaSessionCheck'
 
 const makeIdToken = (payload: object) =>
   'header.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.sig'
@@ -17,11 +22,12 @@ describe('next-auth jwt callback — audit session identity (IGDD-2223)', () => 
 
   beforeEach(() => {
     // The callback fetches Okta /userinfo on sign-in; stub it so no real
-    // network call happens (the failure path is handled internally).
+    // network call happens. Sign-in now requires userinfo to succeed (IGDD-4081),
+    // so the default stub confirms the user.
+    clearSignInRecordsForTest()
     global.fetch = jest.fn().mockResolvedValue({
-      ok: false,
-      status: 500,
-      statusText: 'stubbed',
+      ok: true,
+      status: 200,
       json: async () => ({}),
     }) as any
   })
@@ -130,5 +136,117 @@ describe('next-auth jwt callback — audit session identity (IGDD-2223)', () => 
     expect(token.sessionId).toMatch(UUID_RE)
     expect(token.authTime).toBeUndefined()
     expect(token.oktaJti).toBeUndefined()
+  })
+})
+
+describe('next-auth sign-in record (IGDD-4081)', () => {
+  const realFetch = global.fetch
+  const nowSec = () => Math.floor(Date.now() / 1000)
+
+  const account = (extra: object = {}) => ({
+    providerAccountId: '00uABC',
+    id_token: makeIdToken({ auth_time: 1782408092, jti: 'ID.xyz' }),
+    provider: 'okta',
+    access_token: 'secret-access-token',
+    expires_at: nowSec() + 3600,
+    ...extra,
+  })
+  const profile = { id: 'pid', name: 'Test User', email: 'u@example.com', groups: [] }
+
+  beforeEach(() => {
+    clearSignInRecordsForTest()
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    }) as any
+  })
+
+  afterEach(() => {
+    global.fetch = realFetch
+    jest.restoreAllMocks()
+  })
+
+  it('creates a record at sign-in that matches the cookie it just minted', async () => {
+    const token = await jwt({ token: {}, account: account(), profile })
+
+    const match = matchSignInRecord({
+      sessionId: token.sessionId,
+      sub: token.sub,
+      oktaJti: token.oktaJti,
+      authTime: token.authTime,
+    })
+    expect(match.ok).toBe(true)
+    expect(signInRecordCount()).toBe(1)
+  })
+
+  it('does not put the Okta access token in the cookie', async () => {
+    const token = await jwt({ token: {}, account: account(), profile })
+    expect(JSON.stringify(token)).not.toContain('secret-access-token')
+  })
+
+  it('refuses sign-in, with no session identifier and no record, when userinfo answers an error', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: async () => ({}),
+    }) as any
+
+    await expect(
+      jwt({ token: {}, account: account(), profile })
+    ).rejects.toThrow('Sign-in refused')
+    expect(signInRecordCount()).toBe(0)
+  })
+
+  it('refuses sign-in, with no record, when the userinfo call throws', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('network down')) as any
+
+    await expect(
+      jwt({ token: {}, account: account(), profile })
+    ).rejects.toThrow('Sign-in refused')
+    expect(signInRecordCount()).toBe(0)
+  })
+
+  it('logs the access token lifetime in seconds, and never the token', async () => {
+    const logSpy = jest.spyOn(logger, 'info')
+    await jwt({ token: {}, account: account(), profile })
+
+    const calls = logSpy.mock.calls as unknown as Array<[string, any]>
+    const established = calls.find((c) => c[0] === 'Session established')?.[1]
+    expect(established.accessTokenLifetimeSeconds).toBeGreaterThanOrEqual(3598)
+    expect(established.accessTokenLifetimeSeconds).toBeLessThanOrEqual(3600)
+    expect(JSON.stringify(calls)).not.toContain('secret-access-token')
+  })
+
+  it('leaves the lifetime undefined when Okta gave no expiry', async () => {
+    const logSpy = jest.spyOn(logger, 'info')
+    await jwt({ token: {}, account: account({ expires_at: undefined }), profile })
+
+    const calls = logSpy.mock.calls as unknown as Array<[string, any]>
+    const established = calls.find((c) => c[0] === 'Session established')?.[1]
+    expect(established.accessTokenLifetimeSeconds).toBeUndefined()
+    expect(signInRecordCount()).toBe(1)
+  })
+
+  it('does not create a record on a later call without an account', async () => {
+    await jwt({ token: { sessionId: 'existing-id', sub: '00uABC' } })
+    expect(signInRecordCount()).toBe(0)
+  })
+
+  it('deletes the record when the user signs out', async () => {
+    const token = await jwt({ token: {}, account: account(), profile })
+    expect(signInRecordCount()).toBe(1)
+
+    await (authOptions as any).events.signOut({ token })
+
+    expect(signInRecordCount()).toBe(0)
+    expect(
+      matchSignInRecord({ sessionId: token.sessionId, sub: token.sub })
+    ).toEqual({ ok: false, reason: 'no_sign_in_record' })
+  })
+
+  it('tolerates a sign-out with no token', async () => {
+    await expect((authOptions as any).events.signOut({})).resolves.toBeUndefined()
   })
 })

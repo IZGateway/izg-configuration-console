@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
-  - date: '2026-12-18T23:00:08.371Z'
+  - date: '2026-12-18T23:03:18.121Z'
     user: boonek
     agent:
       name: claude-code
@@ -25,7 +25,8 @@ updated:
       prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~73f27690-890e-47d4-9db1-bbd1ee469680
     summary: >-
       Group 1 complete; move token-lifetime code to group 2 and the dev reading
-      to group 9; add tsconfig fix note
+      to group 9; add tsconfig fix note; Group 2 complete; renumber so task
+      numbers run in order
   - date: '2026-12-18T22:56:30.471Z'
     user: boonek
     agent:
@@ -70,20 +71,20 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 ## 1. Groundwork
 
-- [x] 1.1 Moved: the code part is task 2.6 and reading the value from dev's logs is task 9.3.
+- [x] 1.1 Moved: the code part is task 2.5 and reading the value from dev's logs is task 9.3.
 - [x] 1.2 Prove the in-memory store is shared: write a throwaway store on `globalThis`, write to it from the sign-in route and read it from a second API route in a production build (`next build` then `next start`), and confirm both see the same data.
 - [x] 1.3 Confirm `/api/healthcheck` and `/api/deephealthcheck` are declared `public`, and list what each of the 12 `getServerSideProps` pages reads server-side, to confirm the page check (Decision 5) does not break a legitimate page.
-- [x] 1.5 Restore the build on the hotfix branch: take develop's `tsconfig.json`, which drops the `cypress` type reference that develop's dependency set no longer installs. Without it `tsc` and `next build` fail with TS2688.
-- [x] 1.4 Add the configuration values with defaults to `src/.env.template`: `SESSION_RECORD_IDLE_MINUTES` (30), `OKTA_RECHECK_INTERVAL_MINUTES` (30), `OKTA_VERIFY_TIMEOUT_MS` (2000), `OKTA_VERIFY_RETRIES` (2), `OKTA_VERIFY_RETRY_DELAY_MS` (200). All have defaults, so no ECS or environment change is required.
+- [x] 1.4 Restore the build on the hotfix branch: take develop's `tsconfig.json`, which drops the `cypress` type reference that develop's dependency set no longer installs. Without it `tsc` and `next build` fail with TS2688.
+- [x] 1.5 Add the configuration values with defaults to `src/.env.template`: `SESSION_RECORD_IDLE_MINUTES` (30), `OKTA_RECHECK_INTERVAL_MINUTES` (30), `OKTA_VERIFY_TIMEOUT_MS` (2000), `OKTA_VERIFY_RETRIES` (2), `OKTA_VERIFY_RETRY_DELAY_MS` (200). All have defaults, so no ECS or environment change is required.
 
 ## 2. Sign-in record store
 
-- [ ] 2.1 Create `src/lib/security/oktaSessionCheck.ts` with the record type (subject, `jti`, auth time, access token, last Okta verification time, idle expiry, bound-key flag) and the store held on `globalThis` under a symbol key.
-- [ ] 2.2 Implement create, lookup-and-match, touch (slide the idle expiry on each admitted request), delete, and expiry sweep. The access token is never returned by any accessor used for logging.
-- [ ] 2.3 In the `jwt` callback (`[...nextauth].ts`), create the record at sign-in only when the `userinfo` call succeeds. If it fails, do not mint a `sessionId`, create no record, and fail sign-in.
-- [ ] 2.4 Add the next-auth sign-out event that deletes the record for the signing-out session.
-- [ ] 2.6 Store the access token's expiry from `account.expires_at` (Okta's `expires_in`) in the record, and log its lifetime in seconds at sign-in (a number only, never the token).
-- [ ] 2.5 Unit tests: create, match, mismatch, missing, idle expiry and sliding, delete on sign-out, no token in any log output.
+- [x] 2.1 Create `src/lib/security/oktaSessionCheck.ts` with the record type (subject, `jti`, auth time, access token, last Okta verification time, idle expiry, bound-key flag) and the store held on `globalThis` under a symbol key.
+- [x] 2.2 Implement create, lookup-and-match, touch (slide the idle expiry on each admitted request), delete, and expiry sweep. The access token is never returned by any accessor used for logging.
+- [x] 2.3 In the `jwt` callback (`[...nextauth].ts`), create the record at sign-in only when the `userinfo` call succeeds. If it fails, do not mint a `sessionId`, create no record, and fail sign-in.
+- [x] 2.4 Add the next-auth sign-out event that deletes the record for the signing-out session.
+- [x] 2.5 Store the access token's expiry from `account.expires_at` (Okta's `expires_in`) in the record, and log its lifetime in seconds at sign-in (a number only, never the token).
+- [x] 2.6 Unit tests: create, match, mismatch, missing, idle expiry and sliding, delete on sign-out, no token in any log output.
 
 ## 3. Okta verification calls
 

@@ -10,6 +10,10 @@ import {
   rolesFromGroups,
 } from '../../../lib/security/rolemapping'
 import { isApiKeyManagementEnabled } from '../../../lib/security/apiKeyAuthz'
+import {
+  createSignInRecord,
+  deleteSignInRecord,
+} from '../../../lib/security/oktaSessionCheck'
 
 const userInfoEndpoint = `${process.env.NEXT_PUBLIC_OKTA_ISSUER}/oauth2/v1/userinfo`
 const isDebugging = process.env.NEXTAUTH_DEBUG === 'true'
@@ -81,7 +85,12 @@ export const authOptions = {
 
         // Fetch userinfo before resolving roles: it supplies `jurisdictions`
         // (tenancy) and is also one of the four group sources merged below.
-        let userInfo: unknown = {}
+        //
+        // This call is also the sign-in's confirmation from Okta (IGDD-4081): if
+        // it cannot confirm the user, sign-in fails here, before any session
+        // identifier is issued or any sign-in record is created. It used to log
+        // the failure and carry on with no jurisdictions.
+        let userInfo: unknown
         try {
           const response = await fetch(userInfoEndpoint, {
             headers: {
@@ -96,7 +105,6 @@ export const authOptions = {
               userId: profile.id,
               operation: 'jwt_callback',
             })
-            token.jurisdictions = []
           } else {
             userInfo = await response.json()
             const data = userInfo as { jurisdictions?: string[] }
@@ -116,7 +124,11 @@ export const authOptions = {
             errorType: error.name,
             stack: error.stack,
           })
-          token.jurisdictions = []
+        }
+        if (userInfo === undefined) {
+          throw new Error(
+            'Sign-in refused: Okta userinfo could not confirm the user'
+          )
         }
 
         // Okta can be configured to place the groups claim in any of these, and
@@ -131,6 +143,24 @@ export const authOptions = {
           getGroupsFromJwt(account.access_token),
           getGroupsFromClaims(userInfo)
         )
+
+        // Okta has authenticated the user and userinfo has confirmed them: remember
+        // that on the server, in memory only, so a later request can be checked
+        // against it (IGDD-4081). `account.expires_at` is the access token's expiry
+        // in Unix seconds, from Okta's `expires_in`.
+        createSignInRecord({
+          sessionId: token.sessionId,
+          sub: token.sub,
+          oktaJti: token.oktaJti,
+          authTime: token.authTime,
+          accessToken: account.access_token,
+          accessTokenExpiresAt:
+            typeof account.expires_at === 'number' ? account.expires_at : undefined,
+        })
+        const accessTokenLifetimeSeconds =
+          typeof account.expires_at === 'number'
+            ? account.expires_at - Math.floor(Date.now() / 1000)
+            : undefined
 
         // Emit a once-per-login authorization snapshot. Okta group membership
         // is mutable, so this captures point-in-time authorization tied to the
@@ -148,9 +178,17 @@ export const authOptions = {
           },
           groups: token.groups,
           roles: rolesFromGroups(token.groups),
+          accessTokenLifetimeSeconds,
         })
       }
       return token
+    },
+  },
+  events: {
+    // Sign-out ends the server's record of the sign-in, so a copy of the cookie
+    // stops working at once instead of at the idle expiry (IGDD-4081).
+    async signOut({ token }) {
+      deleteSignInRecord(token?.sessionId)
     },
   },
 }
