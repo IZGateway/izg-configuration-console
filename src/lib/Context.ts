@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks'
 import { Session } from 'next-auth'
 import type { CcRole } from './security/rolemapping'
+import type { Verification } from './security/oktaSessionCheck'
 
 export interface Context {
   user: string
@@ -17,6 +18,13 @@ export interface Context {
   // an audit trail's "which role authorized this?" reads it from here
   // instead of re-deciding authorization a second time just to find out.
   grantedBy?: CcRole
+  // Whether the session carries a bound browser key (IGDD-4081), for the audit
+  // identity. Never the key itself.
+  boundKey?: 'present' | 'absent'
+  // Result of the Okta origin check (IGDD-4081). Set by `buildRequestContext`.
+  // An `invalid` result means `session` and every identity
+  // field above are unset; the claimed identity lives only in this result.
+  verification?: Verification
   // Whether the caller holds a `{ public, detail }` route's `detail`
   // capability, decided by `enforceRouteAuthz` (IGDD-3552). Unset on every
   // other kind of route.

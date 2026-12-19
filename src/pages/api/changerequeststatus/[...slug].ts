@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import _ from 'lodash'
 import getChangeRequestStatus from '../../../lib/getChangeRequestStatus'
 import withMiddleware from '../../../lib/api/api-middleware-helper'
+import { approvedStatusName } from '../../../lib/changeRequestApproval'
 import DbClientFactory from '../../../lib/db/DbClientFactory'
 
 /**
@@ -62,7 +63,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   const ticket = await getChangeRequestStatus(changeRequest.jiraId)
   // Only the status name: the rest of the Jira response (its key and links)
   // is for roles holding changerequest.canViewJiraTicket.
-  res.json({ status: ticket?.fields?.status?.name ?? null })
+  res.json({
+    status: ticket?.fields?.status?.name ?? null,
+    approvedStatus: approvedStatusName(),
+  })
 }
 
 export default withMiddleware('changerequeststatus/[...slug]')(handler)

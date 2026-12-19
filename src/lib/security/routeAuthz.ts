@@ -436,7 +436,7 @@ const ROUTE_AUTHZ_ROWS = {
   // no else branch, so a non-admin GET fell through, sent nothing, and the
   // request resolved without any response at all.
   'changerequest/deploy/[...slug]': {
-    capability: { page: 'changerequest', capability: 'canDeployChange' },
+    byMethod: { POST: { page: 'changerequest', capability: 'canDeployChange' } },
   },
 
   // Anyone who may view the destination's change request may see its status.
