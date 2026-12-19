@@ -5,6 +5,7 @@ import AppHeaderBar from '../../components/AppHeader'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import AdminOperations from '../../components/AdminOperations'
 import AccessDenied from '../../components/AccessDenied'
+import VerificationFailed from '../../components/VerificationFailed'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 import {
   getHubEnvironments,
@@ -21,10 +22,12 @@ type AdminOperationsPageProps = {
 
 const AdminOperationsPage = ({
   accessDenied,
+  verificationFailed,
   hasKeyName,
   hubEnvironments,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
   if (accessDenied) return <AccessDenied title="Admin Operations" />
+  if (verificationFailed) return <VerificationFailed title="Admin Operations" />
 
   return (
     <Container title="Admin Operations">

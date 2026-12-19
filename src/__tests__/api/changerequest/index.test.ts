@@ -349,13 +349,13 @@ describe('PUT/POST /api/changerequest id is never trusted from the body (IGDD-35
     expect(res.status).toHaveBeenCalledWith(200)
   })
 
-  it('PUT (plain) strips a client-supplied id before writing', async () => {
+  it('PUT (plain) is refused and writes nothing, so it cannot attach an approved ticket (IGDD-4081)', async () => {
     const { req, res } = buildReqRes(
       {
         destId: 'dest1',
         destType: { typeId: 1, type: 'PROD' },
         id: 424242, // forged
-        jiraId: 'SOME-JIRA-1',
+        jiraId: 'APPROVED-JIRA-1',
         requested: {},
       },
       { method: 'PUT' }
@@ -363,8 +363,23 @@ describe('PUT/POST /api/changerequest id is never trusted from the body (IGDD-35
 
     await handler(req, res)
 
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(mockUpsertDestinationChangeRequest).not.toHaveBeenCalled()
+  })
+
+  it('POST draft save drops a client-supplied jiraId (IGDD-4081)', async () => {
+    const { req, res } = buildReqRes({
+      destId: 'dest1',
+      destType: { typeId: 1, type: 'PROD' },
+      isDraft: true,
+      jiraId: 'APPROVED-JIRA-1', // someone else's approved ticket
+      requested: {},
+    })
+
+    await handler(req, res)
+
     const [writtenArgs] = mockUpsertDestinationChangeRequest.mock.calls[0]
-    expect(writtenArgs).not.toHaveProperty('id')
+    expect(writtenArgs.jiraId).toBeNull()
     expect(res.status).toHaveBeenCalledWith(200)
   })
 
