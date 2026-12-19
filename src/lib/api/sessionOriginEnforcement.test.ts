@@ -72,6 +72,7 @@ const signIn = (over: Partial<Parameters<typeof createSignInRecord>[0]> = {}, at
       sub: goodToken.sub,
       oktaJti: goodToken.oktaJti,
       authTime: goodToken.authTime,
+      signInNonce: goodToken.signInNonce,
       ...over,
     },
     at

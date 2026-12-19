@@ -23,6 +23,7 @@ const signedIn = () =>
     sub: '00uABCDEFGHIJKLMNOPQ',
     oktaJti: 'ID.x',
     authTime: 1782408092,
+    signInNonce: 'nonce-test-value-1',
   })
 beforeEach(() => {
   clearSignInRecordsForTest()

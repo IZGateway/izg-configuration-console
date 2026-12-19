@@ -149,12 +149,15 @@ export const authOptions = {
 
         // Okta has authenticated the user and userinfo has confirmed them: remember
         // that on the server, in memory only, so a later request can be checked
-        // against it (IGDD-4081).
+        // against it (IGDD-4081). The nonce goes only into the encrypted cookie;
+        // the record keeps its hash. Never add it to a log line (Decision 15).
+        token.signInNonce = newSignInNonce()
         createSignInRecord({
           sessionId: token.sessionId,
           sub: token.sub,
           oktaJti: token.oktaJti,
           authTime: token.authTime,
+          signInNonce: token.signInNonce,
         })
 
         // Emit a once-per-login authorization snapshot. Okta group membership
@@ -173,6 +176,18 @@ export const authOptions = {
           },
           groups: token.groups,
           roles: rolesFromGroups(token.groups),
+        })
+      } else if (typeof token?.sessionId === 'string') {
+        // Every later call comes from next-auth re-issuing the cookie with a new
+        // expiry (`/api/auth/session`, `getServerSession`). Slide the sign-in
+        // record with it, so the record does not expire before the cookie
+        // (review of PR #832). Only a fully matching cookie refreshes it.
+        refreshSignInRecord({
+          sessionId: token.sessionId,
+          sub: token.sub,
+          oktaJti: token.oktaJti,
+          authTime: token.authTime,
+          signInNonce: token.signInNonce,
         })
       }
       return token
