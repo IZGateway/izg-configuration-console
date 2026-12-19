@@ -1,3 +1,23 @@
+---
+schema_version: '1.0'
+updated:
+  - date: '2026-12-19T01:01:28.081Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
+    summary: Document new session settings and sign-in records
+ticket: IGDD-4081
+change_request: igdd-4081-okta-session-validation
+created:
+  date: '2023-10-10T18:36:33.000Z'
+  user: akanuri9
+---
 # Configurable Environment variables for Configuration Console
 
 | KEY                             | DESCRIPTION                                                                                                                                             | DEFAULT VALUE | REQUIRED |
@@ -26,3 +46,12 @@
 | LOG_LEVEL                       | Logging level, eg : error,warn,info,http,verbose,debug,silly                                                                                            |     info      |  false   |
 | JIRA_HEALTHCHECK_URL            | The healthcheck endpoint url for Jira connection                                                                                                        |   undefined   |   true   |
 | IZG_HEALTHCHECK_URL             | The healthcheck endpoint url for IZ Gateway                                                                                                             |   undefined   |   true   |
+| SESSION_RECORD_IDLE_MINUTES     | Minutes without a request after which the server forgets a sign-in record (the user signs in again).                                                    |      30       |  false   |
+| OKTA_RECHECK_INTERVAL_MINUTES   | Minutes after which the server rechecks a session with Okta (userinfo) before admitting the next request.                                               |      30       |  false   |
+| OKTA_VERIFY_TIMEOUT_MS          | Timeout for each Okta userinfo call, in milliseconds.                                                                                                   |     2000      |  false   |
+| OKTA_VERIFY_RETRIES             | Retries after a network error, timeout, 5xx, or 429 from Okta.                                                                                          |       2       |  false   |
+| OKTA_VERIFY_RETRY_DELAY_MS      | Pause between Okta retries, in milliseconds.                                                                                                            |      200      |  false   |
+
+## Sessions
+
+The console keeps a record, in server memory only, of every Okta sign-in it performed. A request is admitted only if its session matches a record, so a session cookie the server did not create is refused (IGDD-4081). Records are discarded when the server restarts, so everyone signs in again once after a deployment or restart. An active session is rechecked with Okta about every 30 minutes. If Okta cannot be reached for that recheck, the request is refused with a message that credentials could not be verified, and the next request tries again. Invalid sessions are logged as `InvalidSession` events, which raise an alert (see `docs/elastic-security-alerts.md`).
