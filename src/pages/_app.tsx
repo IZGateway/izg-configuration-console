@@ -219,9 +219,11 @@ function Auth({ children }) {
           return originalFetch(input, init)
         }
       } catch {
-        // DPoP init failed — app continues without session binding.
-        // The middleware will pass requests through if no boundPublicKey is in
-        // the session token yet (fail-open during initialization).
+        // DPoP init failed — app continues without session binding. This is no
+        // longer fail-open: the Edge middleware passes an unbound session
+        // through, but the Node check rejects every non-public API call from it
+        // with a 401 and logs an invalid-session event (IGDD-4081), so the user
+        // must sign in again.
       } finally {
         // Release the render gate whether init succeeded or failed: a failure
         // must not leave the app stuck on the loading state forever. If binding

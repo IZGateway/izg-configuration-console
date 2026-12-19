@@ -565,8 +565,9 @@ const withMiddleware = (
     return async (req: NextApiRequest, res: NextApiResponse) => {
       // Setup the per-request audit context (shared with getServerSideProps reads).
       // API requests need a session bound to the browser's key (Decision 4).
+      // A `public` route has no caller to bind, so it does not require one.
       const context = await buildRequestContext(req, res, {
-        requireBoundKey: true,
+        requireBoundKey: !('public' in authz),
       })
       await asyncRequestContext.run(context, async () => {
         const dispatch = async (i: number): Promise<void> => {
