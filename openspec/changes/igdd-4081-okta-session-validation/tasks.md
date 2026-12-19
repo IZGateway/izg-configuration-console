@@ -13,6 +13,16 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T12:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add task group 13 for a failed key binding (Decision 16)
   - date: '2026-12-19T11:00:00.000Z'
     user: cahilp
     agent:
@@ -274,6 +284,16 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 - [x] 12.5 Update the Authentication section of `CLAUDE.md` and its copy.
 - [x] 12.6 Run `npm run code-quality-check` and `npm run test` (compare against the known-failure list in `CLAUDE.md`). Status 2026-12-19: both match the baseline. `npm run build` fails locally at page-data collection for `/test/[...slug]` (a blocked network call), identically without this change; it runs in the Docker build.
 - [ ] 12.7 Verify on dev after merge into #832: a real Okta sign-in and API calls pass with no `InvalidSession` events, and the forged-cookie test from task 9.2 (all four logged values, own key) is refused with `sign_in_record_mismatch`.
+
+## 13. Failed key binding (Decision 16, review of PR #832)
+
+- [x] 13.1 Add `src/lib/sessionBinding.ts`: resolve the key pair, call bind-session, check the status, and return the private key or a failure reason; never throw.
+- [x] 13.2 In `_app.tsx`, use it; on failure do not install the interceptor and render `SessionBindingFailed` instead of the app.
+- [x] 13.3 Add `SessionBindingFailed` with a message per reason, "Sign in again" (sign-out) and the help desk link; say sign-in again is the fix only where it is.
+- [x] 13.4 Log `SessionBindRefused` in bind-session for `key_conflict` (warn) and `cookie_too_large` (error, sizes and group count), with no token, key or nonce.
+- [x] 13.5 Tests: status mapping and every failure reason, the page per reason and its sign-out, the two bind-session log events and the cases that must not log.
+- [x] 13.6 Run `npm run code-quality-check` and `npm run test` (compare against the known-failure list in `CLAUDE.md`). Status 2026-12-19: both match the baseline; `Console/console.test.tsx` is flaky (failed once on the unchanged code, passes with this change).
+- [ ] 13.7 Verify on dev after merge into #832: a normal sign-in still binds and loads; with IndexedDB blocked (for example a private window that blocks it), the explanation page shows and no `InvalidSession` events are logged.
 
 ## 11. Drop the Okta recheck (Decision 14)
 

@@ -13,6 +13,16 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~081aa4e7-f4b6-4b8b-b634-ac15a20edcff
   summary: Draft okta-session-validation spec for IGDD-4081
 updated:
+  - date: '2026-12-19T12:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add scenarios for a failed key binding (review of PR #832, design Decision 16)
   - date: '2026-12-19T11:00:00.000Z'
     user: cahilp
     agent:
@@ -237,6 +247,17 @@ An `/api/*` request SHALL be rejected as unauthenticated if its session has no b
 
 - **WHEN** an API request carries a session with a bound browser key and a valid proof
 - **THEN** the request continues to Okta origin verification and the existing authorization checks
+
+#### Scenario: Failed binding shows an explanation instead of the app
+
+- **GIVEN** a signed-in user whose browser cannot create its key, or whose binding request is refused or fails
+- **WHEN** the console finishes trying to bind the session
+- **THEN** the console does not render the app or send API requests from the unbound session, and shows a page that explains the failure, offers to sign in again, and links to the help desk
+
+#### Scenario: Binding refusals that lock a user out are logged
+
+- **WHEN** the session-binding endpoint refuses a binding because a different key is already bound, or because the re-issued session cookie would exceed the size limit
+- **THEN** the server logs the refusal with its reason, without the session token, any key, or the sign-in nonce
 
 #### Scenario: Session can still be bound after sign-in
 
