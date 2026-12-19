@@ -23,6 +23,7 @@ const signedIn = () =>
     sub: '00uABCDEFGHIJKLMNOPQ',
     oktaJti: 'ID.x',
     authTime: 1782408092,
+    signInNonce: 'nonce-test-value-1',
   })
 beforeEach(() => {
   clearSignInRecordsForTest()
@@ -39,6 +40,7 @@ describe('buildRequestContext (IGDD-2223 follow-up)', () => {
       sessionId: 'sess-1',
       oktaJti: 'ID.x',
       authTime: 1782408092,
+      signInNonce: 'nonce-test-value-1',
     })
 
     const req: any = {
@@ -66,6 +68,7 @@ describe('buildRequestContext (IGDD-2223 follow-up)', () => {
       sessionId: 'sess-1',
       oktaJti: 'ID.x',
       authTime: 1782408092,
+      signInNonce: 'nonce-test-value-1',
     })
 
     const req: any = { headers: {}, socket: { remoteAddress: '10.0.0.1' } }
@@ -91,6 +94,7 @@ describe('withRequestContext (getServerSideProps wrapper)', () => {
       sessionId: 'sess-1',
       oktaJti: 'ID.x',
       authTime: 1782408092,
+      signInNonce: 'nonce-test-value-1',
     })
 
     const gssp = withRequestContext(async (_context, requestContext) => {

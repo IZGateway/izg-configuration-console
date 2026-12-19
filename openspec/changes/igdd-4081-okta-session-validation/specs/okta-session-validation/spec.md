@@ -13,6 +13,16 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~081aa4e7-f4b6-4b8b-b634-ac15a20edcff
   summary: Draft okta-session-validation spec for IGDD-4081
 updated:
+  - date: '2026-12-19T11:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Require a sign-in nonce in the record match and forbid logging it (review of PR #832, design Decision 15)
   - date: '2026-12-19T04:18:03.249Z'
     user: boonek
     agent:
@@ -162,7 +172,7 @@ Before acting on any `/api/*` request, or rendering any page that requires a sig
 
 A session carries the markers of a real Okta sign-in only if it has all of: a console-issued session identifier, an Okta token reference, an Okta authentication time, and a subject in Okta's user-identifier format.
 
-The server SHALL prove a real Okta sign-in with a sign-in record that it creates itself at the moment of sign-in, after Okta has authenticated the user. The record is held in server memory, keyed by the session identifier, and holds the subject, Okta token reference, authentication time, and expiry. A request is admitted only if its session's claims match the record. A session with no matching record SHALL NOT be treated as authenticated, however valid its signature, because only the server can create a record.
+The server SHALL prove a real Okta sign-in with a sign-in record that it creates itself at the moment of sign-in, after Okta has authenticated the user. The record is held in server memory, keyed by the session identifier, and holds the subject, Okta token reference, authentication time, expiry, and a one-way hash of a random sign-in nonce that the server creates at sign-in and places only in the session cookie. A request is admitted only if its session's claims match the record and its sign-in nonce matches the stored hash. Because the subject, session identifier, Okta token reference, and authentication time appear in ordinary logs, the sign-in nonce is what a forger cannot supply. A session with no matching record SHALL NOT be treated as authenticated, however valid its signature, because only the server can create a record.
 
 #### Scenario: Signed session with no sign-in record cannot render a gated page
 
@@ -188,6 +198,12 @@ The server SHALL prove a real Okta sign-in with a sign-in record that it creates
 
 - **WHEN** an API request carries a session whose subject, Okta token reference, or authentication time differs from the sign-in record for its session identifier
 - **THEN** the request is rejected as unauthenticated and logged as an invalid-session event with the subtype "sign-in record mismatch"
+
+#### Scenario: Session built from logged values without the sign-in nonce is rejected
+
+- **GIVEN** a live sign-in record for a user
+- **WHEN** an API request carries a correctly signed session whose session identifier, subject, Okta token reference, and authentication time all equal that record's, but whose sign-in nonce is missing or different
+- **THEN** the request is rejected as unauthenticated, no handler logic runs, and the rejection is logged as an invalid-session event with the subtype "sign-in record mismatch"
 
 #### Scenario: Verification precedes authorization
 
@@ -229,7 +245,7 @@ An `/api/*` request SHALL be rejected as unauthenticated if its session has no b
 
 ### Requirement: Requests with an invalid session are logged with full forensic detail
 
-When a request is rejected because its session is invalid or its origin cannot be verified, the system SHALL log one event containing all details that can be gathered about the request, so the event can be investigated. The event SHALL include: the source IP address and any forwarding headers, the requested route and HTTP method, the user agent, the decoded claims of the session (including the claimed user name, email, subject, session identifier, token reference, and authentication time), whether the session has a bound browser key (recorded as present or absent, never the key itself), which verification checks failed and why, the time of the request, and the time the server process started (so a burst of events after a restart can be told from an attack). The system SHALL NOT log the raw session token, or any cookie or credential value, in whole or in part.
+When a request is rejected because its session is invalid or its origin cannot be verified, the system SHALL log one event containing all details that can be gathered about the request, so the event can be investigated. The event SHALL include: the source IP address and any forwarding headers, the requested route and HTTP method, the user agent, the decoded claims of the session (including the claimed user name, email, subject, session identifier, token reference, and authentication time), whether the session has a bound browser key (recorded as present or absent, never the key itself), which verification checks failed and why, the time of the request, and the time the server process started (so a burst of events after a restart can be told from an attack). The system SHALL NOT log the raw session token, the sign-in nonce or its hash, or any cookie or credential value, in whole or in part.
 
 Everything the session claims about itself, including the claimed user name, email, subject, session identifier, token reference, authentication time, and any other claim it carries, SHALL be logged precisely because it could not be verified. Unverifiability is never a reason to leave a detail out. These values SHALL be recorded under one field that labels them as claimed and unverified, and SHALL NOT be recorded as the request's authenticated identity. Because these values are supplied by the requester, they SHALL be length-limited and encoded so they cannot forge or break log entries or the alert email built from them, and any value that was truncated SHALL be marked as truncated.
 
@@ -290,6 +306,15 @@ Sign-in records SHALL be held in the memory of the server process and nowhere el
 
 - **WHEN** a sign-in record is created or deleted
 - **THEN** the Okta token it holds does not appear in the session cookie, a response, a log entry, or any stored data
+
+### Requirement: The sign-in nonce never leaves the session cookie
+
+The server SHALL create a new random sign-in nonce for every sign-in and carry it only in the encrypted session cookie. The sign-in record SHALL keep only a one-way hash of it. Neither the nonce nor its hash SHALL appear in a log entry, a response body, the session object sent to the browser, or any stored data.
+
+#### Scenario: Sign-in nonce stays in the cookie
+
+- **WHEN** a user signs in, and later makes requests that are admitted or rejected
+- **THEN** the sign-in nonce appears only in the encrypted session cookie, a fresh nonce is created for every sign-in, and neither the nonce nor its hash appears in any log entry, response, or stored data
 
 ### Requirement: An Elasticsearch alert reports invalid-session events to the help desk
 

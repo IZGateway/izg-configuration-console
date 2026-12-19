@@ -8,6 +8,7 @@ import {
   deleteSignInRecord,
   idleExpiryMs,
   matchSignInRecord,
+  newSignInNonce,
   signInRecordCount,
   touchSignInRecord,
 } from './oktaSessionCheck'
@@ -20,6 +21,7 @@ const input = (extra: object = {}) => ({
   sub: '00uABC',
   oktaJti: 'ID.xyz',
   authTime: 1782408092,
+  signInNonce: 'nonce-test-value-1',
   ...extra,
 })
 
@@ -28,6 +30,7 @@ const claims = (extra: object = {}) => ({
   sub: '00uABC',
   oktaJti: 'ID.xyz',
   authTime: 1782408092,
+  signInNonce: 'nonce-test-value-1',
   ...extra,
 })
 
@@ -70,6 +73,57 @@ describe('sign-in records (IGDD-4081)', () => {
       ok: false,
       reason: 'sign_in_record_mismatch',
     })
+  })
+
+  it.each([
+    ['a different nonce', { signInNonce: 'nonce-other' }],
+    ['no nonce', { signInNonce: undefined }],
+    ['an empty nonce', { signInNonce: '' }],
+  ])('reports a mismatch for a cookie with %s', (_name, change) => {
+    createSignInRecord(input(), T0)
+    expect(matchSignInRecord(claims(change), T0)).toEqual({
+      ok: false,
+      reason: 'sign_in_record_mismatch',
+    })
+  })
+
+  it('rejects a cookie built from every value the logs carry, without the nonce (PR #832 review)', () => {
+    // sessionId, sub, jti and authTime all appear on routine log lines. Someone
+    // with the signing secret and the logs can copy all four; only the nonce,
+    // which is never logged, stops them.
+    const { signInNonce: _nonce, ...loggedValues } = claims()
+    createSignInRecord(input(), T0)
+    expect(matchSignInRecord(loggedValues, T0).ok).toBe(false)
+  })
+
+  it('refuses to create a record without a nonce', () => {
+    expect(() => createSignInRecord(input({ signInNonce: undefined }), T0)).toThrow(
+      'needs a sign-in nonce'
+    )
+    expect(() => createSignInRecord(input({ signInNonce: '' }), T0)).toThrow()
+    expect(signInRecordCount()).toBe(0)
+  })
+
+  it('never exposes the nonce or its hash through JSON or inspect', () => {
+    const { createHash } = require('node:crypto')
+    const nonce = 'nonce-test-value-1'
+    const hashHex = createHash('sha256').update(nonce).digest('hex')
+    const hashB64 = createHash('sha256').update(nonce).digest('base64')
+    const record = createSignInRecord(input(), T0)
+    const printed = [
+      JSON.stringify(record),
+      require('node:util').inspect(record, { depth: 5 }),
+      JSON.stringify(Object.entries(record)),
+    ].join('\n')
+    for (const secret of [nonce, hashHex, hashB64]) {
+      expect(printed).not.toContain(secret)
+    }
+  })
+
+  it('creates a different nonce each time', () => {
+    const seen = new Set(Array.from({ length: 50 }, () => newSignInNonce()))
+    expect(seen.size).toBe(50)
+    for (const nonce of seen) expect(nonce).toMatch(/^[A-Za-z0-9_-]{43}$/)
   })
 
   it('drops an idle record and reports it missing', () => {

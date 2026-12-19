@@ -13,6 +13,16 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~75b6a9e1-a682-4d07-9430-28a992ae3044
   summary: 'Start design.md: context, goals, Decision 1 (server-held sign-in record)'
 updated:
+  - date: '2026-12-19T11:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add Decision 15: match on a random sign-in nonce (hash in the record, never logged); amend Decision 1 (review of PR #832)
   - date: '2026-12-19T04:18:42.268Z'
     user: boonek
     agent:
@@ -244,7 +254,7 @@ Deployment facts that shape the design:
 
 At sign-in, the `jwt` callback creates a sign-in record in the memory of that server process, keyed by `sessionId`. The record holds the subject, the ID token `jti`, the auth time, an expiry, and the Okta access token. The access token stays in memory and is never put in the cookie. The ID token is not kept: the existence of the record already proves a real sign-in happened.
 
-On each `/api/*` request, the Node `withMiddleware` path looks up the record by the cookie's `sessionId` and requires the cookie's subject, `jti`, and auth time to match. A missing record or a mismatch rejects the request as an invalid session (subtypes "no sign-in record on this server" and "sign-in record mismatch"). A user with a real session who loses their record (restart, or a request handled by the other region) is told to sign in again.
+On each `/api/*` request, the Node `withMiddleware` path looks up the record by the cookie's `sessionId` and requires the cookie's subject, `jti`, and auth time to match, and (Decision 15) the cookie's sign-in nonce to match the hash the record holds. A missing record or a mismatch rejects the request as an invalid session (subtypes "no sign-in record on this server" and "sign-in record mismatch"). A user with a real session who loses their record (restart, or a request handled by the other region) is told to sign in again.
 
 The record is created only if the `userinfo` call at sign-in succeeds. Today the `jwt` callback logs a `userinfo` failure and carries on; under this design a failure means no `sessionId` is minted, no record is created, and sign-in fails. A record therefore exists only for a sign-in that Okta authenticated and `userinfo` confirmed. The record is deleted when the user signs out of the console (next-auth's sign-out event receives the session token), so a copied cookie stops working at once.
 
@@ -423,6 +433,31 @@ The sign-in record is what rejects a cookie the server did not issue, which is t
 - The record holds the session markers, not the groups and jurisdictions that sit in the cookie. Someone who holds the cookie signing secret and also has a real Okta account could edit their own cookie's groups or jurisdictions and still match their record. That needs the secret to be exposed (it is plaintext in the ECS definition, IGDD-4082), and without a real account there is no record to match, so a session cannot be forged from nothing. Accepted; moving the secret is IGDD-4082 (review of PR #832).
 - Approval is not bound to a content version. A resubmission for the same destination that races a deploy of it could be deployed under the earlier ticket's approval; at this deploy volume that is not a realistic case, so it is accepted (review of PR #832).
 - The access token lifetime for this tenant is not yet known. It is determined in task group 1 and may bound how long a session can last.
+
+### Decision 15: The match rests on a random sign-in nonce that is never logged
+
+**Status: proposed (review of PR #832).**
+
+Decision 1 matched the cookie on `sessionId`, subject, `jti` and auth time. All four are on routine log lines: the `sessionUser` block that `logger.ts` adds to every authenticated request carries `sessionId`, `userId` (the subject), `jti` and `authTime`, and the once-per-sign-in `Session established` event carries the same. Someone who holds the cookie signing secret (plaintext in the ECS definition, IGDD-4082) and can read the application logs could copy the four values for a live session, add their own `boundPublicKey`, sign DPoP proofs with their own key, and be admitted as that user. Nothing in the match was secret from the logs, so the record did not stop the attacker this change is aimed at.
+
+At sign-in, the `jwt` callback now creates a sign-in nonce: 32 random bytes from `crypto.randomBytes`, base64url-encoded, stored in the session token as `signInNonce`. The record keeps only its SHA-256 hash, in a private field that `toJSON` and `util.inspect` leave out. A request matches only if the cookie's nonce hashes to the stored value, compared with `crypto.timingSafeEqual`. A missing, empty or different nonce is a mismatch (subtype `sign_in_record_mismatch`). A record cannot be created without a nonce.
+
+The nonce is never logged: it is not part of `claimedSession` on the `InvalidSession` event, not in `sessionUser`, and not in `Session established`. It is not copied into the session object the browser receives. It travels only in the session cookie, which next-auth encrypts with the signing secret, so reading it requires both the secret and a copy of the victim's cookie; an attacker with the victim's cookie can already replay it.
+
+The other four values stay in the match and stay in the logs, where they serve audit and Okta System Log correlation. Removing `jti` from the logs (PR #835) is no longer needed for this threat.
+
+Alternatives considered:
+
+| Alternative | Why not |
+|---|---|
+| Stop logging `jti` (PR #835) | Leaves the defence depending on every current and future log site omitting one field; the `InvalidSession` event also still logged it for a real cookie with no bound key. |
+| Store the nonce itself in the record | The hash costs nothing and means a heap dump or a stray debug print of the record does not reveal a usable value. |
+| Bind the record to the browser key at bind time | Worth considering separately; it does not help before binding (page renders) and does not remove the reliance on logged values. |
+
+Consequences:
+
+- Existing cookies have no nonce. They already lose their record on the deploy restart (Migration Plan), so no user is affected beyond the one sign-in already expected.
+- Accepted limit unchanged: someone with the secret and a real Okta account can still edit their own cookie's groups or jurisdictions (see Risks).
 
 ## Migration Plan
 

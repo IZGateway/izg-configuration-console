@@ -42,5 +42,11 @@ declare module 'next-auth/jwt' {
     oktaJti?: string
     /** Okta `auth_time` claim (Unix seconds) captured at sign-in, for Okta log correlation. */
     authTime?: number
+    /**
+     * Random value created at sign-in and matched against the server's sign-in
+     * record, which keeps only its hash (IGDD-4081, Decision 15). It lives only
+     * inside the encrypted cookie: never log it or copy it into the session.
+     */
+    signInNonce?: string
   }
 }

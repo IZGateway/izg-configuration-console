@@ -176,9 +176,38 @@ describe('next-auth sign-in record (IGDD-4081)', () => {
       sub: token.sub,
       oktaJti: token.oktaJti,
       authTime: token.authTime,
+      signInNonce: token.signInNonce,
     })
     expect(match.ok).toBe(true)
     expect(signInRecordCount()).toBe(1)
+  })
+
+  it('puts a fresh sign-in nonce in the cookie, and never in the Session established log', async () => {
+    const logSpy = jest.spyOn(logger, 'info')
+    const first = await jwt({ token: {}, account: account(), profile })
+    const second = await jwt({ token: {}, account: account(), profile })
+    expect(first.signInNonce).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(second.signInNonce).not.toBe(first.signInNonce)
+    const logged = JSON.stringify(logSpy.mock.calls)
+    expect(logged).not.toContain(first.signInNonce)
+    expect(logged).not.toContain(second.signInNonce)
+  })
+
+  it('does not match the record for a cookie that lacks the nonce', async () => {
+    const token = await jwt({ token: {}, account: account(), profile })
+    expect(
+      matchSignInRecord({
+        sessionId: token.sessionId,
+        sub: token.sub,
+        oktaJti: token.oktaJti,
+        authTime: token.authTime,
+      })
+    ).toEqual({ ok: false, reason: 'sign_in_record_mismatch' })
+  })
+
+  it('keeps the nonce on later calls without an account', async () => {
+    const token = await jwt({ token: { sessionId: 'existing-id', signInNonce: 'n-1' } })
+    expect(token.signInNonce).toBe('n-1')
   })
 
   it('does not put the Okta access token in the cookie', async () => {

@@ -12,6 +12,7 @@ import {
 import { isApiKeyManagementEnabled } from '../../../lib/security/apiKeyAuthz'
 import {
   createSignInRecord,
+  newSignInNonce,
   deleteSignInRecord,
 } from '../../../lib/security/oktaSessionCheck'
 import {
@@ -148,12 +149,15 @@ export const authOptions = {
 
         // Okta has authenticated the user and userinfo has confirmed them: remember
         // that on the server, in memory only, so a later request can be checked
-        // against it (IGDD-4081).
+        // against it (IGDD-4081). The nonce goes only into the encrypted cookie;
+        // the record keeps its hash. Never add it to a log line (Decision 15).
+        token.signInNonce = newSignInNonce()
         createSignInRecord({
           sessionId: token.sessionId,
           sub: token.sub,
           oktaJti: token.oktaJti,
           authTime: token.authTime,
+          signInNonce: token.signInNonce,
         })
 
         // Emit a once-per-login authorization snapshot. Okta group membership

@@ -30,6 +30,7 @@ const goodToken = {
   sessionId: 'sess-1',
   oktaJti: 'ID.abc',
   authTime: 1782408092,
+  signInNonce: 'nonce-test-value-1',
   boundPublicKey: { kty: 'EC' },
 }
 const goodSession = {
@@ -71,6 +72,7 @@ const signIn = (over: Partial<Parameters<typeof createSignInRecord>[0]> = {}, at
       sub: goodToken.sub,
       oktaJti: goodToken.oktaJti,
       authTime: goodToken.authTime,
+      signInNonce: goodToken.signInNonce,
       ...over,
     },
     at
@@ -176,6 +178,33 @@ describe('a session the server did not create', () => {
     await routeSession(req, res)
     expect(res.statusCode).toBe(401)
     expect(loggedEvent(logger.error as jest.Mock).subtype).toBe('sign_in_record_mismatch')
+  })
+
+  it('is refused when it copies every logged value but not the nonce (PR #832 review)', async () => {
+    // A forger with the signing secret and log access: real sessionId, sub, jti
+    // and authTime, their own bound key, and a guessed nonce.
+    signIn()
+    mockSession(goodSession, {
+      ...goodToken,
+      signInNonce: 'guessed',
+      boundPublicKey: { kty: 'EC', x: 'attacker' },
+    })
+    const { req, res } = reqRes()
+    await routeCapability(req, res)
+    expect(res.statusCode).toBe(401)
+    expect(handlerCalls).toBe(0)
+    const event = loggedEvent(logger.error as jest.Mock)
+    expect(event.subtype).toBe('sign_in_record_mismatch')
+  })
+
+  it('never writes the nonce into the InvalidSession event', async () => {
+    signIn({ oktaJti: 'ID.different' })
+    mockSession(goodSession, goodToken)
+    const { req, res } = reqRes()
+    await routeSession(req, res)
+    const event = loggedEvent(logger.error as jest.Mock)
+    expect(event.eventType).toBe('InvalidSession')
+    expect(JSON.stringify(event)).not.toContain(goodToken.signInNonce)
   })
 
   it('is refused when it has no bound browser key', async () => {

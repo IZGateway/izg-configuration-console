@@ -13,6 +13,16 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T11:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add task group 12 for the sign-in nonce (Decision 15)
   - date: '2026-12-19T05:49:09.171Z'
     user: boonek
     agent:
@@ -254,6 +264,16 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 - [ ] 9.5 Run the manual `hotfix.yml` workflow from `hotfix/1.21.1` when asked.
 - [ ] 9.6 Update IGDD-4081 with notes and test results at each phase gate.
 - [ ] 9.7 Archive the change with `openspec archive igdd-4081-okta-session-validation -y` after release.
+
+## 12. Sign-in nonce (Decision 15, review of PR #832)
+
+- [x] 12.1 Create a 32-byte random `signInNonce` in the `jwt` callback, put it in the token, and pass it to `createSignInRecord`; type it in `src/next-auth.d.ts`.
+- [x] 12.2 Keep only its SHA-256 hash in the record (private field, absent from `toJSON` and `inspect`), compare with `timingSafeEqual` in `matchSignInRecord`, treat a missing or empty nonce as a mismatch, and refuse to create a record without one.
+- [x] 12.3 Pass the cookie's nonce from `verifySession` to the match without adding it to `ClaimedSession`, so the `InvalidSession` event cannot carry it.
+- [x] 12.4 Tests: a cookie with every logged value but no or a wrong nonce is refused (unit and through `withMiddleware`); the nonce is not in the `InvalidSession` event, `Session established`, or the record's JSON or inspect output; a fresh nonce per sign-in; existing fixtures carry a nonce.
+- [x] 12.5 Update the Authentication section of `CLAUDE.md` and its copy.
+- [x] 12.6 Run `npm run code-quality-check` and `npm run test` (compare against the known-failure list in `CLAUDE.md`). Status 2026-12-19: both match the baseline. `npm run build` fails locally at page-data collection for `/test/[...slug]` (a blocked network call), identically without this change; it runs in the Docker build.
+- [ ] 12.7 Verify on dev after merge into #832: a real Okta sign-in and API calls pass with no `InvalidSession` events, and the forged-cookie test from task 9.2 (all four logged values, own key) is refused with `sign_in_record_mismatch`.
 
 ## 11. Drop the Okta recheck (Decision 14)
 
