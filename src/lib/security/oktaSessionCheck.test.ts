@@ -8,6 +8,8 @@ import {
   deleteSignInRecord,
   idleExpiryMs,
   matchSignInRecord,
+  newSignInNonce,
+  refreshSignInRecord,
   signInRecordCount,
   touchSignInRecord,
 } from './oktaSessionCheck'
@@ -20,6 +22,7 @@ const input = (extra: object = {}) => ({
   sub: '00uABC',
   oktaJti: 'ID.xyz',
   authTime: 1782408092,
+  signInNonce: 'nonce-test-value-1',
   ...extra,
 })
 

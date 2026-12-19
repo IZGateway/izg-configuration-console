@@ -21,6 +21,8 @@
  * Decision 15).
  */
 
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+
 const STORE_KEY = Symbol.for('izg.configuration-console.signInRecords')
 
 /**
@@ -52,6 +54,8 @@ export interface SignInRecordInput {
   oktaJti?: string
   /** The Okta `auth_time` claim, Unix seconds. */
   authTime?: number
+  /** The random value placed in the cookie at sign-in. Only its hash is kept. */
+  signInNonce: string
 }
 
 /** 32 random bytes: a new sign-in nonce, for the cookie only. */
@@ -64,6 +68,8 @@ export class SignInRecord {
   readonly sub: string
   readonly oktaJti: string | undefined
   readonly authTime: number | undefined
+  /** SHA-256 of the sign-in nonce. Private, and left out of toJSON and inspect. */
+  readonly #nonceHash: Buffer
   readonly createdAt: number
   /** Last admitted request, epoch ms. Drives the idle expiry. */
   lastSeenAt: number
@@ -73,6 +79,7 @@ export class SignInRecord {
     this.sub = input.sub
     this.oktaJti = input.oktaJti
     this.authTime = input.authTime
+    this.#nonceHash = hashNonce(input.signInNonce)
     this.createdAt = now
     this.lastSeenAt = now
   }
@@ -86,6 +93,12 @@ export class SignInRecord {
       createdAt: this.createdAt,
       lastSeenAt: this.lastSeenAt,
     }
+  }
+
+  /** Constant-time comparison of a presented nonce with the stored hash. */
+  nonceMatches(nonce: string | undefined): boolean {
+    if (typeof nonce !== 'string' || nonce === '') return false
+    return timingSafeEqual(hashNonce(nonce), this.#nonceHash)
   }
 
   // Keeps util.inspect output the same as the JSON form.
@@ -162,6 +175,23 @@ export function matchSignInRecord(
 export function touchSignInRecord(sessionId: string, now: number = Date.now()): void {
   const record = store().get(sessionId)
   if (record && !isExpired(record, now)) record.lastSeenAt = now
+}
+
+/**
+ * Slide the record's idle expiry when next-auth re-issues the session cookie
+ * (review of PR #832). next-auth gives the cookie a fresh expiry on every
+ * `/api/auth/session` call (the client refetches it when the tab regains focus)
+ * and every `getServerSession`, and runs the `jwt` callback each time. Without
+ * this, a cookie extended only that way outlived its record, and the next API
+ * call failed as `no_sign_in_record` with an alert. The record slides only for
+ * a cookie that fully matches it, nonce included, so a forged cookie cannot keep
+ * a record alive. Returns whether the record was refreshed.
+ */
+export function refreshSignInRecord(claims: SessionClaims, now: number = Date.now()): boolean {
+  const match = matchSignInRecord(claims, now)
+  if (match.ok === false) return false
+  touchSignInRecord(match.record.sessionId, now)
+  return true
 }
 
 /** Delete a record (sign-out). Returns whether one existed. */
