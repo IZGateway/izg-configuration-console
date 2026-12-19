@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - develop
+      - 'hotfix/**'
     paths:
       - '**'
       - '!.github/workflows/*'
@@ -13,6 +14,7 @@ on:
   pull_request:
     branches:
       - develop
+      - 'hotfix/**'
     paths:
       - '**'
       - '!.github/workflows/*'
@@ -145,7 +147,7 @@ jobs:
           tags: |
             type=raw,value=${{ needs.generate-release-timestamp.outputs.application_version }}-${{github.run_number}}
             type=raw,value=${{ needs.generate-release-timestamp.outputs.application_version }}-${{github.run_number}}-release,enable=${{ contains(github.ref, 'refs/heads/release/') }}
-            type=raw,value=${{ needs.generate-release-timestamp.outputs.application_version }}-${{github.run_number}}-snapshot,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=${{ needs.generate-release-timestamp.outputs.application_version }}-${{github.run_number}}-snapshot,enable=${{ github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/hotfix/') }}
           flavor: |
             latest=true
 
@@ -173,7 +175,9 @@ jobs:
     needs: [build-and-push-image-aws]
     if: |
       github.ref == 'refs/heads/develop' ||
-      (github.event_name == 'pull_request' && github.base_ref == 'develop')
+      startsWith(github.ref, 'refs/heads/hotfix/') ||
+      (github.event_name == 'pull_request' &&
+        (github.base_ref == 'develop' || startsWith(github.base_ref, 'hotfix/')))
     steps:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6

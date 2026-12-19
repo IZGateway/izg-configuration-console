@@ -11,6 +11,14 @@
  * Records live in server memory only. They are never written to the cookie, the
  * database, a file, or a log. A restart discards them all and every user signs
  * in again, which is accepted (see design.md, Decision 1).
+ *
+ * The match rests on the sign-in nonce, not on the identity claims. `sessionId`,
+ * `sub`, the Okta `jti` and `auth_time` all appear in ordinary log lines, so
+ * anyone who holds the signing secret and can read the logs could copy them
+ * into a forged cookie. The nonce is a random value created at sign-in and
+ * carried only inside the encrypted cookie; the record keeps just its SHA-256
+ * hash, and neither the nonce nor the hash is ever logged (design.md,
+ * Decision 15).
  */
 
 const STORE_KEY = Symbol.for('izg.configuration-console.signInRecords')
@@ -45,6 +53,11 @@ export interface SignInRecordInput {
   /** The Okta `auth_time` claim, Unix seconds. */
   authTime?: number
 }
+
+/** 32 random bytes: a new sign-in nonce, for the cookie only. */
+export const newSignInNonce = (): string => randomBytes(32).toString('base64url')
+
+const hashNonce = (nonce: string): Buffer => createHash('sha256').update(nonce, 'utf8').digest()
 
 export class SignInRecord {
   readonly sessionId: string
@@ -95,6 +108,9 @@ export function createSignInRecord(
   input: SignInRecordInput,
   now: number = Date.now()
 ): SignInRecord {
+  if (typeof input.signInNonce !== 'string' || input.signInNonce === '') {
+    throw new Error('A sign-in record needs a sign-in nonce')
+  }
   sweep(now)
   const record = new SignInRecord(input, now)
   store().set(record.sessionId, record)
@@ -107,6 +123,7 @@ export interface SessionClaims {
   sub?: string
   oktaJti?: string
   authTime?: number
+  signInNonce?: string
 }
 
 export type MatchFailure = 'no_sign_in_record' | 'sign_in_record_mismatch'
@@ -133,7 +150,8 @@ export function matchSignInRecord(
   if (
     record.sub !== claims.sub ||
     record.oktaJti !== claims.oktaJti ||
-    record.authTime !== claims.authTime
+    record.authTime !== claims.authTime ||
+    !record.nonceMatches(claims.signInNonce)
   ) {
     return { ok: false, reason: 'sign_in_record_mismatch' }
   }
@@ -170,7 +188,10 @@ export type InvalidSubtype =
   | 'no_sign_in_record'
   | 'sign_in_record_mismatch'
 
-/** What the cookie says about itself. Claimed, never verified, for the log only. */
+/**
+ * What the cookie says about itself. Claimed, never verified, for the log only.
+ * The sign-in nonce is deliberately absent: it must never reach a log.
+ */
 export interface ClaimedSession {
   name?: string | null
   email?: string | null
@@ -253,6 +274,7 @@ export async function verifySession(
       sub: claimed.sub as string,
       oktaJti: claimed.jti as string,
       authTime: claimed.authTime as number,
+      signInNonce: str(token?.signInNonce) ?? undefined,
     },
     now
   )
