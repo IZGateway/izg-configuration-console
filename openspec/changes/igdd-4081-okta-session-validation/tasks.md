@@ -13,6 +13,17 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T00:31:22.874Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
+    summary: Mark group 3 tasks complete
   - date: '2026-12-19T00:25:50.100Z'
     user: boonek
     agent:
@@ -110,11 +121,11 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 ## 3. Okta verification calls
 
-- [ ] 3.1 Implement the `userinfo` call with the configured timeout, retries, and delay. A 401 or 403 is invalid and not retried. A network error, timeout, 5xx, or 429 is unreachable and retried.
-- [ ] 3.2 Share one in-flight call between concurrent requests for the same session.
-- [ ] 3.3 Implement the recheck: when 30 minutes have passed since the last verification, call Okta. Success updates the verification time. An invalid answer deletes the record. An unreachable answer keeps the record and reports unreachable.
-- [ ] 3.4 Use the same call and retry rules for `userinfo` at sign-in (task 2.3).
-- [ ] 3.5 Unit tests with a mocked Okta: success, 401, 403, timeout, 5xx, 429, retry counts and total time, single-flight sharing, recheck timing.
+- [x] 3.1 Implement the `userinfo` call with the configured timeout, retries, and delay. A 401 or 403 is invalid and not retried. A network error, timeout, 5xx, or 429 is unreachable and retried.
+- [x] 3.2 Share one in-flight call between concurrent requests for the same session.
+- [x] 3.3 Implement the recheck: when 30 minutes have passed since the last verification, call Okta. Success updates the verification time. An invalid answer deletes the record. An unreachable answer keeps the record and reports unreachable.
+- [x] 3.4 Use the same call and retry rules for `userinfo` at sign-in (task 2.3).
+- [x] 3.5 Unit tests with a mocked Okta: success, 401, 403, timeout, 5xx, 429, retry counts and total time, single-flight sharing, recheck timing.
 
 ## 4. Request context and enforcement
 
