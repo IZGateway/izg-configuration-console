@@ -52,9 +52,13 @@ export async function bindBrowserKey(deps: BindDeps): Promise<BindResult> {
     return { ok: false, reason: 'key_unavailable' }
   }
 
+  // Call fetch as a plain function, never as `deps.fetch(...)`: the browser's
+  // `window.fetch` throws "Illegal invocation" when its `this` is not the
+  // window, which made every binding fail as unreachable.
+  const { fetch: fetchFn } = deps
   let response: Response
   try {
-    response = await deps.fetch('/api/auth/bind-session', {
+    response = await fetchFn('/api/auth/bind-session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ publicKey: keyPair.publicKeyJwk }),

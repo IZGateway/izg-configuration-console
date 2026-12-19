@@ -45,6 +45,20 @@ describe('bindBrowserKey', () => {
     expect(result).toEqual({ ok: false, reason })
   })
 
+  it('calls fetch without a receiver, as the browser requires', async () => {
+    // window.fetch throws "Illegal invocation" unless `this` is the window (or
+    // undefined). Calling it as deps.fetch(...) made every binding fail as
+    // unreachable in a real browser; jest.fn() alone does not notice.
+    const browserLikeFetch = jest.fn(function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        return Promise.reject(new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation"))
+      }
+      return Promise.resolve({ status: 200 } as Response)
+    }) as unknown as typeof fetch
+    const result = await bindBrowserKey({ resolveKeyPair: keyPair, fetch: browserLikeFetch })
+    expect(result).toEqual({ ok: true, privateKey })
+  })
+
   it('reports an unreachable server', async () => {
     const fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'))
     const result = await bindBrowserKey({ resolveKeyPair: keyPair, fetch })
