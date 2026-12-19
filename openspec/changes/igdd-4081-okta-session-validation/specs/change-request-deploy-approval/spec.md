@@ -15,6 +15,17 @@ created:
     Draft change-request-deploy-approval spec: server-side approved-ticket check
     on deploy
 updated:
+  - date: '2026-12-19T02:12:15.954Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~df18c64a-5468-473c-9f6b-27437a1d0b5d
+    summary: Add requirement closing the ticket-attachment bypass found in review
   - date: '2026-12-19T00:26:00.175Z'
     user: boonek
     agent:
@@ -159,3 +170,17 @@ The alert SHALL be documented in a Markdown document under `docs/` that shows th
 
 - **WHEN** the event for an approval that could not be confirmed is logged
 - **THEN** the alert does not fire
+
+### Requirement: A change request's ticket identifier comes only from the ticket the console created
+
+The ticket identifier stored on a change request SHALL be set only from the Jira ticket the console itself creates when the change request is submitted. No request body, including a draft save or an update, SHALL be able to set or change it, and the content of a change request SHALL NOT be changeable without a new submission and a new ticket, because deploy treats the stored ticket's approval as approval of the stored content.
+
+#### Scenario: Draft save ignores a supplied ticket identifier
+
+- **WHEN** a draft is saved with a ticket identifier in the request body
+- **THEN** the draft is stored with no ticket identifier
+
+#### Scenario: Update other than rescheduling is refused
+
+- **WHEN** a change request is updated by PUT without the schedule-update flag
+- **THEN** the request is refused with 400 and nothing is written

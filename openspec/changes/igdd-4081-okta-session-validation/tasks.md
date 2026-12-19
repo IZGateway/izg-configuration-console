@@ -13,6 +13,17 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T02:12:18.609Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~df18c64a-5468-473c-9f6b-27437a1d0b5d
+    summary: Add task 10.9 for review finding
   - date: '2026-12-19T01:44:15.617Z'
     user: boonek
     agent:
@@ -173,6 +184,8 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 - [x] 10.6 Tests: rename `deploy.test.ts` GET cases to POST and add approved, draft without ticket, not approved, ticket not found, Jira unreachable, nothing changed on any refusal, GET answered 405, success log names the ticket; Jira client status-mapping and retry tests; change the RBAC matrix probe (`e2e/rbac/matrix.ts:442`) from `PATCH` to `POST` and fix its comment.
 - [x] 10.7 Add the refused-deploy watch to `docs/elastic-security-alerts.md` (task 7.1): every minute, last 70 seconds, `eventType: DeployRefused`, one email per hit, subject `Deploy refused: <reason> (<_id>)`; confirm the delivery path with the monitoring owners (task 7.2).
 - [x] 10.8 Update the documentation (task 8) to describe the deploy approval check and the POST-only route.
+
+- [x] 10.9 (Found in review of PR #832.) Close the ticket-attachment bypass: a draft save drops any `jiraId` in the body, and `PUT /api/changerequest` without `scheduleupdate` is refused with 400. Tests for both.
 
 ## 9. Verification and release
 
