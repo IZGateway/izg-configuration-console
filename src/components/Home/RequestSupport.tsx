@@ -2,6 +2,7 @@ import React from 'react'
 import { IconButton, Typography, Box } from '@mui/material'
 import ContactSupportOutlinedIcon from '@mui/icons-material/ContactSupportOutlined'
 import palette from '../../styles/theme/palette'
+import { HELP_DESK_URL } from '../../lib/helpDesk'
 
 import { DROP_SHADOW } from '../../styles/theme/shadows'
 const actionButtonStyle = {
@@ -15,8 +16,6 @@ const actionButtonStyle = {
     transform: 'scale3d(1.15, 1.15, 1)',
   },
 }
-const linkToJira =
-  'https://help.izgateway.org/portal/1?createRequest=true&portalId=1&requestTypeId=16'
 const RequestSupport = () => {
   return (
     <div>
@@ -27,7 +26,7 @@ const RequestSupport = () => {
         justifyContent={'center'}
         gap={2}
       >
-        <IconButton sx={actionButtonStyle} href={linkToJira} target="_blank">
+        <IconButton sx={actionButtonStyle} href={HELP_DESK_URL} target="_blank">
           <ContactSupportOutlinedIcon color="primary" />
         </IconButton>
         <Typography fontSize={{ xs: '0.8rem', md: '1rem' }} align="center">

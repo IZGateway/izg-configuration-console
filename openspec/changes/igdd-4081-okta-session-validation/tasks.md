@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
-  - date: '2026-12-19T00:58:32.827Z'
+  - date: '2026-12-19T01:00:02.858Z'
     user: boonek
     agent:
       name: Claude Code
@@ -25,7 +25,7 @@ updated:
       prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
     summary: >-
       Mark group 3 tasks complete; Mark group 4 (except 4.3) and group 6 tasks
-      complete
+      complete; Mark 4.3 and group 5 complete
   - date: '2026-12-19T00:25:50.100Z'
     user: boonek
     agent:
@@ -133,7 +133,7 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 - [x] 4.1 In `buildRequestContext`, run the check (bound key present, markers, record match, recheck) and return the session and identity fields only when verified. Return the verification result (pass, or failure subtype, claimed details, and whether it was unreachable).
 - [x] 4.2 In `withMiddleware`, act on the result before any authorization branch, including the `inHandler` return: log the invalid-session event and answer 401 with body `unauthorized`, or log the unreachable event and answer 503 with the JSON body from Decision 8. `public` routes are exempt.
-- [ ] 4.3 In `withPageAccess`, redirect an unverified session to sign-in and render `VerificationFailed` in place when Okta is unreachable. (Redirect and the `verificationFailed` prop are done; rendering the component is group 5.)
+- [x] 4.3 In `withPageAccess`, redirect an unverified session to sign-in and render `VerificationFailed` in place when Okta is unreachable. (Redirect and the `verificationFailed` prop are done; rendering the component is group 5.)
 - [x] 4.4 Add the bound-key presence field to `sessionUser` in the audit identity.
 - [x] 4.5 Update the comment in `src/middleware.ts` that says unbound sessions pass through, to say Node enforces binding.
 - [x] 4.6 Guard test in the style of `accessregistry.test.ts`: a non-public route cannot reach its handler without passing the check.
@@ -141,10 +141,10 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 ## 5. Failure page and shared help desk link
 
-- [ ] 5.1 Move the help desk URL out of `RequestSupport.tsx` into one shared constant and import it in both places.
-- [ ] 5.2 Create the `VerificationFailed` component with the spec's text and the "Help Desk ticket" link.
-- [ ] 5.3 Extend the existing coverage test so every file using `withPageAccess` also references `VerificationFailed`, and add `verificationFailed` handling to each such page.
-- [ ] 5.4 Component test for the message text and link.
+- [x] 5.1 Move the help desk URL out of `RequestSupport.tsx` into one shared constant and import it in both places.
+- [x] 5.2 Create the `VerificationFailed` component with the spec's text and the "Help Desk ticket" link.
+- [x] 5.3 Extend the existing coverage test so every file using `withPageAccess` also references `VerificationFailed`, and add `verificationFailed` handling to each such page.
+- [x] 5.4 Component test for the message text and link.
 
 ## 6. Logging events
 
