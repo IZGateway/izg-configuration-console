@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import getChangeRequestStatus from '../../../lib/getChangeRequestStatus'
 import withMiddleware from '../../../lib/api/api-middleware-helper'
+import { approvedStatusName } from '../../../lib/changeRequestApproval'
 
 /**
  * @swagger
@@ -49,7 +50,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
   if (req.method === 'GET') {
     const result = await getChangeRequestStatus(id)
-    res.json(result)
+    // The approved-status name travels with the status so the Deploy button
+    // compares against the same value the deploy route enforces (IGDD-4081).
+    res.json({ ...result, approvedStatus: approvedStatusName() })
   } else {
     throw new Error(
       `The HTTP ${req.method} method is not supported at this route.`
