@@ -5,6 +5,12 @@ import { asyncRequestContext } from '../../lib/Context'
 import { buildRequestContext } from '../../lib/requestContext'
 import { logAccessDenied } from '../../lib/security/accessDeniedAudit'
 import { subjectOf } from '../../lib/security/authzsubject'
+import {
+  logInvalidSession,
+  logOktaUnreachable,
+  requestFacts,
+  VERIFICATION_FAILED_MESSAGE,
+} from '../../lib/security/invalidSessionAudit'
 import { toEcsUrl } from '../../lib/utils/ecsUrl'
 import type { CcRole } from '../../lib/security/rolemapping'
 import {
@@ -219,6 +225,31 @@ const logApiRequest: Middleware = async (req, res, next) => {
  * prepended **after** `logApiRequest`, so the request log still precedes any
  * denial.
  */
+const enforceOktaOrigin = (authz: RouteAuthz): Middleware => {
+  return async (req, res, next) => {
+    // Only a `public` route has no caller to verify. `inHandler` routes are
+    // checked like the rest: they are where an unchecked session would do the
+    // most harm.
+    if ('public' in authz) return next()
+    const verification = asyncRequestContext.getStore()?.verification
+    // No session at all is not an invalid one: the existing 401 branches (and
+    // each `inHandler` route's own check) answer it exactly as before.
+    if (!verification || verification.status === 'none' || verification.status === 'verified') {
+      return next()
+    }
+    if (verification.status === 'invalid') {
+      logInvalidSession(requestFacts(req, 'api'), verification)
+      res.status(401).send('unauthorized')
+      return
+    }
+    logOktaUnreachable(requestFacts(req, 'api'), verification)
+    res.status(503).json({
+      error: 'okta_unreachable',
+      message: VERIFICATION_FAILED_MESSAGE,
+    })
+  }
+}
+
 const enforceRouteAuthz = (authz: RouteAuthz): Middleware => {
   return async (req, res, next) => {
     const context = asyncRequestContext.getStore()
@@ -523,6 +554,9 @@ const withMiddleware = (
   const stack: Middleware[] = [
     logApiRequest,
     ...errorTrap.map((name) => middlewareMap[name]),
+    // Before every authorization branch (IGDD-4081): verification precedes
+    // authorization, so an unverifiable session gets the authentication failure.
+    enforceOktaOrigin(authz),
     enforceRouteAuthz(authz),
     ...routeSpecific.map((name) => middlewareMap[name]),
   ]
@@ -530,7 +564,10 @@ const withMiddleware = (
   return (handler: NextApiHandler) => {
     return async (req: NextApiRequest, res: NextApiResponse) => {
       // Setup the per-request audit context (shared with getServerSideProps reads).
-      const context = await buildRequestContext(req, res)
+      // API requests need a session bound to the browser's key (Decision 4).
+      const context = await buildRequestContext(req, res, {
+        requireBoundKey: true,
+      })
       await asyncRequestContext.run(context, async () => {
         const dispatch = async (i: number): Promise<void> => {
           if (i < stack.length) {

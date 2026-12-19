@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
-  - date: '2026-12-19T00:31:22.874Z'
+  - date: '2026-12-19T00:58:32.827Z'
     user: boonek
     agent:
       name: Claude Code
@@ -23,7 +23,9 @@ updated:
       version: '5.5'
     prompt_uri: >-
       prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
-    summary: Mark group 3 tasks complete
+    summary: >-
+      Mark group 3 tasks complete; Mark group 4 (except 4.3) and group 6 tasks
+      complete
   - date: '2026-12-19T00:25:50.100Z'
     user: boonek
     agent:
@@ -129,13 +131,13 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 ## 4. Request context and enforcement
 
-- [ ] 4.1 In `buildRequestContext`, run the check (bound key present, markers, record match, recheck) and return the session and identity fields only when verified. Return the verification result (pass, or failure subtype, claimed details, and whether it was unreachable).
-- [ ] 4.2 In `withMiddleware`, act on the result before any authorization branch, including the `inHandler` return: log the invalid-session event and answer 401 with body `unauthorized`, or log the unreachable event and answer 503 with the JSON body from Decision 8. `public` routes are exempt.
-- [ ] 4.3 In `withPageAccess`, redirect an unverified session to sign-in and render `VerificationFailed` in place when Okta is unreachable.
-- [ ] 4.4 Add the bound-key presence field to `sessionUser` in the audit identity.
-- [ ] 4.5 Update the comment in `src/middleware.ts` that says unbound sessions pass through, to say Node enforces binding.
-- [ ] 4.6 Guard test in the style of `accessregistry.test.ts`: a non-public route cannot reach its handler without passing the check.
-- [ ] 4.7 Tests: forged session (no record) on an API route and on a page, record mismatch, unbound session, deactivated user at recheck, Okta unreachable at recheck, a real session passing, `inHandler` route covered, no `sessionUser` on any rejected request.
+- [x] 4.1 In `buildRequestContext`, run the check (bound key present, markers, record match, recheck) and return the session and identity fields only when verified. Return the verification result (pass, or failure subtype, claimed details, and whether it was unreachable).
+- [x] 4.2 In `withMiddleware`, act on the result before any authorization branch, including the `inHandler` return: log the invalid-session event and answer 401 with body `unauthorized`, or log the unreachable event and answer 503 with the JSON body from Decision 8. `public` routes are exempt.
+- [ ] 4.3 In `withPageAccess`, redirect an unverified session to sign-in and render `VerificationFailed` in place when Okta is unreachable. (Redirect and the `verificationFailed` prop are done; rendering the component is group 5.)
+- [x] 4.4 Add the bound-key presence field to `sessionUser` in the audit identity.
+- [x] 4.5 Update the comment in `src/middleware.ts` that says unbound sessions pass through, to say Node enforces binding.
+- [x] 4.6 Guard test in the style of `accessregistry.test.ts`: a non-public route cannot reach its handler without passing the check.
+- [x] 4.7 Tests: forged session (no record) on an API route and on a page, record mismatch, unbound session, deactivated user at recheck, Okta unreachable at recheck, a real session passing, `inHandler` route covered, no `sessionUser` on any rejected request.
 
 ## 5. Failure page and shared help desk link
 
@@ -146,9 +148,9 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 ## 6. Logging events
 
-- [ ] 6.1 Implement the `InvalidSession` event (error level) and the `OktaUnreachable` event (warn level) with the fields in Decision 7, `url` converted through `toEcsUrl`, and `subtype` always present and `null` when undetermined.
-- [ ] 6.2 Implement `claimedSession` with 256-character truncation, control-character and line-break escaping, and a `truncated` list.
-- [ ] 6.3 Tests: every subtype, null subtype, a hostile claim value, no raw token or cookie in any event, no `sessionUser` on the event.
+- [x] 6.1 Implement the `InvalidSession` event (error level) and the `OktaUnreachable` event (warn level) with the fields in Decision 7, `url` converted through `toEcsUrl`, and `subtype` always present and `null` when undetermined.
+- [x] 6.2 Implement `claimedSession` with 256-character truncation, control-character and line-break escaping, and a `truncated` list.
+- [x] 6.3 Tests: every subtype, null subtype, a hostile claim value, no raw token or cookie in any event, no `sessionUser` on the event.
 
 ## 7. Elasticsearch alert document
 

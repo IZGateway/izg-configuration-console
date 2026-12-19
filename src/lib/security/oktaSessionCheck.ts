@@ -248,3 +248,137 @@ export function recheckSignInRecord(
   inFlight().set(record.sessionId, flight)
   return flight
 }
+
+// ---------------------------------------------------------------------------
+// The per-request check (IGDD-4081, Decisions 3 to 7)
+// ---------------------------------------------------------------------------
+
+export type InvalidSubtype =
+  | 'user_not_active'
+  | 'session_ended'
+  | 'missing_okta_markers'
+  | 'no_bound_key'
+  | 'no_sign_in_record'
+  | 'sign_in_record_mismatch'
+
+/** What the cookie says about itself. Claimed, never verified, for the log only. */
+export interface ClaimedSession {
+  name?: string | null
+  email?: string | null
+  sub?: string | null
+  sessionId?: string | null
+  jti?: string | null
+  authTime?: number | null
+}
+
+export type Verification =
+  /** No session at all: an anonymous request, not an invalid one. */
+  | { status: 'none' }
+  | { status: 'verified'; boundKey: 'present' | 'absent' }
+  | {
+      status: 'invalid'
+      /** `null` when the reason cannot be determined (an Okta 401/403). */
+      subtype: InvalidSubtype | null
+      failedChecks: string[]
+      boundKey: 'present' | 'absent'
+      claimed: ClaimedSession
+    }
+  | {
+      status: 'unreachable'
+      reason: string
+      boundKey: 'present' | 'absent'
+      claimed: ClaimedSession
+    }
+
+/** Okta user identifiers look like `00u` followed by letters and digits. */
+const OKTA_SUBJECT = /^00u[A-Za-z0-9]{10,}$/
+
+export interface VerifyInput {
+  /** The decoded session cookie (next-auth JWT), or null. */
+  token: Record<string, unknown> | null | undefined
+  /** The session next-auth built from it, or null. */
+  session: { user?: { name?: string | null; email?: string | null } } | null | undefined
+  /** API requests need a bound browser key; page renders happen before binding. */
+  requireBoundKey: boolean
+}
+
+const str = (value: unknown): string | null =>
+  typeof value === 'string' && value !== '' ? value : null
+
+/**
+ * Decide whether the session on this request came from a real Okta sign-in.
+ * Order: bound key and markers (cheap, no lookup), then the sign-in record,
+ * then the recheck with Okta when it is due.
+ */
+export async function verifySession(
+  input: VerifyInput,
+  now: number = Date.now()
+): Promise<Verification> {
+  const { token, session, requireBoundKey } = input
+  if (!session?.user) return { status: 'none' }
+
+  const boundKey: 'present' | 'absent' = token?.boundPublicKey ? 'present' : 'absent'
+  const claimed: ClaimedSession = {
+    name: session.user.name ?? null,
+    email: session.user.email ?? null,
+    sub: str(token?.sub),
+    sessionId: str(token?.sessionId),
+    jti: str(token?.oktaJti),
+    authTime: typeof token?.authTime === 'number' ? token.authTime : null,
+  }
+
+  const failedChecks: string[] = []
+  if (requireBoundKey && boundKey === 'absent') failedChecks.push('bound_key')
+  const hasMarkers =
+    claimed.sessionId !== null &&
+    claimed.jti !== null &&
+    claimed.authTime !== null &&
+    claimed.sub !== null &&
+    OKTA_SUBJECT.test(claimed.sub)
+  if (!hasMarkers) failedChecks.push('okta_markers')
+  if (failedChecks.length > 0) {
+    return {
+      status: 'invalid',
+      subtype: failedChecks[0] === 'bound_key' ? 'no_bound_key' : 'missing_okta_markers',
+      failedChecks,
+      boundKey,
+      claimed,
+    }
+  }
+
+  const match = matchSignInRecord(
+    {
+      sessionId: claimed.sessionId as string,
+      sub: claimed.sub as string,
+      oktaJti: claimed.jti as string,
+      authTime: claimed.authTime as number,
+    },
+    now
+  )
+  if (match.ok === false) {
+    return {
+      status: 'invalid',
+      subtype: match.reason,
+      failedChecks: ['sign_in_record'],
+      boundKey,
+      claimed,
+    }
+  }
+
+  const recheck = await recheckSignInRecord(match.record, now)
+  if (recheck.status === 'invalid') {
+    return {
+      status: 'invalid',
+      subtype: null,
+      failedChecks: ['okta_recheck'],
+      boundKey,
+      claimed,
+    }
+  }
+  if (recheck.status === 'unreachable') {
+    return { status: 'unreachable', reason: recheck.reason, boundKey, claimed }
+  }
+
+  touchSignInRecord(match.record.sessionId, now)
+  return { status: 'verified', boundKey }
+}

@@ -46,6 +46,7 @@ export const injectUserContext = (info: winston.Logform.TransformableInfo) => {
   // Only attach identity when an authenticated user is present.
   if (ctx.userId || ctx.email || ctx.sessionId) {
     info.sessionUser = {
+      boundKey: ctx.boundKey,
       name: ctx.user,
       userId: ctx.userId,
       email: ctx.email,

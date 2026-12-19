@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+jest.unmock('./oktaSessionCheck')
 import { inspect } from 'util'
 import {
   clearSignInRecordsForTest,
