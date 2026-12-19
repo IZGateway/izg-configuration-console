@@ -10,8 +10,18 @@ import {
   rolesFromGroups,
 } from '../../../lib/security/rolemapping'
 import { isApiKeyManagementEnabled } from '../../../lib/security/apiKeyAuthz'
+import {
+  createSignInRecord,
+  newSignInNonce,
+  deleteSignInRecord,
+  refreshSignInRecord,
+} from '../../../lib/security/oktaSessionCheck'
+import {
+  callOktaUserinfo,
+  userinfoEndpoint,
+} from '../../../lib/security/oktaUserinfo'
 
-const userInfoEndpoint = `${process.env.NEXT_PUBLIC_OKTA_ISSUER}/oauth2/v1/userinfo`
+const userInfoEndpoint = userinfoEndpoint()
 const isDebugging = process.env.NEXTAUTH_DEBUG === 'true'
 export const authOptions = {
   debug: isDebugging,
@@ -81,43 +91,49 @@ export const authOptions = {
 
         // Fetch userinfo before resolving roles: it supplies `jurisdictions`
         // (tenancy) and is also one of the four group sources merged below.
-        let userInfo: unknown = {}
-        try {
-          const response = await fetch(userInfoEndpoint, {
-            headers: {
-              Authorization: 'Bearer ' + account.access_token,
-            },
+        //
+        // This call is also the sign-in's confirmation from Okta (IGDD-4081): if
+        // it cannot confirm the user, sign-in fails here, before any session
+        // identifier is issued or any sign-in record is created. It used to log
+        // the failure and carry on with no jurisdictions.
+        // Timeout and retry rules are in oktaUserinfo.ts.
+        const userinfoResult = await callOktaUserinfo(account.access_token)
+        if (userinfoResult.kind !== 'ok') {
+          logger.error('Failed to fetch user info from Okta', {
+            outcome: userinfoResult.kind,
+            statusCode:
+              userinfoResult.kind === 'invalid'
+                ? userinfoResult.status
+                : userinfoResult.status ?? null,
+            reason: userinfoResult.kind === 'unreachable' ? userinfoResult.reason : null,
+            endpoint: userinfoEndpoint,
+            userId: profile.id,
+            operation: 'jwt_callback',
           })
-          if (!response.ok) {
-            logger.error('Failed to fetch user info from Okta', {
-              statusCode: response.status,
-              statusText: response.statusText,
-              endpoint: userInfoEndpoint,
-              userId: profile.id,
-              operation: 'jwt_callback',
-            })
-            token.jurisdictions = []
-          } else {
-            userInfo = await response.json()
-            const data = userInfo as { jurisdictions?: string[] }
-            // Default to [] (not undefined) when Okta's userinfo response omits
-            // the claim, so a jurisdiction-scoped role with no jurisdictions set
-            // fails closed (empty reach) instead of crashing downstream `.join`/
-            // `.map` calls that assume an array (e.g. fetchEndpointStatus.ts).
-            token.jurisdictions =
-              data?.jurisdictions?.map((j) => j.toLowerCase()) ?? []
-          }
-        } catch (error) {
-          logger.error('Error fetching user info from Okta', {
+          throw new Error(
+            'Sign-in refused: Okta userinfo could not confirm the user'
+          )
+        }
+        const userInfo: unknown = userinfoResult.data
+        // The answer must be about the user who just signed in. Otherwise its
+        // groups and jurisdictions would be applied to this session.
+        if ((userInfo as { sub?: string }).sub !== token.sub) {
+          logger.error('Sign-in refused: Okta userinfo is for a different user', {
             endpoint: userInfoEndpoint,
             userId: profile.id,
             operation: 'jwt_callback',
-            errorMessage: error.message,
-            errorType: error.name,
-            stack: error.stack,
           })
-          token.jurisdictions = []
+          throw new Error(
+            'Sign-in refused: Okta userinfo could not confirm the user'
+          )
         }
+        const data = userInfo as { jurisdictions?: string[] }
+        // Default to [] (not undefined) when Okta's userinfo response omits
+        // the claim, so a jurisdiction-scoped role with no jurisdictions set
+        // fails closed (empty reach) instead of crashing downstream `.join`/
+        // `.map` calls that assume an array (e.g. fetchEndpointStatus.ts).
+        token.jurisdictions =
+          data?.jurisdictions?.map((j) => j.toLowerCase()) ?? []
 
         // Okta can be configured to place the groups claim in any of these, and
         // which one it lands in is tenant configuration CC does not control.
@@ -131,6 +147,19 @@ export const authOptions = {
           getGroupsFromJwt(account.access_token),
           getGroupsFromClaims(userInfo)
         )
+
+        // Okta has authenticated the user and userinfo has confirmed them: remember
+        // that on the server, in memory only, so a later request can be checked
+        // against it (IGDD-4081). The nonce goes only into the encrypted cookie;
+        // the record keeps its hash. Never add it to a log line (Decision 15).
+        token.signInNonce = newSignInNonce()
+        createSignInRecord({
+          sessionId: token.sessionId,
+          sub: token.sub,
+          oktaJti: token.oktaJti,
+          authTime: token.authTime,
+          signInNonce: token.signInNonce,
+        })
 
         // Emit a once-per-login authorization snapshot. Okta group membership
         // is mutable, so this captures point-in-time authorization tied to the
@@ -149,8 +178,27 @@ export const authOptions = {
           groups: token.groups,
           roles: rolesFromGroups(token.groups),
         })
+      } else if (typeof token?.sessionId === 'string') {
+        // Every later call comes from next-auth re-issuing the cookie with a new
+        // expiry (`/api/auth/session`, `getServerSession`). Slide the sign-in
+        // record with it, so the record does not expire before the cookie
+        // (review of PR #832). Only a fully matching cookie refreshes it.
+        refreshSignInRecord({
+          sessionId: token.sessionId,
+          sub: token.sub,
+          oktaJti: token.oktaJti,
+          authTime: token.authTime,
+          signInNonce: token.signInNonce,
+        })
       }
       return token
+    },
+  },
+  events: {
+    // Sign-out ends the server's record of the sign-in, so a copy of the cookie
+    // stops working at once instead of at the idle expiry (IGDD-4081).
+    async signOut({ token }) {
+      deleteSignInRecord(token?.sessionId)
     },
   },
 }

@@ -19,6 +19,8 @@ import GoogleAnalytics from '../components/GoogleAnalytics'
 import React from 'react'
 import NavigationLoader from '../components/NavigationLoader'
 import PageLoading from '../components/Loader/PageLoading'
+import SessionBindingFailed from '../components/SessionBindingFailed'
+import { bindBrowserKey, type BindFailure } from '../lib/sessionBinding'
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
   const ReactDOM = require('react-dom')
@@ -97,6 +99,12 @@ function Auth({ children }) {
   // first data request lost the race against bind-session.
   const [dpopReady, setDpopReady] = useState(false)
 
+  // Set when binding fails. The Node check rejects every API call from an
+  // unbound session (IGDD-4081), so the app is not rendered over one: the user
+  // gets an explanation and a way out instead of a page whose every request
+  // fails with a 401 and raises a security alert (review of PR #832).
+  const [bindFailure, setBindFailure] = useState<BindFailure | null>(null)
+
   useEffect(() => {
     // Only initialize when the user is authenticated and we have not already done so.
     if (status !== 'authenticated' || dpopInitialized.current) return
@@ -156,22 +164,28 @@ function Auth({ children }) {
         // (Chrome 69+, Edge 79+, Firefox 96+, Safari 15.4+). The fallback
         // path is defensive — without locks, the rare same-instant multi-tab
         // race is not prevented, but all other scenarios are unaffected.
-        const { privateKey, publicKeyJwk } = navigator.locks
-          ? await navigator.locks.request('dpop-key-init', resolveKeyPair)
-          : await resolveKeyPair()
-
         // Bind the session: POST the public key JWK to the server so it can be
         // stored in the NextAuth JWT. The server will re-issue the session cookie
         // with boundPublicKey included. After this, the middleware will require a
         // valid DPoP proof on every protected request.
         // Use originalFetch directly — the interceptor is not yet installed.
-        await originalFetch('/api/auth/bind-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ publicKey: publicKeyJwk }),
+        const result = await bindBrowserKey({
+          resolveKeyPair: async () =>
+            navigator.locks
+              ? await navigator.locks.request('dpop-key-init', resolveKeyPair)
+              : await resolveKeyPair(),
+          fetch: originalFetch,
         })
 
         if (cancelled) return
+
+        // The response is checked: a refused or failed binding leaves the
+        // session unbound, and the interceptor is not installed over it.
+        if (result.ok === false) {
+          setBindFailure(result.reason)
+          return
+        }
+        const { privateKey } = result
 
         // Install the fetch interceptor. Every outgoing request is intercepted
         // to attach a fresh DPoP proof scoped to that request's URL path and method.
@@ -219,13 +233,15 @@ function Auth({ children }) {
           return originalFetch(input, init)
         }
       } catch {
-        // DPoP init failed — app continues without session binding.
-        // The middleware will pass requests through if no boundPublicKey is in
-        // the session token yet (fail-open during initialization).
+        // bindBrowserKey never throws, so this is an unexpected failure while
+        // installing the interceptor. Treat it like a failed binding: an
+        // unbound session cannot make API calls (IGDD-4081).
+        if (!cancelled) setBindFailure('bind_failed')
       } finally {
         // Release the render gate whether init succeeded or failed: a failure
         // must not leave the app stuck on the loading state forever. If binding
-        // did fail, requests go out unproofed and the middleware decides.
+        // failed, `bindFailure` is set and the failure page renders instead of
+        // the app, so no request goes out from the unbound session.
         if (!cancelled) setDpopReady(true)
       }
     })()
@@ -235,6 +251,7 @@ function Auth({ children }) {
       // Re-gate children so a re-initialization cannot overlap with page
       // requests that would be sent while no interceptor is installed.
       setDpopReady(false)
+      setBindFailure(null)
       // Reset the guard so a genuine remount (Strict Mode second cycle, error
       // recovery) can re-initialize DPoP from scratch.
       dpopInitialized.current = false
@@ -251,6 +268,9 @@ function Auth({ children }) {
   // and gating on it alone would block the sign-in redirect behind a loader.
   if (status === 'loading' || (status === 'authenticated' && !dpopReady)) {
     return <PageLoading fullScreen />
+  }
+  if (status === 'authenticated' && bindFailure) {
+    return <SessionBindingFailed reason={bindFailure} />
   }
   return children
 }
