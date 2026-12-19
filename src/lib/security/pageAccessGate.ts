@@ -7,7 +7,6 @@ import { decideCapability, entryCapabilityOf } from './accessregistry'
 import type { GatedRoute } from './accessregistry'
 import {
   logInvalidSession,
-  logOktaUnreachable,
   requestFacts,
 } from './invalidSessionAudit'
 
@@ -30,12 +29,6 @@ import {
 
 /** Added to every gated page's props. Optional, so the allowed case is `{}`. */
 export type AccessDeniedProp = { accessDenied?: boolean }
-
-/**
- * Added to every gated page's props (IGDD-4081). Set when Okta could not be
- * reached to verify the session; the page renders `VerificationFailed` in place.
- */
-export type VerificationFailedProp = { verificationFailed?: boolean }
 
 /**
  * Gate a page on the entry capability for `page`, then delegate to `handler`.
@@ -65,15 +58,15 @@ export function withPageAccess<
   handler?: (
     context: GetServerSidePropsContext,
     requestContext: Context
-  ) => ReturnType<GetServerSideProps<T & AccessDeniedProp & VerificationFailedProp>>
-): GetServerSideProps<T & AccessDeniedProp & VerificationFailedProp> {
+  ) => ReturnType<GetServerSideProps<T & AccessDeniedProp>>
+): GetServerSideProps<T & AccessDeniedProp> {
   const entry = entryCapabilityOf(page)
 
   // Wrap withRequestContext rather than sitting beside it, so the gate, the
   // denial event and the handler all run inside `asyncRequestContext` and the
   // event inherits the sessionUser block (userId, email, sessionId, jti) from
   // the existing ALS logger injector.
-  return withRequestContext<T & AccessDeniedProp & VerificationFailedProp>(
+  return withRequestContext<T & AccessDeniedProp>(
     async (context, requestContext) => {
       // The Okta origin check ran in `buildRequestContext` (IGDD-4081). A session
       // that failed it comes back as no session, so it redirects below, exactly
@@ -84,17 +77,6 @@ export function withPageAccess<
           requestFacts(context.req as never, 'page', context.resolvedUrl),
           verification
         )
-      }
-      if (verification?.status === 'unreachable') {
-        logOktaUnreachable(
-          requestFacts(context.req as never, 'page', context.resolvedUrl),
-          verification
-        )
-        return {
-          props: { verificationFailed: true } as T &
-            AccessDeniedProp &
-            VerificationFailedProp,
-        }
       }
       const session = requestContext.session
       if (!session?.user) {
@@ -134,10 +116,10 @@ export function withPageAccess<
         })
         // An intersection with an optional key, never a union: a union breaks
         // InferGetServerSidePropsType destructuring in the page component.
-        return { props: { accessDenied: true } as T & AccessDeniedProp & VerificationFailedProp }
+        return { props: { accessDenied: true } as T & AccessDeniedProp }
       }
 
-      if (!handler) return { props: {} as T & AccessDeniedProp & VerificationFailedProp }
+      if (!handler) return { props: {} as T & AccessDeniedProp }
       return handler(context, requestContext)
     }
   )

@@ -5,7 +5,6 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import DeployConnection from '../../components/DeployConnection/index'
 import Close from '../../components/Close'
 import AccessDenied from '../../components/AccessDenied'
-import VerificationFailed from '../../components/VerificationFailed'
 import { InferGetServerSidePropsType } from 'next'
 import _ from 'lodash'
 import DbClientFactory from '../../lib/db/DbClientFactory'
@@ -18,7 +17,6 @@ const Changerequest = (
   props: InferGetServerSidePropsType<typeof getServerSideProps>
 ) => {
   if (props.accessDenied) return <AccessDenied title="Change Request" />
-  if (props.verificationFailed) return <VerificationFailed title="Change Request" />
 
   return (
     <Container title="Change Request">

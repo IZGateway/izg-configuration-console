@@ -6,8 +6,7 @@ import type { ClaimedSession, InvalidSubtype } from './oktaSessionCheck'
  * Forensic events for the Okta origin check (IGDD-4081, Decision 7).
  *
  * `InvalidSession` is the event the Elasticsearch watch matches, so every field
- * is stable and always present (`null` when unknown). `OktaUnreachable` has its
- * own name and a lower severity so the alert never fires on an Okta outage.
+ * is stable and always present (`null` when unknown). 
  *
  * Never logged: the raw session cookie or token. The claimed identity goes only
  * under `claimedSession`, never ECS `user.*` or `sessionUser`, so a claimed
@@ -95,17 +94,6 @@ export function logInvalidSession(
   })
 }
 
-export function logOktaUnreachable(
-  facts: RequestFacts,
-  detail: { reason: string; boundKey: 'present' | 'absent'; claimed: ClaimedSession }
-): void {
-  logger.warn('Okta unreachable: session not verified', {
-    eventType: 'OktaUnreachable',
-    reason: detail.reason,
-    ...common(facts, detail.boundKey, detail.claimed),
-  })
-}
-
 /** Pull the request facts the events need from a Node request. */
 export function requestFacts(
   req: {
@@ -131,6 +119,3 @@ export function requestFacts(
   }
 }
 
-/** The one sentence shown to the user and returned by the API (Decision 8). */
-export const VERIFICATION_FAILED_MESSAGE =
-  "I'm sorry, we could not verify your login credentials to perform this request. If you feel you have reached this message in error, please submit a Help Desk ticket or email support@izgateway.org."

@@ -5,12 +5,10 @@ import Console from '../../components/Console/index'
 import { useRouter } from 'next/router'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import AccessDenied from '../../components/AccessDenied'
-import VerificationFailed from '../../components/VerificationFailed'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 
 const ConsolePage = ({
   accessDenied,
-  verificationFailed,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
   const router = useRouter()
   const { isReady } = router
@@ -18,7 +16,6 @@ const ConsolePage = ({
   // Checked before the router-ready branch: a denied user must see the denial,
   // not a permanent "Loading...." while the router settles.
   if (accessDenied) return <AccessDenied title="Console" />
-  if (verificationFailed) return <VerificationFailed title="Console" />
 
   return !isReady ? (
     <PageLoading />

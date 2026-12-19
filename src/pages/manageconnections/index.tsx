@@ -8,7 +8,6 @@ import CombinedContext from '../../contexts/app'
 import { InferGetServerSidePropsType } from 'next'
 import AppHeaderBar from '../../components/AppHeader'
 import AccessDenied from '../../components/AccessDenied'
-import VerificationFailed from '../../components/VerificationFailed'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 import DbClientFactory from '../../lib/db/DbClientFactory'
 import { Destination } from '../../lib/type/Destination'
@@ -38,8 +37,6 @@ const Manage = (
   }
 
   if (props.accessDenied) return <AccessDenied title="Manage Connections" />
-
-  if (props.verificationFailed) return <VerificationFailed title="Manage Connections" />
 
   return (
     <Container title="Manage Connections">

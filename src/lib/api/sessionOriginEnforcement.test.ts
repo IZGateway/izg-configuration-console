@@ -21,7 +21,6 @@ import { wrapWithAuthz as withMiddleware } from './api-middleware-helper'
 import {
   clearSignInRecordsForTest,
   createSignInRecord,
-  recheckIntervalMs,
 } from '../security/oktaSessionCheck'
 import { buildRequestContext } from '../requestContext'
 
@@ -72,7 +71,6 @@ const signIn = (over: Partial<Parameters<typeof createSignInRecord>[0]> = {}, at
       sub: goodToken.sub,
       oktaJti: goodToken.oktaJti,
       authTime: goodToken.authTime,
-      accessToken: 'access-token-value',
       ...over,
     },
     at
@@ -115,7 +113,7 @@ afterAll(() => {
 })
 
 describe('a session from a real sign-in', () => {
-  it('reaches the handler and is not rechecked inside the interval', async () => {
+  it('reaches the handler without a call to Okta', async () => {
     signIn()
     mockSession(goodSession, goodToken)
     const { req, res } = reqRes()
@@ -233,57 +231,6 @@ describe('a session the server did not create', () => {
     expect(event.claimedSession.name).toHaveLength(256)
     expect(event.claimedSession.truncated).toEqual(['name'])
     expect(event.claimedSession.sessionId).toBe('a\\r\\nb')
-  })
-})
-
-describe('the recheck with Okta', () => {
-  const dueRecord = () => {
-    process.env.SESSION_RECORD_IDLE_MINUTES = '600'
-    signIn({}, Date.now() - recheckIntervalMs() - 1000)
-  }
-
-  it('refuses the request and drops the record when Okta says the user is not valid', async () => {
-    dueRecord()
-    fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })
-    mockSession(goodSession, goodToken)
-    const { req, res } = reqRes()
-    await routeSession(req, res)
-    expect(res.statusCode).toBe(401)
-    const event = loggedEvent(logger.error as jest.Mock)
-    expect(event).toMatchObject({ eventType: 'InvalidSession', subtype: null })
-    expect(event.failedChecks).toEqual(['okta_recheck'])
-    // The record is gone for good: the next request fails on the lookup.
-    const second = reqRes()
-    await routeSession(second.req, second.res)
-    expect(second.res.statusCode).toBe(401)
-    expect((logger.error as jest.Mock).mock.calls[1][1].subtype).toBe('no_sign_in_record')
-  })
-
-  it('answers 503 and logs OktaUnreachable (not InvalidSession) when Okta cannot be reached', async () => {
-    dueRecord()
-    fetchMock.mockResolvedValue({ ok: false, status: 503, json: async () => ({}) })
-    mockSession(goodSession, goodToken)
-    const { req, res } = reqRes()
-    await routeSession(req, res)
-    expect(res.statusCode).toBe(503)
-    expect(res.body).toMatchObject({ error: 'okta_unreachable' })
-    expect(handlerCalls).toBe(0)
-    expect(logger.error).not.toHaveBeenCalled()
-    expect(loggedEvent(logger.warn as jest.Mock)).toMatchObject({
-      eventType: 'OktaUnreachable',
-    })
-  })
-
-  it('admits the request and restarts the interval when Okta confirms', async () => {
-    dueRecord()
-    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ sub: SUB }) })
-    mockSession(goodSession, goodToken)
-    const first = reqRes()
-    await routeSession(first.req, first.res)
-    const again = reqRes()
-    await routeSession(again.req, again.res)
-    expect(handlerCalls).toBe(2)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
 

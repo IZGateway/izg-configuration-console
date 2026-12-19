@@ -227,27 +227,6 @@ describe('next-auth sign-in record (IGDD-4081)', () => {
     expect(signInRecordCount()).toBe(0)
   })
 
-  it('logs the access token lifetime in seconds, and never the token', async () => {
-    const logSpy = jest.spyOn(logger, 'info')
-    await jwt({ token: {}, account: account(), profile })
-
-    const calls = logSpy.mock.calls as unknown as Array<[string, any]>
-    const established = calls.find((c) => c[0] === 'Session established')?.[1]
-    expect(established.accessTokenLifetimeSeconds).toBeGreaterThanOrEqual(3598)
-    expect(established.accessTokenLifetimeSeconds).toBeLessThanOrEqual(3600)
-    expect(JSON.stringify(calls)).not.toContain('secret-access-token')
-  })
-
-  it('leaves the lifetime undefined when Okta gave no expiry', async () => {
-    const logSpy = jest.spyOn(logger, 'info')
-    await jwt({ token: {}, account: account({ expires_at: undefined }), profile })
-
-    const calls = logSpy.mock.calls as unknown as Array<[string, any]>
-    const established = calls.find((c) => c[0] === 'Session established')?.[1]
-    expect(established.accessTokenLifetimeSeconds).toBeUndefined()
-    expect(signInRecordCount()).toBe(1)
-  })
-
   it('does not create a record on a later call without an account', async () => {
     await jwt({ token: { sessionId: 'existing-id', sub: '00uABC' } })
     expect(signInRecordCount()).toBe(0)

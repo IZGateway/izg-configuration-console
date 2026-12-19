@@ -6,13 +6,11 @@ import ConnectionHistory from '../../components/ConnectionHistory/index'
 import { useRouter } from 'next/router'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import AccessDenied from '../../components/AccessDenied'
-import VerificationFailed from '../../components/VerificationFailed'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 import { useEffect } from 'react'
 
 const HistoryPage = ({
   accessDenied,
-  verificationFailed,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
   const router = useRouter()
   const { isReady, query } = router
@@ -22,8 +20,6 @@ const HistoryPage = ({
   }, [isReady, query])
 
   if (accessDenied) return <AccessDenied title="Connection History" />
-
-  if (verificationFailed) return <VerificationFailed title="Connection History" />
 
   return !isReady ? (
     <PageLoading />

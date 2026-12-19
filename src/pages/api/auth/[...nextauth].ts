@@ -93,7 +93,7 @@ export const authOptions = {
         // it cannot confirm the user, sign-in fails here, before any session
         // identifier is issued or any sign-in record is created. It used to log
         // the failure and carry on with no jurisdictions.
-        // Same call, timeout and retry rules as the recheck (oktaUserinfo.ts).
+        // Timeout and retry rules are in oktaUserinfo.ts.
         const userinfoResult = await callOktaUserinfo(account.access_token)
         if (userinfoResult.kind !== 'ok') {
           logger.error('Failed to fetch user info from Okta', {
@@ -147,21 +147,13 @@ export const authOptions = {
 
         // Okta has authenticated the user and userinfo has confirmed them: remember
         // that on the server, in memory only, so a later request can be checked
-        // against it (IGDD-4081). `account.expires_at` is the access token's expiry
-        // in Unix seconds, from Okta's `expires_in`.
+        // against it (IGDD-4081).
         createSignInRecord({
           sessionId: token.sessionId,
           sub: token.sub,
           oktaJti: token.oktaJti,
           authTime: token.authTime,
-          accessToken: account.access_token,
-          accessTokenExpiresAt:
-            typeof account.expires_at === 'number' ? account.expires_at : undefined,
         })
-        const accessTokenLifetimeSeconds =
-          typeof account.expires_at === 'number'
-            ? account.expires_at - Math.floor(Date.now() / 1000)
-            : undefined
 
         // Emit a once-per-login authorization snapshot. Okta group membership
         // is mutable, so this captures point-in-time authorization tied to the
@@ -179,7 +171,6 @@ export const authOptions = {
           },
           groups: token.groups,
           roles: rolesFromGroups(token.groups),
-          accessTokenLifetimeSeconds,
         })
       }
       return token

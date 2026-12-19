@@ -22,7 +22,7 @@ export interface Context {
   // identity. Never the key itself.
   boundKey?: 'present' | 'absent'
   // Result of the Okta origin check (IGDD-4081). Set by `buildRequestContext`.
-  // An `invalid` or `unreachable` result means `session` and every identity
+  // An `invalid` result means `session` and every identity
   // field above are unset; the claimed identity lives only in this result.
   verification?: Verification
   // Whether the caller holds a `{ public, detail }` route's `detail`

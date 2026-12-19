@@ -1,8 +1,7 @@
 /**
  * The Okta `userinfo` call used to confirm a user (IGDD-4081).
  *
- * It is used twice: at sign-in (the user is refused if Okta cannot confirm
- * them) and when a sign-in record is rechecked. Both use the same rules, so the
+ * It is used at sign-in: the user is refused if Okta cannot confirm them. The
  * outcome is one of three, never an exception:
  *
  * - `ok`: Okta answered 200 with a JSON body.
@@ -53,7 +52,7 @@ async function attemptOnce(accessToken: string): Promise<UserinfoResult> {
       try {
         const data = await response.json()
         // A 200 only counts as confirmation if it names a user. `{}` or `null`
-        // confirms nothing, and would otherwise let a recheck pass.
+        // confirms nothing.
         const sub = (data as { sub?: unknown } | null)?.sub
         if (typeof sub !== 'string' || sub === '') {
           return { kind: 'unreachable', reason: 'no_subject', status: response.status }
