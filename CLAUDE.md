@@ -1,3 +1,60 @@
+---
+schema_version: '1.0'
+updated:
+  - date: '2026-12-19T04:53:26.584Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~0df00d59-c0fe-4a6d-8c87-25c9c3a7edea
+    summary: deploy.yml now also runs for hotfix branches
+  - date: '2026-12-19T04:32:24.460Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~b23cab1c-8c9e-4a46-bb9c-9efb2e822f8b
+    summary: Update Authentication text after dropping the Okta recheck (hotfix branch)
+  - date: '2026-12-19T01:05:17.340Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
+    summary: >-
+      Document sign-in record and bound-key enforcement in Authentication
+      section; Document deploy approval check in Backends section
+  - date: '2026-12-18T18:18:09.473Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~eb4a435d-5d7e-483e-8411-27eeeab4f609
+    summary: >-
+      Add hotfix branching guidance to the Git rule for the 1.21.1 hotfix
+      (IGDD-4081)
+ticket: IGDD-4081
+created:
+  date: '2026-12-11T14:35:50.000Z'
+  user: akanuri9
+change_request: igdd-4081-okta-session-validation
+---
 # CLAUDE.md
 
 This is the single instruction file for AI coding agents (Claude Code and GitHub Copilot) in this repository. `.github/copilot-instructions.md` is an exact copy, kept for Copilot clients that do not read `CLAUDE.md`. Edit only the root `CLAUDE.md` (never the copy), then run `cp CLAUDE.md .github/copilot-instructions.md`. A CI check fails the pull request if the two differ.
@@ -11,7 +68,7 @@ This is the single instruction file for AI coding agents (Claude Code and GitHub
 - **Never put a non-route file under `src/pages/`** (tests, helpers, types, fixtures). Next.js serves it as a route (see Architecture).
 - **Every API route** default-exports `withMiddleware(<RouteAuthz>)(handler)`. A test fails if a route skips it.
 - **Audit identity** (who created or changed a record) comes from the server session, never from the request body.
-- **Git:** branch off `develop`, named after the Jira ticket (`IGDD-1234`). PRs target `develop`. Commits follow Conventional Commits, enforced by commitlint in a Husky `commit-msg` hook, e.g. `fix(rbac): close the remaining gaps (IGDD-1234)`. Commit, push, or open a PR only when asked: a PR against `develop` builds an image and deploys it to the dev environment.
+- **Git:** branch off `develop`, named after the Jira ticket (`IGDD-1234`). PRs target `develop`. **Hotfixes** are the exception: branch `hotfix/<version>` (for example `hotfix/1.21.1`) from the release tag on `main`, open PRs against that hotfix branch, and run the manual `hotfix.yml` workflow from it. Commits follow Conventional Commits, enforced by commitlint in a Husky `commit-msg` hook, e.g. `fix(rbac): close the remaining gaps (IGDD-1234)`. Commit, push, or open a PR only when asked: a PR against `develop` builds an image and deploys it to the dev environment.
 - **Dependencies:** ask before adding or bumping one. Never pass the GitHub Packages token as a Docker `ARG`, on an npm command line, or with `npm config set ... _authToken`. npm writes its command line to its logs.
 - **OpenSpec:** `openspec/specs/` holds the current capability specs and `openspec/changes/` holds in-flight changes. This repo requires the OpenSpec CLI **2.0.0 or later**. The `openspec-*` skills drive the workflow. OpenSpec installs them globally on each machine (for Claude Code, in `~/.claude/skills/`), and this repo does not contain them. Use them only when asked. Before any OpenSpec work, run `openspec --version`. If the command is missing, the version is below 2.0.0, or the `openspec-*` skills are not available, stop and tell the user to upgrade (`npm install -g @fission-ai/openspec@latest`, then `openspec update` in this repo). Before you change behavior that a spec covers, read the spec and keep the code consistent with it.
 - **Style:** Prettier (no semicolons, single quotes, 2 spaces, es5 trailing commas). ESLint flat config is `eslint.config.cjs`. The legacy `.eslintrc.json` is still present.
@@ -51,8 +108,8 @@ npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path 
 ## Architecture
 
 - **Routing (Pages Router):** UI pages are in `src/pages/*/index.tsx` and `[...slug].tsx`. API routes are in `src/pages/api/**`. `next.config.js` sets no `pageExtensions`, so **every** `.ts/.tsx/.js/.jsx` file under `src/pages/` becomes a route, including a test or helper file. That is why route tests live in `src/__tests__/api/` and `src/__tests__/pages/`, the middleware helper lives in `src/lib/api/`, and test-only env setup lives in `jest.setup.js`.
-- **Authentication:** next-auth v4 with the Okta provider (`src/pages/api/auth/[...nextauth].ts`). Sessions are JWTs with a 30-minute max age. The `jwt` callback merges the Okta group sources and fetches Okta userinfo for `jurisdictions` (lowercased, `[]` when absent). The `session` callback exposes `roles` (every held role, via `rolesFromGroups`) and `jurisdictions`. There is deliberately no singular `session.user.role`.
-- **DPoP session binding** (RFC 9449): `_app.tsx` generates a key pair, binds the public key to the session through `POST /api/auth/bind-session` (stored in the JWT as `boundPublicKey`, write-once), then wraps `window.fetch` to attach an `x-dpop-proof` to each request. `src/middleware.ts` (Edge, wraps next-auth `withAuth`) checks the proof only on `/api/*` and only when the session has a bound key. A missing or invalid proof redirects to `/api/auth/signin`, so address-bar or `curl` calls to `/api/*` fail. Page navigations are gated by `withAuth` alone. Exempt paths: `/api/auth`, `/_next`, `/api/healthcheck`, `/api/deephealthcheck`.
+- **Authentication:** next-auth v4 with the Okta provider (`src/pages/api/auth/[...nextauth].ts`). Sessions are JWTs with a 30-minute max age. The `jwt` callback merges the Okta group sources and fetches Okta userinfo for `jurisdictions` (lowercased, `[]` when absent). The `session` callback exposes `roles` (every held role, via `rolesFromGroups`) and `jurisdictions`. There is deliberately no singular `session.user.role`. **Sign-in record (IGDD-4081):** a valid cookie signature does not prove an Okta sign-in, so the `jwt` callback also keeps a record of each sign-in in server memory (`src/lib/security/oktaSessionCheck.ts`, on `globalThis`, never in the cookie or a log), and refuses the sign-in if Okta `userinfo` cannot confirm the user. The match rests on a random sign-in nonce that lives only inside the encrypted cookie (`signInNonce`); the record keeps its SHA-256 hash, and neither is ever logged, because the other match fields (`sessionId`, `sub`, Okta `jti`, `authTime`) appear on routine log lines. `buildRequestContext` verifies every request against it (markers, record match; Okta is not called again after sign-in) and returns a session only when verified, so `withMiddleware` answers 401 and `withPageAccess` redirects to sign-in, before any authorization decision. The record's 30-minute idle expiry slides on every admitted request and every time next-auth re-issues the cookie (the `jwt` callback calls `refreshSignInRecord`, matching cookies only), so it cannot expire before the cookie. A restart clears the records and everyone signs in again. Invalid sessions log an `InvalidSession` event that raises an alert (`docs/elastic-security-alerts.md`).
+- **DPoP session binding** (RFC 9449): `_app.tsx` generates a key pair, binds the public key to the session through `POST /api/auth/bind-session` (stored in the JWT as `boundPublicKey`, write-once), then wraps `window.fetch` to attach an `x-dpop-proof` to each request. `src/middleware.ts` (Edge, wraps next-auth `withAuth`) checks the proof only on `/api/*` and only when the session has a bound key. A missing or invalid proof redirects to `/api/auth/signin`, so address-bar or `curl` calls to `/api/*` fail. Edge passes an unbound session through; Node (`withMiddleware`) rejects an API session with no bound key. So a failed binding stops the app: `src/lib/sessionBinding.ts` checks the bind-session response, and on failure `_app.tsx` installs no interceptor and renders `SessionBindingFailed` (a reason, sign in again, help desk) instead of the page; bind-session logs `SessionBindRefused` for a key conflict or a cookie too large to re-issue. Page navigations are gated by `withAuth` and the sign-in record check, and are not required to be bound, because a page renders before the browser binds its key. Exempt paths: `/api/auth`, `/_next`, `/api/healthcheck`, `/api/deephealthcheck`.
 - **API authorization:** `withMiddleware` (`src/lib/api/api-middleware-helper.ts`) takes a required `RouteAuthz` first argument, so a missing declaration fails the build. The shapes are:
   - `{ capability, scope?, featureFlag? }`. An array of capabilities means any-of. `scope` names the destination, and a `scope` that resolves to `null` denies every role.
   - `{ byMethod: { GET: {...}, POST: {...} }, featureFlag? }`. A method that isn't listed returns 405.
@@ -65,7 +122,7 @@ npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path 
 - **Data access:** `DbClientFactory.getDbClient()` (`src/lib/db/`) always returns the DynamoDB client (`dynamo.ts`). It uses one table from `DYNAMODB_TABLE`, and `DYNAMODB_ENDPOINT` points it at a local endpoint. `DB_TYPE` is read but ignored. When `DB_ENCRYPTION_KEYNAME` is set, the client is wrapped in `EncryptedRepository` (field crypto in `src/lib/security/crypto/`). `MOCK_ENDPOINT_STATUS=true` swaps in mock destinations in non-production builds. The README and the root `docker-compose.yml` still describe MySQL; the code does not use it.
 - **Backends:**
   - IZ Gateway Hub over mutual TLS. The client cert comes from `IZG_ENDPOINT_CRT_PATH` / `IZG_ENDPOINT_KEY_PATH` / `IZG_ENDPOINT_PASSCODE`, and the Hub endpoints are a JSON array in `IZG_STATUS_ENDPOINT_URL`. It serves status history, refresh, circuit-breaker reset, and connection tests (`src/lib/connectiontests/`, one class per test type in `impl/`).
-  - Jira REST API for change-request tickets (`src/lib/createchangerequestticket.ts`).
+  - Jira REST API for change-request tickets (`src/lib/createchangerequestticket.ts`). `POST /api/changerequest/deploy/{id}` reads the ticket's status from Jira on every call (`src/lib/getChangeRequestStatus.ts`, certificate verified, timeout and retries) and deploys only when it equals `JIRA_API_ISSUE_DEPLOY_STATE` (default `Approved`); refusals log `DeployRefused` (alerted) or `DeployUnconfirmed` and change nothing (IGDD-4081).
   - Elasticsearch for console metrics (`src/lib/repositories/ElasticRepository.ts`, server-side only).
   - AWS Secrets Manager for the DB field-encryption key and the API key signing material (`cryptoSupport.ts`, `src/lib/apikeys/jwt.ts`).
 - **Request context and logging:** `withMiddleware` stores per-request identity, including the role that granted access (`grantedBy`), in AsyncLocalStorage (`src/lib/Context.ts`, `requestContext.ts`). The winston/ECS logger (root `logger.ts`) reads it for audit attribution. Edge middleware cannot use either.
@@ -73,7 +130,7 @@ npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path 
 
 ## CI / deploy
 
-- `deploy.yml` runs on push **and pull requests** to `develop`, skipping changes that touch only other workflow files. It runs `npm ci`, then `code-quality-check`, then the release and scan script tests (`test:release-validation`, `test:scan-workflow`), then a Docker build pushed to ECR, then a forced ECS redeploy of the dev service. The Jest step is commented out.
+- `deploy.yml` runs on push **and pull requests** to `develop` and `hotfix/**` (a hotfix deploys to dev the same way), skipping changes that touch only other workflow files. It runs `npm ci`, then `code-quality-check`, then the release and scan script tests (`test:release-validation`, `test:scan-workflow`), then a Docker build pushed to ECR, then a forced ECS redeploy of the dev service. The Jest step is commented out.
 - `release.yml` / `hotfix.yml` (manual) call `_release_common.yml`, which creates the release branch and release notes and sets the version, then runs `code-quality-check`, `npm test` (`continue-on-error`), and `npm audit --audit-level=high`, then pushes the image.
 - `security-updates.yml` runs daily. It applies minor-version bumps (`ncu --target minor`) and adds or prunes `overrides` using `@izgateway/dependency-scripts`, then runs `code-quality-check`, Jest (non-blocking), and `npm run build`. It merges its own PR once the checks pass (see `.github/workflows/README.md`).
 - `playwright-nightly.yml` runs on weekdays. It starts the dev Hub and console, runs the e2e suite and then the RBAC matrix (report-only), stops them, and reports failures to Jira.

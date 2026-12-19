@@ -5,6 +5,10 @@ import { subjectOf } from './authzsubject'
 import { logAccessDenied } from './accessDeniedAudit'
 import { decideCapability, entryCapabilityOf } from './accessregistry'
 import type { GatedRoute } from './accessregistry'
+import {
+  logInvalidSession,
+  requestFacts,
+} from './invalidSessionAudit'
 
 /**
  * Enforcer 1 of 2: the server-side page gate (IGDD-3472).
@@ -64,6 +68,16 @@ export function withPageAccess<
   // the existing ALS logger injector.
   return withRequestContext<T & AccessDeniedProp>(
     async (context, requestContext) => {
+      // The Okta origin check ran in `buildRequestContext` (IGDD-4081). A session
+      // that failed it comes back as no session, so it redirects below, exactly
+      // like an expired one; the event is the difference.
+      const verification = requestContext.verification
+      if (verification?.status === 'invalid') {
+        logInvalidSession(
+          requestFacts(context.req as never, 'page', context.resolvedUrl),
+          verification
+        )
+      }
       const session = requestContext.session
       if (!session?.user) {
         return { redirect: { destination: '/api/auth/signin', permanent: false } }

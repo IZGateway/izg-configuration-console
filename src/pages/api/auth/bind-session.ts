@@ -27,6 +27,7 @@
 
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getToken, encode } from 'next-auth/jwt'
+import logger from '../../../../logger'
 
 // Maximum safe byte length for the encoded JWT value in the session cookie.
 // The Set-Cookie header has a 4096-byte browser limit; the cookie name and
@@ -97,7 +98,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       existingBoundKey.crv === publicKey.crv &&
       existingBoundKey.x === publicKey.x &&
       existingBoundKey.y === publicKey.y
-    if (!keysMatch) return res.status(409).end()
+    if (!keysMatch) {
+      // The browser cannot recover by itself; it shows the user a sign-in-again
+      // page. Logged so the refusal is visible on the server (review of PR #832).
+      // Never log the token or either key.
+      logger.warn('Session binding refused: a different key is already bound', {
+        eventType: 'SessionBindRefused',
+        reason: 'key_conflict',
+        sessionId: typeof token.sessionId === 'string' ? token.sessionId : null,
+      })
+      return res.status(409).end()
+    }
     // Same key already bound — idempotent; no re-encoding needed.
     return res.status(200).end()
   }
@@ -119,7 +130,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   })
 
   // Guard against cookie overflow, which would silently corrupt the session.
-  if (encoded.length > MAX_COOKIE_JWT_BYTES) return res.status(500).end()
+  if (encoded.length > MAX_COOKIE_JWT_BYTES) {
+    // Signing in again does not help: the same groups give the same size. With
+    // the Node bound-key check (IGDD-4081) this user cannot use the console, so
+    // log enough to size the fix. Never log the token itself.
+    logger.error('Session binding failed: the re-issued cookie would be too large', {
+      eventType: 'SessionBindRefused',
+      reason: 'cookie_too_large',
+      sessionId: typeof token.sessionId === 'string' ? token.sessionId : null,
+      cookieBytes: encoded.length,
+      limitBytes: MAX_COOKIE_JWT_BYTES,
+      groupCount: Array.isArray(token.groups) ? token.groups.length : null,
+    })
+    return res.status(500).end()
+  }
 
   // Determine whether to use the __Secure- cookie prefix.
   // x-forwarded-proto is set by the ECS Application Load Balancer and is the
