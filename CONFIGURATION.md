@@ -1,6 +1,17 @@
 ---
 schema_version: '1.0'
 updated:
+  - date: '2026-12-19T04:19:19.065Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~6a9268ae-1ac1-4278-833e-a86bf45d8e89
+    summary: Remove recheck setting and text
   - date: '2026-12-19T01:05:13.763Z'
     user: boonek
     agent:
@@ -49,7 +60,6 @@ created:
 | JIRA_HEALTHCHECK_URL            | The healthcheck endpoint url for Jira connection                                                                                                        |   undefined   |   true   |
 | IZG_HEALTHCHECK_URL             | The healthcheck endpoint url for IZ Gateway                                                                                                             |   undefined   |   true   |
 | SESSION_RECORD_IDLE_MINUTES     | Minutes without a request after which the server forgets a sign-in record (the user signs in again).                                                    |      30       |  false   |
-| OKTA_RECHECK_INTERVAL_MINUTES   | Minutes after which the server rechecks a session with Okta (userinfo) before admitting the next request.                                               |      30       |  false   |
 | OKTA_VERIFY_TIMEOUT_MS          | Timeout for each Okta userinfo call, in milliseconds.                                                                                                   |     2000      |  false   |
 | OKTA_VERIFY_RETRIES             | Retries after a network error, timeout, 5xx, or 429 from Okta.                                                                                          |       2       |  false   |
 | JIRA_API_ISSUE_DEPLOY_STATE     | The Jira status a change request must have before it can be deployed. Checked on the server on every deploy.                                            |   Approved    |  false   |
@@ -60,7 +70,7 @@ created:
 
 ## Sessions
 
-The console keeps a record, in server memory only, of every Okta sign-in it performed. A request is admitted only if its session matches a record, so a session cookie the server did not create is refused (IGDD-4081). Records are discarded when the server restarts, so everyone signs in again once after a deployment or restart. An active session is rechecked with Okta about every 30 minutes. If Okta cannot be reached for that recheck, the request is refused with a message that credentials could not be verified, and the next request tries again. Invalid sessions are logged as `InvalidSession` events, which raise an alert (see `docs/elastic-security-alerts.md`).
+The console keeps a record, in server memory only, of every Okta sign-in it performed. A request is admitted only if its session matches a record, so a session cookie the server did not create is refused (IGDD-4081). Records are discarded when the server restarts, so everyone signs in again once after a deployment or restart. Okta is called once, at sign-in; if Okta cannot confirm the user then, the sign-in is refused. Invalid sessions are logged as `InvalidSession` events, which raise an alert (see `docs/elastic-security-alerts.md`).
 
 ## Deploying a change request
 

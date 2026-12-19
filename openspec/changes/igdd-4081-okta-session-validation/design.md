@@ -13,6 +13,19 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~75b6a9e1-a682-4d07-9430-28a992ae3044
   summary: 'Start design.md: context, goals, Decision 1 (server-held sign-in record)'
 updated:
+  - date: '2026-12-19T04:18:42.268Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~6a9268ae-1ac1-4278-833e-a86bf45d8e89
+    summary: >-
+      Add Decision 14: drop the Okta recheck; amend Decisions 1, 2, 5, 6, 7, 8,
+      9 and Risks
   - date: '2026-12-19T03:10:40.118Z'
     user: boonek
     agent:
@@ -235,7 +248,7 @@ On each `/api/*` request, the Node `withMiddleware` path looks up the record by 
 
 The record is created only if the `userinfo` call at sign-in succeeds. Today the `jwt` callback logs a `userinfo` failure and carries on; under this design a failure means no `sessionId` is minted, no record is created, and sign-in fails. A record therefore exists only for a sign-in that Okta authenticated and `userinfo` confirmed. The record is deleted when the user signs out of the console (next-auth's sign-out event receives the session token), so a copied cookie stops working at once.
 
-A record is deleted in four situations: 30 minutes of inactivity (Decision 2), a failed Okta recheck, sign-out, and a server restart. Between rechecks a cache hit proves origin as strongly as an Okta call does; the only staleness is what happened in Okta since the last check (the user deactivated, or their Okta session ended), for at most the recheck interval.
+A record is deleted in three situations: 30 minutes of inactivity (Decision 2), sign-out, and a server restart. The server does not call Okta again for an admitted request (Decision 14), so what happens in Okta after sign-in (the user deactivated, or their Okta session ended) does not end an existing console session; the inactivity expiry does.
 
 The store lives on `globalThis` (for example under a symbol key), because Next.js can bundle API routes separately and a plain module-level `Map` could be instantiated once per bundle, leaving the sign-in route and the other routes with different copies. The store assumes one Node process per container and is never touched by the Edge middleware.
 
@@ -255,19 +268,17 @@ Consequences:
 - A request routed to the other region fails the lookup and the user signs in again. Accepted; geographic and latency routing makes this uncommon.
 - Each such rejection logs one invalid-session event and alerts. Operators expect a burst after a deployment and correlate it using the logged server start time. Deduplication is handled downstream by Elasticsearch or the help desk system.
 
-### Decision 2: The record slides with activity and is rechecked with Okta every 30 minutes
+### Decision 2: The record slides with activity (the Okta recheck was removed by Decision 14)
 
 **Status: approved.**
 
 next-auth re-issues the session cookie with a fresh 30-minute expiry each time `/api/auth/session` is called, and the app does not disable the session provider's refetch on window focus. A session therefore slides: 30 minutes of inactivity ends it, and an active user can stay signed in indefinitely. The record follows the same rule so that active users are not signed out earlier than they are today.
 
 - Each admitted API request moves the record's expiry to 30 minutes from now. 30 minutes without a request deletes it.
-- The record also stores the time of its last Okta verification (sign-in, then each recheck). When 30 minutes have passed since that time, the next request triggers a recheck: the server calls Okta `userinfo` with the stored access token. Success updates the verification time. Failure deletes the record and rejects the request.
-- There is no absolute session cap beyond what Okta enforces, which matches today's behavior. If the stored access token has expired at recheck time, `userinfo` fails and the user signs in again. The tenant's access token lifetime (Okta's default is one hour) is therefore a soft cap, and is confirmed in task group 1.
-- Both values (30-minute inactivity expiry and 30-minute recheck interval) are configuration values with these defaults, so either can be shortened without a code change.
-- `userinfo` does not say why it fails, so a failed recheck is logged with a null subtype, as the spec allows.
+- There is no absolute session cap, which matches today's behavior.
+- The 30-minute inactivity expiry is a configuration value with this default, so it can be shortened without a code change.
 
-Alternatives considered: a fixed record expiry from sign-in (logs active users out at 30 minutes, which is a behavior change); a recheck on every request (adds an Okta call to every API request).
+Alternatives considered: a fixed record expiry from sign-in (logs active users out at 30 minutes, which is a behavior change).
 
 ### Decision 3: The check lives in one new module, and `withMiddleware` acts on it first (amended by Decision 5)
 
@@ -299,30 +310,28 @@ The server rejects a session with no bound browser key in the same Node check as
 
 API routes (`withMiddleware`) and gated pages (`withPageAccess`) each test `session?.user` separately, and both get their session from `buildRequestContext`. Checking only in the API path would leave pages trusting a forged session, and would leave a forged identity stamped on page-render log lines. So the check lives in `buildRequestContext`, the one function both paths call.
 
-- `buildRequestContext` runs the Decision 1 and 2 logic (record lookup and match, and the recheck with Okta when it is due). It returns the session only if verification succeeded. An unverified session comes back with no session and no identity fields, so no `sessionUser` is attached to logs and no audit authorship is taken from it.
+- `buildRequestContext` runs the Decision 1 and 2 logic (record lookup and match). It returns the session only if verification succeeded. An unverified session comes back with no session and no identity fields, so no `sessionUser` is attached to logs and no audit authorship is taken from it.
 - It also returns the verification result: pass, or the failure subtype and the claimed details for the log.
-- API requests: the existing no-session test in `withMiddleware` produces the 401. Before any authorization branch, `withMiddleware` logs the one invalid-session event, or answers with the distinct Okta-unreachable response.
+- API requests: the existing no-session test in `withMiddleware` produces the 401. Before any authorization branch, `withMiddleware` logs the one invalid-session event.
 - Pages: the existing no-session test in `withPageAccess` redirects to sign-in, so a forged session cannot render a gated page. The same event is logged.
-- The first request of a session after sign-in may call Okta (when a recheck is due). The request that follows is normally served from the record without calling Okta, so rendering a page and the API calls it triggers share one verification.
+- Verification never calls Okta; it is a lookup in server memory.
 - The claimed identity appears only in the event, under one field named `claimedSession`.
 - `sessionUser` gains the "bound key present or absent" field from the audit delta, set where the other identity fields are set.
 - Tests: a forged API request produces the event and no `sessionUser`; a forged page render redirects to sign-in with no `sessionUser`; a real session produces both as today.
 
 Alternatives considered: checking only in `withMiddleware` (leaves page attribution and page gates trusting a forged session).
 
-### Decision 6: Flat rejection for a bad record; retries only for the two Okta calls
+### Decision 6: Flat rejection for a bad record; Okta is called only at sign-in
 
 **Status: approved.**
 
 A missing record, a record that does not match the cookie, or no bound browser key is a flat rejection: the session was never valid. The server does not call Okta, does not retry, and does not show the "could not verify" page. It returns a 401, logs one invalid-session event, and the user signs in again. A real user whose record was lost to a restart gets the same result, and the resulting alert is the accepted cost.
 
-Okta is called in only two places: the recheck of a present record that is due, and the `userinfo` call at sign-in. Both follow the same rules.
+Okta is called in one place: the `userinfo` call at sign-in.
 
-- A 401 or 403 from Okta means invalid. It is not retried. The record is deleted, or at sign-in the sign-in fails.
+- A 401 or 403 from Okta means invalid. It is not retried, and sign-in fails.
 - A network error, a timeout, a 5xx, or a 429 means unreachable. It is retried: each attempt has a 2-second timeout, with up to 2 retries after a 200 ms pause (3 attempts, about 6.4 seconds at worst). All three numbers are configuration values.
-- After the retries fail on a recheck, the request is refused with the distinct Okta-unreachable response and a lower-severity event under its own name. The record stays, so the next request tries again.
-- After the retries fail at sign-in, sign-in fails with the same "could not verify" message and no record is created.
-- Requests that arrive while a recheck is in flight for the same session share that one call to Okta.
+- After the retries fail at sign-in, sign-in fails and no record is created.
 
 ### Decision 7: Event names and log fields
 
@@ -331,8 +340,7 @@ Okta is called in only two places: the recheck of a present record that is due, 
 The events follow the existing `logAccessDenied` pattern (`eventType` plus a message). `url` goes through `toEcsUrl`, because a plain string `url` is silently rejected by the Elastic index (IGDD-3541).
 
 - Invalid session: `logger.error('Invalid session: request rejected', { eventType: 'InvalidSession', ... })`. The alert matches this event.
-- Okta unreachable: `logger.warn('Okta unreachable: session not verified', { eventType: 'OktaUnreachable', ... })`. A different name at a lower severity, so the alert never fires on it.
-- Subtype values are snake_case: `user_not_active`, `session_ended`, `missing_okta_markers`, `no_bound_key`, `no_sign_in_record`, `sign_in_record_mismatch`. The field is always present and is `null` when the reason cannot be determined.
+- Subtype values are snake_case: `missing_okta_markers`, `no_bound_key`, `no_sign_in_record`, `sign_in_record_mismatch`. The field is always present.
 - Fields on the invalid-session event: `subtype`, `url`, `method`, `deniedAt` (`api` or `page`), the source IP and forwarding header, `user-agent`, `boundKey` (`present` or `absent`, never the key), `failedChecks`, `serverStartedAt`, and `claimedSession`.
 - `claimedSession` holds the decoded claims (name, email, subject, session identifier, token reference, auth time). It is used instead of ECS `user.*` so claimed values cannot be mistaken for an authenticated user in Elastic. Each value is truncated to 256 characters and control characters and line breaks are escaped. A `truncated` list names any value that was cut.
 - Never logged: the raw token or cookie. The logger's injector adds no `sessionUser`, because an unverified session has no identity (Decision 5).
@@ -342,12 +350,7 @@ The events follow the existing `logAccessDenied` pattern (`eventType` plus a mes
 **Status: approved.**
 
 - Invalid session on a page: redirect to sign-in, as `withPageAccess` already does for "no session".
-- Okta unreachable on a page: `withPageAccess` returns `{ props: { verificationFailed: true } }` and the page renders a new `VerificationFailed` component in place, with no redirect. This is the pattern `AccessDenied` uses, and it is a different page from the authorization-denied one. The text is the spec's message, with "Help Desk ticket" linking to the help desk request page.
-- The help desk URL is a private constant in `RequestSupport.tsx` today. It moves to one shared constant that `RequestSupport.tsx` and `VerificationFailed` both import.
-- The existing coverage test (every file using `withPageAccess` also references `AccessDenied`) is extended to require `VerificationFailed`.
 - Invalid session on an API call: the existing 401 with body `unauthorized`. The body never says why; the reason goes only to the log.
-- Okta unreachable on an API call: 503 with JSON `{ "error": "okta_unreachable", "message": "<the same sentence as the page>" }`, distinct from the 401 and from the 403 of an authorization denial.
-- No new handling is added to the UI's data fetching; it shows its existing generic error for the 503, and the full page appears on the next navigation.
 
 ### Decision 9: The Elasticsearch alert document
 
@@ -359,7 +362,6 @@ The events follow the existing `logAccessDenied` pattern (`eventType` plus a mes
 - A `foreach` action sends one email per hit to support@izgateway.org. The subject carries the subtype and the document `_id`. The body is plain text, so a hostile claimed value is never rendered as markup.
 - Debouncing and deduplication (including an event emailed twice at a window edge) are left to the help desk system (JSM).
 - A burst of more than 100 events in one window emails only the first 100; the document says so and how to raise the limit. All events remain in the logs.
-- The watch does not match `OktaUnreachable`.
 
 ### Decision 10: The approval check sits first in the deploy handler, and deploy is POST only
 
@@ -411,7 +413,13 @@ Retry follows the Okta rules: 2 s timeout, 2 retries, 200 ms pause, configurable
 - A burst of more than 100 invalid-session events in one watch window emails only the first 100. All events stay in the logs.
 - A deployment or restart makes every active user fail the record lookup once, which raises one alert per user. Operators expect this and correlate it with the logged server start time.
 - Deploy approval now depends on Jira being reachable and on the console's Jira credential; a Jira outage blocks every deploy (fails closed, 503, logged as `DeployUnconfirmed`). Callers other than the console that deploy with GET now get 405.
-- The recheck proves the access token is still good, not that the Okta browser session is still open. Okta's documentation says signing out of the Okta browser session does not by itself revoke tokens; the token keeps working at `userinfo` until it expires, unless it is revoked (the admin "End all sessions" button and the sessions API with `oauthTokens` do revoke). So an Okta session ended some other way can leave a console session admitted for up to the access token lifetime. Console sign-out is not affected (it deletes the record). Accepted: the window is bounded by the token lifetime, which task 9.3 measures. Found in review of PR #832.
+- Nothing re-asks Okta after sign-in (Decision 14). A user deactivated in Okta, or whose Okta session ends, keeps a console session until it goes idle for 30 minutes or the user signs out; they cannot sign in again. Accepted: Okta's access token lifetime on this tenant is 3599 seconds, so a recheck could cover at most the first hour, and the recheck was not part of the request.
+
+### Decision 14: No recheck with Okta after sign-in
+
+**Status: approved (user decision after dev deploy).**
+
+The sign-in record is what rejects a cookie the server did not issue, which is the problem IGDD-4081 reports. The 30-minute `userinfo` recheck in Decision 2 was an addition beyond that request. With a 3599-second access token and a cookie that slides, it would end every session that outlived the token, by re-login or alert, and it added an Okta availability dependency, the 503 path, and the verification-failed page. It is removed, along with the `OktaUnreachable` event, `VerificationFailed`, and the subtypes only a recheck produced. The record no longer holds the access token. Sign-in still calls `userinfo` and refuses the sign-in when Okta cannot confirm the user (Decisions 1 and 6).
 - The record holds the session markers, not the groups and jurisdictions that sit in the cookie. Someone who holds the cookie signing secret and also has a real Okta account could edit their own cookie's groups or jurisdictions and still match their record. That needs the secret to be exposed (it is plaintext in the ECS definition, IGDD-4082), and without a real account there is no record to match, so a session cannot be forged from nothing. Accepted; moving the secret is IGDD-4082 (review of PR #832).
 - Approval is not bound to a content version. A resubmission for the same destination that races a deploy of it could be deployed under the earlier ticket's approval; at this deploy volume that is not a realistic case, so it is accepted (review of PR #832).
 - The access token lifetime for this tenant is not yet known. It is determined in task group 1 and may bound how long a session can last.

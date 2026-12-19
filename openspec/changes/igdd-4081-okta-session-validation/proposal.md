@@ -13,6 +13,17 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~e2bf0cda-5a4b-4a6e-b226-db1096225bb5
   summary: Draft proposal for IGDD-4081 Okta session origin validation
 updated:
+  - date: '2026-12-19T04:19:15.967Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~6a9268ae-1ac1-4278-833e-a86bf45d8e89
+    summary: Remove recheck and unreachable-page scope from the proposal
   - date: '2026-12-18T23:13:27.079Z'
     user: boonek
     agent:
@@ -182,8 +193,7 @@ This is security-sensitive: it changes how every authenticated API request is ad
 - Add a session-origin check to the server-side request path that every `/api/*` request and every gated page render goes through. A request is admitted only if the server holds a sign-in record, created when Okta authenticated the user, that matches the session, and the record's Okta check is current.
 - Reject sessions that lack the markers of a real Okta sign-in (the console-issued session ID, the Okta token reference and authentication time, and an Okta-format subject), as a cheap first gate that also gives precise failure reasons.
 - Reject `/api/*` requests whose session has no browser key bound to it. Today such a request skips the proof-of-possession check entirely, so a minted session that was never bound avoids it. Existing exemptions (sign-in, session binding, health checks) stay, so a session can still become bound. This may affect older or in-flight sessions and will be worked through in implementation.
-- Keep each sign-in record in server memory and recheck it with Okta every 30 minutes, not on every request. A record within its recheck interval is accepted even when Okta cannot be reached. Sign-out deletes the record, and sign-in is refused if Okta cannot confirm the user.
-- If a record is due for recheck and Okta cannot be reached after a retry or two, the request is **not** authorized (fail closed). The user is sent to a dedicated "we could not verify your login credentials" page, which is different from the existing authorization-denied page. The page reads: "I'm sorry, we could not verify your login credentials to perform this request. If you feel you have reached this message in error, please submit a Help Desk ticket or email support@izgateway.org." The words "Help Desk ticket" link to the same help desk request page the console already links to (`src/components/Home/RequestSupport.tsx`).
+- Keep each sign-in record in server memory. A request whose session matches a live record is admitted without calling Okta. Sign-out deletes the record, and sign-in is refused if Okta cannot confirm the user.
 - When a request carries an invalid or unverifiable token, log everything that can be learned about it: source IP address, forwarding headers, requested route and method, the token's decoded claims, whether the session has a bound browser key (present or absent, never the key itself), and which checks failed, the claimed username and email, and the session data. The raw token itself is never logged.
 - Emit those log entries with a stable, searchable event name and severity so Elasticsearch monitoring can match them and alert the security team of a potential attack.
 - Add a Markdown document under `docs/` that documents how the Elasticsearch alert (watcher) is created, with the request to POST to our logging environments shown in a code block. When a matching log entry appears, the alert builds an email from the log message content and sends it to support@izgateway.org, or through another approved connection mechanism, so the details reach the help desk and a ticket can be created. This supports the monitoring team's work; it does not replace it.
@@ -194,7 +204,7 @@ This is security-sensitive: it changes how every authenticated API request is ad
 
 ### New Capabilities
 
-- `okta-session-validation`: verification that an API request's session originates from a live Okta sign-in; the server-held sign-in record and its recheck; rejection behaviour; forensic logging of invalid-token requests; and the monitoring alert raised from those log entries.
+- `okta-session-validation`: verification that an API request's session originates from a live Okta sign-in; the server-held sign-in record; rejection behaviour; forensic logging of invalid-token requests; and the monitoring alert raised from those log entries.
 - `change-request-deploy-approval`: the deploy route's server-side check that the change request's Jira ticket is approved, its fail-closed behaviour, the logging and help desk alert for refused deploys, and deploying by POST only.
 
 ### Modified Capabilities
@@ -205,7 +215,7 @@ This is security-sensitive: it changes how every authenticated API request is ad
 
 - **Authentication and authorization:** every `/api/*` request and gated page render now passes through the origin check before RBAC. The check runs ahead of capability and jurisdiction decisions and answers with an authentication failure, not an authorization one.
 - **Server-side only:** the Okta check and the forensic logging run on the server, in the Node runtime (`buildRequestContext`, called by `withMiddleware` and the page gate), never in the browser and not in Edge middleware, which cannot use Node-only facilities such as AsyncLocalStorage or the winston logger. The Edge middleware may still do cheap rejection, but it is not where verification or logging happens.
-- **Okta dependency:** adds a runtime call to Okta at sign-in and every 30 minutes per active session. The call uses the existing `userinfo` endpoint with the access token held in server memory, so no new Okta configuration or credential is needed. Outage behaviour: a record within its recheck interval is accepted; a record due for recheck fails closed with the "could not verify your login credentials" page.
+- **Okta dependency:** adds one runtime call to Okta, at sign-in, using the existing `userinfo` endpoint, so no new Okta configuration or credential is needed. If Okta cannot confirm the user the sign-in is refused. Nothing calls Okta after sign-in (design Decision 14).
 - **Automated testing:** no test-only bypass is added. The Playwright end-to-end tests sign in through Okta in a real browser, so their sessions pass the check. Any backend API test that relies on a locally minted session will stop working; none exists in this repository. If a real consumer is found, a test-session mechanism can be designed for it in a separate change.
 - **Logging and monitoring:** new structured log events, and a new Elasticsearch alert (watcher), documented in a Markdown file under `docs/` that shows the request used to create it in each logging environment. Its email routing (support@izgateway.org or another approved connection) needs confirming with the monitoring owners.
 - **Jurisdiction scoping and encrypted fields:** no change to either. Existing authorization decisions are unaffected for sessions that pass the check.
