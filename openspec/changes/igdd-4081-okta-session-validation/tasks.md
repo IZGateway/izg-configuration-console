@@ -13,6 +13,28 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T00:25:50.100Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~2f7ec21a-06e7-41ef-9903-6ea8bd5f10d0
+    summary: Add task group 10 for deploy approval
+  - date: '2026-12-18T23:15:41.475Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~a7ced509-2bfd-4379-b94f-1baec7484fe3
+    summary: Alert document renamed to docs/elastic-security-alerts.md
   - date: '2026-12-18T23:03:18.121Z'
     user: boonek
     agent:
@@ -119,13 +141,24 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 ## 7. Elasticsearch alert document
 
-- [ ] 7.1 Write `docs/elastic-okta-invalid-session-alert.md` with the `PUT _watcher/watch/...` request in a code block: every minute, last 70 seconds, `eventType: InvalidSession`, at most 100 hits, one plain-text email per hit with the subtype and document `_id` in the subject, sent to support@izgateway.org. Include the placeholders (index pattern, email account), the cluster email-account requirement, the 100-hit limit, and the test step using `_execute`.
+- [ ] 7.1 Write `docs/elastic-security-alerts.md` (it will also hold the refused-deploy watch) with the `PUT _watcher/watch/...` request in a code block: every minute, last 70 seconds, `eventType: InvalidSession`, at most 100 hits, one plain-text email per hit with the subtype and document `_id` in the subject, sent to support@izgateway.org. Include the placeholders (index pattern, email account), the cluster email-account requirement, the 100-hit limit, and the test step using `_execute`.
 - [ ] 7.2 Confirm with the monitoring owners that support@izgateway.org (or another approved connection) is the delivery path.
 
 ## 8. Documentation
 
 - [ ] 8.1 Update the Authentication section of `CLAUDE.md` (sign-in record, check in `buildRequestContext`, bound-key rule now enforced in Node) and `src/.env.template`.
 - [ ] 8.2 Mention the new records and recheck in the user-facing and technical docs that describe sessions, and note that everyone signs in again after this release.
+
+## 10. Deploy approval (do before group 9)
+
+- [ ] 10.1 Harden `src/lib/getChangeRequestStatus.ts`: verify Jira's TLS certificate (remove `rejectUnauthorized: false`), add the timeout, retry (`JIRA_VERIFY_TIMEOUT_MS`, `JIRA_VERIFY_RETRIES`, `JIRA_VERIFY_RETRY_DELAY_MS`), classify failures (404, 401/403, unreachable), never log the Authorization header or body. Keep the return shape. Add the three variables to `src/.env.template`.
+- [ ] 10.2 Add the approved-status module (reads `JIRA_API_ISSUE_DEPLOY_STATE`, default `Approved`).
+- [ ] 10.3 Change the deploy handler: `byMethod: { POST: ... }`, remove the `GET` check and `throw`, run the approval check first (404 / 403 `no_ticket` / 403 `not_approved` / 403 `ticket_not_found` / 503 `unconfirmable`), return before any data change, fix the Swagger block (`post`, `/api/changerequest/deploy/{id}`, 403/404/405/503).
+- [ ] 10.4 Log `DeployRefused` (error) and `DeployUnconfirmed` (warn) with the Decision 12 fields (explicit `null`s); put the ticket id and status on the success log.
+- [ ] 10.5 UI: `deployConfirmation.tsx` uses `POST`; `/api/changerequeststatus/[id]` returns the approved-status name; `DeployConnection/index.tsx` compares against it and drops the hard-coded constant.
+- [ ] 10.6 Tests: rename `deploy.test.ts` GET cases to POST and add approved, draft without ticket, not approved, ticket not found, Jira unreachable, nothing changed on any refusal, GET answered 405, success log names the ticket; Jira client status-mapping and retry tests; change the RBAC matrix probe (`e2e/rbac/matrix.ts:442`) from `PATCH` to `POST` and fix its comment.
+- [ ] 10.7 Add the refused-deploy watch to `docs/elastic-security-alerts.md` (task 7.1): every minute, last 70 seconds, `eventType: DeployRefused`, one email per hit, subject `Deploy refused: <reason> (<_id>)`; confirm the delivery path with the monitoring owners (task 7.2).
+- [ ] 10.8 Update the documentation (task 8) to describe the deploy approval check and the POST-only route.
 
 ## 9. Verification and release
 

@@ -13,6 +13,32 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~75b6a9e1-a682-4d07-9430-28a992ae3044
   summary: 'Start design.md: context, goals, Decision 1 (server-held sign-in record)'
 updated:
+  - date: '2026-12-19T00:25:43.283Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~2f7ec21a-06e7-41ef-9903-6ea8bd5f10d0
+    summary: >-
+      Add deploy-approval design decisions 10-13 and risk, all approved by user;
+      Add deploy-approval design decisions 10-13, all approved by user
+  - date: '2026-12-18T23:15:39.474Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~a7ced509-2bfd-4379-b94f-1baec7484fe3
+    summary: >-
+      Alert document renamed to docs/elastic-security-alerts.md, holding every
+      watch
   - date: '2026-12-18T23:00:11.675Z'
     user: boonek
     agent:
@@ -303,13 +329,54 @@ The events follow the existing `logAccessDenied` pattern (`eventType` plus a mes
 
 **Status: approved, with the file name, interval, and window set by the user.**
 
-- File: `docs/elastic-okta-invalid-session-alert.md`. It holds one `PUT _watcher/watch/...` request in a code block, the event name it matches, where it sends mail, and a test step using the watch's `_execute` API.
+- File: `docs/elastic-security-alerts.md`, which holds every watch the console needs (this one, and the refused-deploy watch). For each watch it holds one `PUT _watcher/watch/...` request in a code block, the event name it matches, where it sends mail, and a test step using the watch's `_execute` API.
 - The log index pattern and the email account name are placeholders, since they differ per environment and the repository is public. Watcher email also needs an email account configured in the cluster, and the document says so.
 - The watch runs every minute and searches the last 70 seconds for `eventType: InvalidSession`, so late-arriving events fall inside a 10-second overlap. It returns at most 100 hits per run.
 - A `foreach` action sends one email per hit to support@izgateway.org. The subject carries the subtype and the document `_id`. The body is plain text, so a hostile claimed value is never rendered as markup.
 - Debouncing and deduplication (including an event emailed twice at a window edge) are left to the help desk system (JSM).
 - A burst of more than 100 events in one window emails only the first 100; the document says so and how to raise the limit. All events remain in the logs.
 - The watch does not match `OktaUnreachable`.
+
+### Decision 10: The approval check sits first in the deploy handler, and deploy is POST only
+
+**Status: approved.**
+
+The handler (`src/pages/api/changerequest/deploy/[...slug].ts`) runs the check right after the change request loads, before the password lookup and before any write. Order: (1) change request not found: 404, reason `change_request_not_found` (today this throws and returns 500); (2) `jiraId` null or empty: 403, reason `no_ticket`; (3) read the ticket status from Jira on every deploy, never cached: not the approved status gives 403 `not_approved`, Jira ticket missing gives 403 `ticket_not_found`, Jira unreadable gives 503 `unconfirmable`; (4) continue into the existing deploy code, unchanged. Every refusal returns before the destination update, audit record, change request deletion and hub refresh, and a test asserts none of those is called. The handler declares `byMethod: { POST: { page: 'changerequest', capability: 'canDeployChange' } }`, so the wrapper answers 405 to every other method and the hand-written method check and `throw` are removed. The check is inline in the handler, not a shared module, because only this route deploys.
+
+### Decision 11: How the server reads the ticket status from Jira
+
+**Status: approved, including turning on certificate verification.**
+
+`getChangeRequestStatus` is changed (return shape kept, so existing callers work): it verifies Jira's TLS certificate (it set `rejectUnauthorized: false`, so an on-path attacker could have forged "Approved"; the URL is Atlassian cloud with a public CA, confirmed on dev in task 9.3), has a timeout, and classifies failures.
+
+| Jira answers | Meaning | Deploy result |
+|---|---|---|
+| 200, status name equals the approved name (exact match) | approved | continues |
+| 200, any other status | `not_approved` | 403 |
+| 404 | `ticket_not_found` | 403 |
+| 401 or 403 (our own Jira credential is bad) | `unconfirmable` | 503, not retried |
+| network error, timeout, 5xx, 429 | unreachable | retry, then `unconfirmable` 503 |
+
+Retry follows the Okta rules: 2 s timeout, 2 retries, 200 ms pause, configurable through `JIRA_VERIFY_TIMEOUT_MS`, `JIRA_VERIFY_RETRIES`, `JIRA_VERIFY_RETRY_DELAY_MS` (defaulted, added to `src/.env.template`). The helper never logs the Authorization header or the response body, only the ticket id and status code.
+
+### Decision 12: Log events and the help desk alert for deploy refusals
+
+**Status: approved, including alerting on every refusal reason.**
+
+- Refused: `logger.error('Deploy refused: ...', { eventType: 'DeployRefused', reason, ... })`, reason one of `no_ticket`, `not_approved`, `ticket_not_found`, `change_request_not_found`. Fields: change request id, `jiraId`, `jiraStatus`, destination id and type, verified user name, source IP and forwarding header, user-agent, `deniedAt`. Fields that do not apply are an explicit `null`. IP and user-agent come from the helper built for the Okta events (group 6).
+- Unconfirmable: `logger.warn('Deploy not confirmed: Jira could not be reached', { eventType: 'DeployUnconfirmed', ... })`, same fields, lower severity, no alert.
+- Success: the existing "Jira change request X deployed successfully" line stays, with structured `jiraId` and `jiraStatus` that are never null for a deployed request.
+- Alert: the second watch in `docs/elastic-security-alerts.md`, every minute over the last 70 seconds, `eventType: DeployRefused`, at most 100 hits, one plain-text email per hit to support@izgateway.org, subject `Deploy refused: <reason> (<document _id>)` so JSM can route on the reason. It alerts on every reason, including `change_request_not_found` (route probing); JSM can treat it differently by subject. Dedup stays with JSM. `DeployUnconfirmed` does not alert.
+
+### Decision 13: The console side, the approved-status name, and test updates
+
+**Status: approved. Routes that change a destination outside a change request (maintenance, circuit breaker reset) need no follow-up: they are operational actions, not configuration changes that need approval.**
+
+- A small module reads `JIRA_API_ISSUE_DEPLOY_STATE` (already in `src/.env.template`, unused today), default `Approved`, and the deploy handler uses it.
+- `/api/changerequeststatus/[id]` adds the approved-status name to its response, and `DeployConnection/index.tsx` compares against that, replacing the hard-coded `JIRA_STATUS_FOR_DEPLOY`. No `NEXT_PUBLIC_` variable is needed. The UI is a convenience; the server decides.
+- `deployConfirmation.tsx` calls with `POST`.
+- The Swagger block becomes `post`, path `/api/changerequest/deploy/{id}`, with 403, 404, 405 and 503 responses.
+- Tests: `deploy.test.ts` renamed from GET to POST with cases for approved, draft without ticket, not approved, ticket not found, Jira unreachable, nothing changed on any refusal, GET answered 405, and the success log naming the ticket; Jira client tests for the status mapping and retries; the RBAC matrix probe (`e2e/rbac/matrix.ts:442`) moves from `PATCH` to `POST` with its comment fixed.
 
 ## Risks / Trade-offs
 
@@ -319,6 +386,7 @@ The events follow the existing `logAccessDenied` pattern (`eventType` plus a mes
 - Rejecting unbound sessions can lock out a user whose key binding fails; they must sign in again.
 - A burst of more than 100 invalid-session events in one watch window emails only the first 100. All events stay in the logs.
 - A deployment or restart makes every active user fail the record lookup once, which raises one alert per user. Operators expect this and correlate it with the logged server start time.
+- Deploy approval now depends on Jira being reachable and on the console's Jira credential; a Jira outage blocks every deploy (fails closed, 503, logged as `DeployUnconfirmed`). Callers other than the console that deploy with GET now get 405.
 - The access token lifetime for this tenant is not yet known. It is determined in task group 1 and may bound how long a session can last.
 
 ## Migration Plan
