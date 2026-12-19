@@ -1,7 +1,7 @@
 ---
 schema_version: '1.0'
 updated:
-  - date: '2026-12-19T01:05:20.705Z'
+  - date: '2026-12-19T01:05:17.340Z'
     user: boonek
     agent:
       name: Claude Code
@@ -12,9 +12,9 @@ updated:
     prompt_uri: >-
       prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
     summary: >-
-      Same Authentication section update in the Copilot copy; Same Backends
-      update in the Copilot copy
-  - date: '2026-12-18T19:03:10.210Z'
+      Document sign-in record and bound-key enforcement in Authentication
+      section; Document deploy approval check in Backends section
+  - date: '2026-12-18T18:18:09.473Z'
     user: boonek
     agent:
       name: claude-code
@@ -23,12 +23,14 @@ updated:
       name: claude-sonnet-5-5
       version: '5.5'
     prompt_uri: >-
-      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~884cb84b-b310-4d11-a6be-9f285f9d67d0
-    summary: Sync copilot-instructions.md with CLAUDE.md hotfix guidance (IGDD-4081)
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~eb4a435d-5d7e-483e-8411-27eeeab4f609
+    summary: >-
+      Add hotfix branching guidance to the Git rule for the 1.21.1 hotfix
+      (IGDD-4081)
 ticket: IGDD-4081
 created:
-  date: '2026-04-29T15:12:44.000Z'
-  user: Keith W. Boone
+  date: '2026-12-11T14:35:50.000Z'
+  user: akanuri9
 change_request: igdd-4081-okta-session-validation
 ---
 # CLAUDE.md
