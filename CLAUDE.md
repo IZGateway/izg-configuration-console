@@ -1,6 +1,17 @@
 ---
 schema_version: '1.0'
 updated:
+  - date: '2026-12-19T04:53:26.584Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~0df00d59-c0fe-4a6d-8c87-25c9c3a7edea
+    summary: deploy.yml now also runs for hotfix branches
   - date: '2026-12-19T04:32:24.460Z'
     user: boonek
     agent:
@@ -119,7 +130,7 @@ npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path 
 
 ## CI / deploy
 
-- `deploy.yml` runs on push **and pull requests** to `develop`, skipping changes that touch only other workflow files. It runs `npm ci`, then `code-quality-check`, then the release and scan script tests (`test:release-validation`, `test:scan-workflow`), then a Docker build pushed to ECR, then a forced ECS redeploy of the dev service. The Jest step is commented out.
+- `deploy.yml` runs on push **and pull requests** to `develop` and `hotfix/**` (a hotfix deploys to dev the same way), skipping changes that touch only other workflow files. It runs `npm ci`, then `code-quality-check`, then the release and scan script tests (`test:release-validation`, `test:scan-workflow`), then a Docker build pushed to ECR, then a forced ECS redeploy of the dev service. The Jest step is commented out.
 - `release.yml` / `hotfix.yml` (manual) call `_release_common.yml`, which creates the release branch and release notes and sets the version, then runs `code-quality-check`, `npm test` (`continue-on-error`), and `npm audit --audit-level=high`, then pushes the image.
 - `security-updates.yml` runs daily. It applies minor-version bumps (`ncu --target minor`) and adds or prunes `overrides` using `@izgateway/dependency-scripts`, then runs `code-quality-check`, Jest (non-blocking), and `npm run build`. It merges its own PR once the checks pass (see `.github/workflows/README.md`).
 - `playwright-nightly.yml` runs on weekdays. It starts the dev Hub and console, runs the e2e suite and then the RBAC matrix (report-only), stops them, and reports failures to Jira.
