@@ -5,12 +5,15 @@ import Container from '../../components/Container'
 import AppHeaderBar from '../../components/AppHeader'
 import AccessControlComponent from '../../components/AccessControl'
 import AccessDenied from '../../components/AccessDenied'
+import VerificationFailed from '../../components/VerificationFailed'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 
 const AccessControl = ({
   accessDenied,
+  verificationFailed,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
   if (accessDenied) return <AccessDenied title="Access Control" />
+  if (verificationFailed) return <VerificationFailed title="Access Control" />
 
   return (
     <Container title="Access Control">

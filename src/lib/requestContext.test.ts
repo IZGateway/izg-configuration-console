@@ -5,10 +5,30 @@ jest.mock('next-auth', () => ({ getServerSession: jest.fn() }))
 jest.mock('next-auth/jwt', () => ({ getToken: jest.fn() }))
 jest.mock('../pages/api/auth/[...nextauth]', () => ({ authOptions: {} }))
 
+jest.unmock('./security/oktaSessionCheck')
 import { getServerSession } from 'next-auth'
 import { getToken } from 'next-auth/jwt'
 import { buildRequestContext, withRequestContext } from './requestContext'
 import { asyncRequestContext } from './Context'
+import {
+  clearSignInRecordsForTest,
+  createSignInRecord,
+} from './security/oktaSessionCheck'
+
+// The verified-session cases need the sign-in record a real sign-in leaves
+// behind (IGDD-4081); without it the session is correctly dropped.
+const signedIn = () =>
+  createSignInRecord({
+    sessionId: 'sess-1',
+    sub: '00uABCDEFGHIJKLMNOPQ',
+    oktaJti: 'ID.x',
+    authTime: 1782408092,
+    accessToken: 'tok',
+  })
+beforeEach(() => {
+  clearSignInRecordsForTest()
+  signedIn()
+})
 
 describe('buildRequestContext (IGDD-2223 follow-up)', () => {
   it('builds the context from session + token and preserves user/sub', async () => {
@@ -16,7 +36,7 @@ describe('buildRequestContext (IGDD-2223 follow-up)', () => {
       user: { name: 'Austin Moody', email: 'amoody@example.com' },
     })
     ;(getToken as jest.Mock).mockResolvedValue({
-      sub: '00uABC',
+      sub: '00uABCDEFGHIJKLMNOPQ',
       sessionId: 'sess-1',
       oktaJti: 'ID.x',
       authTime: 1782408092,
@@ -29,8 +49,8 @@ describe('buildRequestContext (IGDD-2223 follow-up)', () => {
     const ctx = await buildRequestContext(req, {} as any)
 
     expect(ctx.user).toBe('Austin Moody')
-    expect(ctx.sub).toBe('00uABC')
-    expect(ctx.userId).toBe('00uABC')
+    expect(ctx.sub).toBe('00uABCDEFGHIJKLMNOPQ')
+    expect(ctx.userId).toBe('00uABCDEFGHIJKLMNOPQ')
     expect(ctx.email).toBe('amoody@example.com')
     expect(ctx.sessionId).toBe('sess-1')
     expect(ctx.jti).toBe('ID.x') // sourced from token.oktaJti
@@ -43,7 +63,7 @@ describe('buildRequestContext (IGDD-2223 follow-up)', () => {
     // be populated, so the logger never attaches a sessionUser block.
     ;(getServerSession as jest.Mock).mockResolvedValue(null)
     ;(getToken as jest.Mock).mockResolvedValue({
-      sub: '00uABC',
+      sub: '00uABCDEFGHIJKLMNOPQ',
       sessionId: 'sess-1',
       oktaJti: 'ID.x',
       authTime: 1782408092,
@@ -68,7 +88,7 @@ describe('withRequestContext (getServerSideProps wrapper)', () => {
       user: { name: 'Austin Moody', email: 'amoody@example.com' },
     })
     ;(getToken as jest.Mock).mockResolvedValue({
-      sub: '00uABC',
+      sub: '00uABCDEFGHIJKLMNOPQ',
       sessionId: 'sess-1',
       oktaJti: 'ID.x',
       authTime: 1782408092,
@@ -79,7 +99,7 @@ describe('withRequestContext (getServerSideProps wrapper)', () => {
       // active store is the same context object handed to the handler — this is
       // what lets downstream logs pick up sessionUser automatically.
       expect(asyncRequestContext.getStore()).toBe(requestContext)
-      expect(requestContext.userId).toBe('00uABC')
+      expect(requestContext.userId).toBe('00uABCDEFGHIJKLMNOPQ')
       expect(requestContext.email).toBe('amoody@example.com')
       return { props: { ok: true } }
     })

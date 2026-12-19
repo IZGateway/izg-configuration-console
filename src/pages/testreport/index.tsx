@@ -5,6 +5,7 @@ import { InferGetServerSidePropsType } from 'next'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import TestReportTable from '../../components/TestReport'
 import AccessDenied from '../../components/AccessDenied'
+import VerificationFailed from '../../components/VerificationFailed'
 import DbClientFactory from '../../lib/db/DbClientFactory'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 import { can } from '../../lib/security/policy'
@@ -14,6 +15,7 @@ const TestReport = (
   props: InferGetServerSidePropsType<typeof getServerSideProps>
 ) => {
   if (props.accessDenied) return <AccessDenied title="Test Report" />
+  if (props.verificationFailed) return <VerificationFailed title="Test Report" />
 
   return (
     <Container maxWidth="xl">
