@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
-  - date: '2026-12-19T01:01:57.432Z'
+  - date: '2026-12-19T01:05:23.583Z'
     user: boonek
     agent:
       name: Claude Code
@@ -25,7 +25,8 @@ updated:
       prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
     summary: >-
       Mark group 3 tasks complete; Mark group 4 (except 4.3) and group 6 tasks
-      complete; Mark 4.3 and group 5 complete; Mark 7.1, 8.1, 8.2 complete
+      complete; Mark 4.3 and group 5 complete; Mark 7.1, 8.1, 8.2 complete; Mark
+      group 10 complete
   - date: '2026-12-19T00:25:50.100Z'
     user: boonek
     agent:
@@ -164,14 +165,14 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 ## 10. Deploy approval (do before group 9)
 
-- [ ] 10.1 Harden `src/lib/getChangeRequestStatus.ts`: verify Jira's TLS certificate (remove `rejectUnauthorized: false`), add the timeout, retry (`JIRA_VERIFY_TIMEOUT_MS`, `JIRA_VERIFY_RETRIES`, `JIRA_VERIFY_RETRY_DELAY_MS`), classify failures (404, 401/403, unreachable), never log the Authorization header or body. Keep the return shape. Add the three variables to `src/.env.template`.
-- [ ] 10.2 Add the approved-status module (reads `JIRA_API_ISSUE_DEPLOY_STATE`, default `Approved`).
-- [ ] 10.3 Change the deploy handler: `byMethod: { POST: ... }`, remove the `GET` check and `throw`, run the approval check first (404 / 403 `no_ticket` / 403 `not_approved` / 403 `ticket_not_found` / 503 `unconfirmable`), return before any data change, fix the Swagger block (`post`, `/api/changerequest/deploy/{id}`, 403/404/405/503).
-- [ ] 10.4 Log `DeployRefused` (error) and `DeployUnconfirmed` (warn) with the Decision 12 fields (explicit `null`s); put the ticket id and status on the success log.
-- [ ] 10.5 UI: `deployConfirmation.tsx` uses `POST`; `/api/changerequeststatus/[id]` returns the approved-status name; `DeployConnection/index.tsx` compares against it and drops the hard-coded constant.
-- [ ] 10.6 Tests: rename `deploy.test.ts` GET cases to POST and add approved, draft without ticket, not approved, ticket not found, Jira unreachable, nothing changed on any refusal, GET answered 405, success log names the ticket; Jira client status-mapping and retry tests; change the RBAC matrix probe (`e2e/rbac/matrix.ts:442`) from `PATCH` to `POST` and fix its comment.
-- [ ] 10.7 Add the refused-deploy watch to `docs/elastic-security-alerts.md` (task 7.1): every minute, last 70 seconds, `eventType: DeployRefused`, one email per hit, subject `Deploy refused: <reason> (<_id>)`; confirm the delivery path with the monitoring owners (task 7.2).
-- [ ] 10.8 Update the documentation (task 8) to describe the deploy approval check and the POST-only route.
+- [x] 10.1 Harden `src/lib/getChangeRequestStatus.ts`: verify Jira's TLS certificate (remove `rejectUnauthorized: false`), add the timeout, retry (`JIRA_VERIFY_TIMEOUT_MS`, `JIRA_VERIFY_RETRIES`, `JIRA_VERIFY_RETRY_DELAY_MS`), classify failures (404, 401/403, unreachable), never log the Authorization header or body. Keep the return shape. Add the three variables to `src/.env.template`.
+- [x] 10.2 Add the approved-status module (reads `JIRA_API_ISSUE_DEPLOY_STATE`, default `Approved`).
+- [x] 10.3 Change the deploy handler: `byMethod: { POST: ... }`, remove the `GET` check and `throw`, run the approval check first (404 / 403 `no_ticket` / 403 `not_approved` / 403 `ticket_not_found` / 503 `unconfirmable`), return before any data change, fix the Swagger block (`post`, `/api/changerequest/deploy/{id}`, 403/404/405/503).
+- [x] 10.4 Log `DeployRefused` (error) and `DeployUnconfirmed` (warn) with the Decision 12 fields (explicit `null`s); put the ticket id and status on the success log.
+- [x] 10.5 UI: `deployConfirmation.tsx` uses `POST`; `/api/changerequeststatus/[id]` returns the approved-status name; `DeployConnection/index.tsx` compares against it and drops the hard-coded constant.
+- [x] 10.6 Tests: rename `deploy.test.ts` GET cases to POST and add approved, draft without ticket, not approved, ticket not found, Jira unreachable, nothing changed on any refusal, GET answered 405, success log names the ticket; Jira client status-mapping and retry tests; change the RBAC matrix probe (`e2e/rbac/matrix.ts:442`) from `PATCH` to `POST` and fix its comment.
+- [x] 10.7 Add the refused-deploy watch to `docs/elastic-security-alerts.md` (task 7.1): every minute, last 70 seconds, `eventType: DeployRefused`, one email per hit, subject `Deploy refused: <reason> (<_id>)`; confirm the delivery path with the monitoring owners (task 7.2).
+- [x] 10.8 Update the documentation (task 8) to describe the deploy approval check and the POST-only route.
 
 ## 9. Verification and release
 

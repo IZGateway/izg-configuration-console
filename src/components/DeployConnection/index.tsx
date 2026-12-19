@@ -10,14 +10,14 @@ import { ChangeRequestPageAccessControl } from '../../lib/type/PageAccessControl
 import useRoleAccess from '../../lib/security/useRoleAccess'
 import { DestinationChangeRequest } from '../../lib/type/DestinationChangeRequest'
 
-const JIRA_STATUS_FOR_DEPLOY = 'Approved'
-
 interface DeployConnectionProps {
   changeRequest: DestinationChangeRequest
   jiraUrl: string
 }
 
 interface ChangeRequestStatusData {
+  // The status the server requires before it will deploy (IGDD-4081).
+  approvedStatus: string
   fields: {
     status: {
       name: string
@@ -42,6 +42,7 @@ const DeployConnection: React.FC<DeployConnectionProps> = (props) => {
   if (changerequestStatusLoading) return <div>loading...</div>
 
   const status = changerequestStatusData.fields.status.name
+  const approved = status === changerequestStatusData.approvedStatus
 
   return (
     <>
@@ -73,7 +74,7 @@ const DeployConnection: React.FC<DeployConnectionProps> = (props) => {
             />
           )}
           {accessLevels.canDeployChange &&
-            status === JIRA_STATUS_FOR_DEPLOY && (
+            approved && (
               <DeployConfirmation {...changeRequest} />
             )}
           <ViewChangeRequestTicket
@@ -86,7 +87,7 @@ const DeployConnection: React.FC<DeployConnectionProps> = (props) => {
               when EITHER is held and each button gates on its own flag. It
               used to show on canRescheduleRequest alone, which also decided
               whether Cancel appeared. */}
-          {status !== JIRA_STATUS_FOR_DEPLOY &&
+          {!approved &&
             (accessLevels.canRescheduleRequest ||
               accessLevels.canCancelRequest) && (
               <MakeChanges

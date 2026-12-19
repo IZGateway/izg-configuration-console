@@ -1,7 +1,7 @@
 ---
 schema_version: '1.0'
 updated:
-  - date: '2026-12-19T01:01:48.772Z'
+  - date: '2026-12-19T01:05:20.705Z'
     user: boonek
     agent:
       name: Claude Code
@@ -11,7 +11,9 @@ updated:
       version: '5.5'
     prompt_uri: >-
       prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
-    summary: Same Authentication section update in the Copilot copy
+    summary: >-
+      Same Authentication section update in the Copilot copy; Same Backends
+      update in the Copilot copy
   - date: '2026-12-18T19:03:10.210Z'
     user: boonek
     agent:
@@ -96,7 +98,7 @@ npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path 
 - **Data access:** `DbClientFactory.getDbClient()` (`src/lib/db/`) always returns the DynamoDB client (`dynamo.ts`). It uses one table from `DYNAMODB_TABLE`, and `DYNAMODB_ENDPOINT` points it at a local endpoint. `DB_TYPE` is read but ignored. When `DB_ENCRYPTION_KEYNAME` is set, the client is wrapped in `EncryptedRepository` (field crypto in `src/lib/security/crypto/`). `MOCK_ENDPOINT_STATUS=true` swaps in mock destinations in non-production builds. The README and the root `docker-compose.yml` still describe MySQL; the code does not use it.
 - **Backends:**
   - IZ Gateway Hub over mutual TLS. The client cert comes from `IZG_ENDPOINT_CRT_PATH` / `IZG_ENDPOINT_KEY_PATH` / `IZG_ENDPOINT_PASSCODE`, and the Hub endpoints are a JSON array in `IZG_STATUS_ENDPOINT_URL`. It serves status history, refresh, circuit-breaker reset, and connection tests (`src/lib/connectiontests/`, one class per test type in `impl/`).
-  - Jira REST API for change-request tickets (`src/lib/createchangerequestticket.ts`).
+  - Jira REST API for change-request tickets (`src/lib/createchangerequestticket.ts`). `POST /api/changerequest/deploy/{id}` reads the ticket's status from Jira on every call (`src/lib/getChangeRequestStatus.ts`, certificate verified, timeout and retries) and deploys only when it equals `JIRA_API_ISSUE_DEPLOY_STATE` (default `Approved`); refusals log `DeployRefused` (alerted) or `DeployUnconfirmed` and change nothing (IGDD-4081).
   - Elasticsearch for console metrics (`src/lib/repositories/ElasticRepository.ts`, server-side only).
   - AWS Secrets Manager for the DB field-encryption key and the API key signing material (`cryptoSupport.ts`, `src/lib/apikeys/jwt.ts`).
 - **Request context and logging:** `withMiddleware` stores per-request identity, including the role that granted access (`grantedBy`), in AsyncLocalStorage (`src/lib/Context.ts`, `requestContext.ts`). The winston/ECS logger (root `logger.ts`) reads it for audit attribution. Edge middleware cannot use either.
