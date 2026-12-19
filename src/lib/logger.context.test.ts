@@ -15,12 +15,13 @@ const authedContext: Context = {
   authTime: 1782408092,
 }
 
+// jti is deliberately left out of the logged sessionUser (PR #832 review): see
+// the comment on injectUserContext in logger.ts.
 const expectedSessionUser = {
   name: 'Austin Moody',
   userId: '00uABC',
   email: 'amoody@example.com',
   sessionId: 'sess-123',
-  jti: 'ID.abc',
   authTime: 1782408092,
   ip: '203.0.113.7',
 }

@@ -161,13 +161,16 @@ export const authOptions = {
         // sessionId; ordinary log lines carry sessionUser but not groups (IGDD-2223).
         // Logs the FULL role set: with a union model, recording one role would
         // make "which role authorized this action?" unanswerable afterwards.
+        // `jti` is left out of this sessionUser, same as the routine-log
+        // injector (logger.ts) — it's the one field in the IGDD-4081
+        // sign-in-record match tuple that isn't otherwise visible in logs
+        // (PR #832 review).
         logger.info('Session established', {
           sessionUser: {
             name: profile.name ?? token.name,
             userId: token.sub,
             email: profile.email ?? token.email,
             sessionId: token.sessionId,
-            jti: token.oktaJti,
             authTime: token.authTime,
           },
           groups: token.groups,

@@ -65,7 +65,11 @@ describe('next-auth jwt callback — audit session identity (IGDD-2223)', () => 
     expect(established).toHaveLength(1)
     const meta = established[0]?.[1]
     expect(meta.sessionUser.sessionId).toBe(token.sessionId)
-    expect(meta.sessionUser.jti).toBe('ID.xyz')
+    // jti is deliberately left out of this log (PR #832 review): it's the one
+    // field in the sign-in-record match tuple that routine logs don't already
+    // expose, so leaving it out of logs keeps a leaked log line + the signing
+    // secret from being enough to reconstruct a cookie matching a live record.
+    expect(meta.sessionUser.jti).toBeUndefined()
     expect(meta.sessionUser.userId).toBe('00uABC')
     expect(meta.groups).toEqual(['izg-ops'])
     // The snapshot records the FULL role set, not a single role: permissions are

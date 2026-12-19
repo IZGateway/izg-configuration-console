@@ -64,8 +64,8 @@ export function withPageAccess<
 
   // Wrap withRequestContext rather than sitting beside it, so the gate, the
   // denial event and the handler all run inside `asyncRequestContext` and the
-  // event inherits the sessionUser block (userId, email, sessionId, jti) from
-  // the existing ALS logger injector.
+  // event inherits the sessionUser block (userId, email, sessionId, authTime)
+  // from the existing ALS logger injector.
   return withRequestContext<T & AccessDeniedProp>(
     async (context, requestContext) => {
       // The Okta origin check ran in `buildRequestContext` (IGDD-4081). A session

@@ -38,6 +38,13 @@ const versionFormat = winston.format((info) => {
  * the request is unauthenticated — it never fabricates identity and never
  * throws. `undefined` fields are dropped by JSON serialization.
  *
+ * `jti` is deliberately left out: `sessionId`, `userId`, and `authTime` are
+ * already here on every authenticated request, so `jti` is the only field in
+ * the IGDD-4081 sign-in-record match tuple that routine logs don't otherwise
+ * expose. Someone holding the cookie-signing secret and read access to these
+ * logs cannot reconstruct a cookie matching another user's live record
+ * without it (PR #832 review).
+ *
  * Exported for unit testing.
  */
 export const injectUserContext = (info: winston.Logform.TransformableInfo) => {
@@ -51,7 +58,6 @@ export const injectUserContext = (info: winston.Logform.TransformableInfo) => {
       userId: ctx.userId,
       email: ctx.email,
       sessionId: ctx.sessionId,
-      jti: ctx.jti,
       authTime: ctx.authTime,
       ip: ctx.ipAddress,
     }
