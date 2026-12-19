@@ -10,7 +10,6 @@ import {
   serializeAllowedUser,
 } from '../../lib/type/AllowedUser'
 import AccessDenied from '../../components/AccessDenied'
-import VerificationFailed from '../../components/VerificationFailed'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 import DbClientFactory from '../../lib/db/DbClientFactory'
 import { subjectOf } from '../../lib/security/authzsubject'
@@ -21,7 +20,6 @@ const OnboardingPage = (
   props: InferGetServerSidePropsType<typeof getServerSideProps>
 ) => {
   if (props.accessDenied) return <AccessDenied title="Onboarding" />
-  if (props.verificationFailed) return <VerificationFailed title="Onboarding" />
 
   return (
     <Container title="Onboarding">

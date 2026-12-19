@@ -7,9 +7,7 @@ import { logAccessDenied } from '../../lib/security/accessDeniedAudit'
 import { subjectOf } from '../../lib/security/authzsubject'
 import {
   logInvalidSession,
-  logOktaUnreachable,
   requestFacts,
-  VERIFICATION_FAILED_MESSAGE,
 } from '../../lib/security/invalidSessionAudit'
 import { toEcsUrl } from '../../lib/utils/ecsUrl'
 import type { CcRole } from '../../lib/security/rolemapping'
@@ -237,16 +235,9 @@ const enforceOktaOrigin = (authz: RouteAuthz): Middleware => {
     if (!verification || verification.status === 'none' || verification.status === 'verified') {
       return next()
     }
-    if (verification.status === 'invalid') {
-      logInvalidSession(requestFacts(req, 'api'), verification)
-      res.status(401).send('unauthorized')
-      return
-    }
-    logOktaUnreachable(requestFacts(req, 'api'), verification)
-    res.status(503).json({
-      error: 'okta_unreachable',
-      message: VERIFICATION_FAILED_MESSAGE,
-    })
+    // `invalid` is the only status left.
+    logInvalidSession(requestFacts(req, 'api'), verification)
+    res.status(401).send('unauthorized')
   }
 }
 

@@ -189,21 +189,6 @@ describe('page coverage: an ungated page is a test failure', () => {
     }
   })
 
-  it('every gated page also renders the verification-failed state (IGDD-4081)', () => {
-    // withPageAccess answers { verificationFailed: true } when Okta cannot be
-    // reached; a page that ignores the prop would render its normal content
-    // for an unverified session.
-    for (const file of pageFiles) {
-      const src = fs.readFileSync(file, 'utf8')
-      if (!src.includes('withPageAccess')) continue
-      expect({
-        file: relPosix(file),
-        rendersVerificationFailed:
-          src.includes('VerificationFailed') && /verificationFailed/.test(src),
-      }).toEqual({ file: relPosix(file), rendersVerificationFailed: true })
-    }
-  })
-
   it('every ROUTE_ENTRY route is a page on disk that gates on its own key', () => {
     // A row whose page passes some other key to withPageAccess is dead: the
     // gate would read that key's PAGE_ENTRY instead of the row.

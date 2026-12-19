@@ -3,7 +3,6 @@ import TestConnection from '../../components/TestConnection'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import Container from '../../components/Container'
 import AccessDenied from '../../components/AccessDenied'
-import VerificationFailed from '../../components/VerificationFailed'
 import { InferGetServerSidePropsType } from 'next'
 import _ from 'lodash'
 import connectionTest from '../../lib/connectiontests'
@@ -70,7 +69,6 @@ const Test = (
   props: InferGetServerSidePropsType<typeof getServerSideProps>
 ) => {
   if (props.accessDenied) return <AccessDenied title="Test Connection" />
-  if (props.verificationFailed) return <VerificationFailed title="Test Connection" />
 
   return (
     <Container title="Test Connection">

@@ -2,14 +2,12 @@
  * @jest-environment node
  */
 jest.unmock('./oktaSessionCheck')
-import { inspect } from 'util'
 import {
   clearSignInRecordsForTest,
   createSignInRecord,
   deleteSignInRecord,
   idleExpiryMs,
   matchSignInRecord,
-  recheckIntervalMs,
   signInRecordCount,
   touchSignInRecord,
 } from './oktaSessionCheck'
@@ -22,7 +20,6 @@ const input = (extra: object = {}) => ({
   sub: '00uABC',
   oktaJti: 'ID.xyz',
   authTime: 1782408092,
-  accessToken: 'secret-access-token',
   ...extra,
 })
 
@@ -135,36 +132,18 @@ describe('sign-in records (IGDD-4081)', () => {
   })
 
   describe('configuration', () => {
-    it('defaults both intervals to 30 minutes', () => {
+    it('defaults the idle expiry to 30 minutes', () => {
       expect(idleExpiryMs()).toBe(30 * MINUTE)
-      expect(recheckIntervalMs()).toBe(30 * MINUTE)
     })
 
-    it('reads the intervals from the environment', () => {
+    it('reads the idle expiry from the environment', () => {
       process.env.SESSION_RECORD_IDLE_MINUTES = '5'
-      process.env.OKTA_RECHECK_INTERVAL_MINUTES = '10'
       expect(idleExpiryMs()).toBe(5 * MINUTE)
-      expect(recheckIntervalMs()).toBe(10 * MINUTE)
     })
 
     it.each(['0', '-3', 'abc', ''])('ignores the invalid value "%s"', (value) => {
       process.env.SESSION_RECORD_IDLE_MINUTES = value
       expect(idleExpiryMs()).toBe(30 * MINUTE)
-    })
-  })
-
-  describe('the access token stays in memory', () => {
-    it('is available to the recheck through the accessor', () => {
-      const record = createSignInRecord(input(), T0)
-      expect(record.accessToken()).toBe('secret-access-token')
-    })
-
-    it('is absent from JSON, inspect, and string output of the record', () => {
-      const record = createSignInRecord(input(), T0)
-      expect(JSON.stringify(record)).not.toContain('secret-access-token')
-      expect(inspect(record)).not.toContain('secret-access-token')
-      expect(inspect({ nested: record }, { depth: 5 })).not.toContain('secret-access-token')
-      expect(JSON.stringify({ ...record })).not.toContain('secret-access-token')
     })
   })
 

@@ -6,14 +6,12 @@ import PageLoading from '../../components/Loader/PageLoading'
 import { Box } from '@mui/material'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import AccessDenied from '../../components/AccessDenied'
-import VerificationFailed from '../../components/VerificationFailed'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
 
 const Edit = ({
   accessDenied,
-  verificationFailed,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
   const router = useRouter()
   const { isReady, query } = router
@@ -23,8 +21,6 @@ const Edit = ({
   }, [isReady, query])
 
   if (accessDenied) return <AccessDenied title="Edit Connection" />
-
-  if (verificationFailed) return <VerificationFailed title="Edit Connection" />
 
   return !isReady ? (
     <PageLoading />

@@ -10,7 +10,6 @@ import logger from '../../../logger'
 import {
   describeClaimedSession,
   logInvalidSession,
-  logOktaUnreachable,
 } from './invalidSessionAudit'
 import type { InvalidSubtype } from './oktaSessionCheck'
 
@@ -21,8 +20,6 @@ beforeEach(() => jest.clearAllMocks())
 
 describe('InvalidSession event', () => {
   const subtypes: InvalidSubtype[] = [
-    'user_not_active',
-    'session_ended',
     'missing_okta_markers',
     'no_bound_key',
     'no_sign_in_record',
@@ -36,13 +33,13 @@ describe('InvalidSession event', () => {
     expect(meta.subtype).toBe(subtype)
   })
 
-  it('always carries subtype, with null when undetermined, and explicit nulls', () => {
+  it('always carries subtype, and explicit nulls', () => {
     logInvalidSession(
       { deniedAt: 'page' },
-      { subtype: null, failedChecks: [], boundKey: 'absent', claimed: {} }
+      { subtype: 'no_sign_in_record', failedChecks: [], boundKey: 'absent', claimed: {} }
     )
     const meta = (logger.error as jest.Mock).mock.calls[0][1]
-    expect(meta).toHaveProperty('subtype', null)
+    expect(meta).toHaveProperty('subtype', 'no_sign_in_record')
     expect(meta).toMatchObject({
       method: null,
       sourceIp: null,
@@ -56,18 +53,8 @@ describe('InvalidSession event', () => {
   })
 
   it('sends the url as an ECS object, not a string', () => {
-    logInvalidSession(facts, { subtype: null, failedChecks: [], boundKey: 'present', claimed })
+    logInvalidSession(facts, { subtype: 'no_sign_in_record', failedChecks: [], boundKey: 'present', claimed })
     expect(typeof (logger.error as jest.Mock).mock.calls[0][1].url).toBe('object')
-  })
-})
-
-describe('OktaUnreachable event', () => {
-  it('is a warning with its own event name', () => {
-    logOktaUnreachable(facts, { reason: 'timeout', boundKey: 'present', claimed })
-    expect(logger.error).not.toHaveBeenCalled()
-    const [message, meta] = (logger.warn as jest.Mock).mock.calls[0]
-    expect(message).toBe('Okta unreachable: session not verified')
-    expect(meta).toMatchObject({ eventType: 'OktaUnreachable', reason: 'timeout' })
   })
 })
 

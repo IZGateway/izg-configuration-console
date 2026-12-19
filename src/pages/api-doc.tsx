@@ -4,7 +4,6 @@ import useSWR from 'swr'
 import 'swagger-ui-react/swagger-ui.css'
 import { Alert, Box, Skeleton } from '@mui/material'
 import AccessDenied from '../components/AccessDenied'
-import VerificationFailed from '../components/VerificationFailed'
 import AppHeaderBar from '../components/AppHeader'
 import Close from '../components/Close'
 import Container from '../components/Container'
@@ -60,17 +59,14 @@ const appEnvironment =
  */
 function ApiDoc({
   accessDenied,
-  verificationFailed,
 }: InferGetServerSidePropsType<typeof getServerSideProps>) {
   // Not fetched at all on denial. The endpoint would refuse it anyway, but
   // there is no reason to make a request that can only fail.
   const { data: spec, error } = useSWR<Record<string, any>>(
-    accessDenied || verificationFailed ? null : '/api/swaggerjson'
+    accessDenied ? null : '/api/swaggerjson'
   )
 
   if (accessDenied) return <AccessDenied title="API Documentation" />
-
-  if (verificationFailed) return <VerificationFailed title="API Documentation" />
 
   // Header bar and title card, as on Admin Operations, plus Close (back to
   // Manage Connections), which Admin Operations doesn't have.

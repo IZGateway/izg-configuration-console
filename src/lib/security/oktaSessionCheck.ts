@@ -13,9 +13,7 @@
  * in again, which is accepted (see design.md, Decision 1).
  */
 
-import { callOktaUserinfo } from './oktaUserinfo'
-
-const STORE_KEY =Symbol.for('izg.configuration-console.signInRecords')
+const STORE_KEY = Symbol.for('izg.configuration-console.signInRecords')
 
 /**
  * The store hangs off `globalThis` so every route bundle in the process shares
@@ -38,10 +36,6 @@ const minutesFromEnv = (name: string, fallback: number): number => {
 export const idleExpiryMs = (): number =>
   minutesFromEnv('SESSION_RECORD_IDLE_MINUTES', 30) * 60 * 1000
 
-/** Time since the last Okta verification after which the next request rechecks. */
-export const recheckIntervalMs = (): number =>
-  minutesFromEnv('OKTA_RECHECK_INTERVAL_MINUTES', 30) * 60 * 1000
-
 export interface SignInRecordInput {
   sessionId: string
   /** The Okta user identifier (`sub`). */
@@ -50,10 +44,6 @@ export interface SignInRecordInput {
   oktaJti?: string
   /** The Okta `auth_time` claim, Unix seconds. */
   authTime?: number
-  /** The Okta access token. Held in memory only; never logged. */
-  accessToken: string
-  /** When the access token expires, Unix seconds (`account.expires_at`). */
-  accessTokenExpiresAt?: number
 }
 
 export class SignInRecord {
@@ -61,48 +51,31 @@ export class SignInRecord {
   readonly sub: string
   readonly oktaJti: string | undefined
   readonly authTime: number | undefined
-  readonly accessTokenExpiresAt: number | undefined
   readonly createdAt: number
-  /** Last successful check with Okta (sign-in, then each recheck), epoch ms. */
-  lastVerifiedAt: number
   /** Last admitted request, epoch ms. Drives the idle expiry. */
   lastSeenAt: number
-  // A private field, so JSON.stringify, spread, and a logger that serializes the
-  // record cannot reach the token.
-  readonly #accessToken: string
 
   constructor(input: SignInRecordInput, now: number) {
     this.sessionId = input.sessionId
     this.sub = input.sub
     this.oktaJti = input.oktaJti
     this.authTime = input.authTime
-    this.accessTokenExpiresAt = input.accessTokenExpiresAt
-    this.#accessToken = input.accessToken
     this.createdAt = now
-    this.lastVerifiedAt = now
     this.lastSeenAt = now
   }
 
-  /** Only the Okta recheck should call this. */
-  accessToken(): string {
-    return this.#accessToken
-  }
-
-  /** Everything except the token, so an accidental `JSON.stringify` is safe. */
   toJSON() {
     return {
       sessionId: this.sessionId,
       sub: this.sub,
       oktaJti: this.oktaJti,
       authTime: this.authTime,
-      accessTokenExpiresAt: this.accessTokenExpiresAt,
       createdAt: this.createdAt,
-      lastVerifiedAt: this.lastVerifiedAt,
       lastSeenAt: this.lastSeenAt,
     }
   }
 
-  // Keeps `console.log(record)` and util.inspect from showing the token.
+  // Keeps util.inspect output the same as the JSON form.
   [Symbol.for('nodejs.util.inspect.custom')]() {
     return this.toJSON()
   }
@@ -173,7 +146,7 @@ export function touchSignInRecord(sessionId: string, now: number = Date.now()): 
   if (record && !isExpired(record, now)) record.lastSeenAt = now
 }
 
-/** Delete a record (sign-out, a failed recheck). Returns whether one existed. */
+/** Delete a record (sign-out). Returns whether one existed. */
 export function deleteSignInRecord(sessionId?: string): boolean {
   return sessionId ? store().delete(sessionId) : false
 }
@@ -185,68 +158,6 @@ export function signInRecordCount(): number {
 /** Test support only. */
 export function clearSignInRecordsForTest(): void {
   store().clear()
-  inFlight().clear()
-}
-
-export type RecheckResult =
-  | { status: 'verified'; calledOkta: boolean }
-  | { status: 'invalid'; httpStatus?: number }
-  | { status: 'unreachable'; reason: string }
-
-const FLIGHT_KEY = Symbol.for('izg.configuration-console.recheckInFlight')
-const flightGlobals = globalThis as unknown as Record<
-  symbol,
-  Map<string, Promise<RecheckResult>> | undefined
->
-const inFlight = (): Map<string, Promise<RecheckResult>> => {
-  if (!flightGlobals[FLIGHT_KEY]) flightGlobals[FLIGHT_KEY] = new Map()
-  return flightGlobals[FLIGHT_KEY] as Map<string, Promise<RecheckResult>>
-}
-
-/** Whether Okta has not confirmed this record for the recheck interval. */
-export function recheckDue(record: SignInRecord, now: number = Date.now()): boolean {
-  return now - record.lastVerifiedAt >= recheckIntervalMs()
-}
-
-async function recheckWithOkta(record: SignInRecord): Promise<RecheckResult> {
-  const result = await callOktaUserinfo(record.accessToken())
-  if (result.kind === 'ok') {
-    // The access token must still belong to the same Okta user.
-    const sub = (result.data as { sub?: string } | null)?.sub
-    if (sub !== undefined && sub !== record.sub) {
-      store().delete(record.sessionId)
-      return { status: 'invalid' }
-    }
-    record.lastVerifiedAt = Date.now()
-    return { status: 'verified', calledOkta: true }
-  }
-  if (result.kind === 'invalid') {
-    // Revoked token or deactivated user: the record is gone for good.
-    store().delete(record.sessionId)
-    return { status: 'invalid', httpStatus: result.status }
-  }
-  // Unreachable: keep the record, so the next request tries again.
-  return { status: 'unreachable', reason: result.reason }
-}
-
-/**
- * Recheck a matched record with Okta if the interval has passed. Concurrent
- * requests for the same session share one call (and one set of retries).
- */
-export function recheckSignInRecord(
-  record: SignInRecord,
-  now: number = Date.now()
-): Promise<RecheckResult> {
-  if (!recheckDue(record, now)) {
-    return Promise.resolve({ status: 'verified', calledOkta: false })
-  }
-  const existing = inFlight().get(record.sessionId)
-  if (existing) return existing
-  const flight = recheckWithOkta(record).finally(() => {
-    inFlight().delete(record.sessionId)
-  })
-  inFlight().set(record.sessionId, flight)
-  return flight
 }
 
 // ---------------------------------------------------------------------------
@@ -254,8 +165,6 @@ export function recheckSignInRecord(
 // ---------------------------------------------------------------------------
 
 export type InvalidSubtype =
-  | 'user_not_active'
-  | 'session_ended'
   | 'missing_okta_markers'
   | 'no_bound_key'
   | 'no_sign_in_record'
@@ -277,15 +186,8 @@ export type Verification =
   | { status: 'verified'; boundKey: 'present' | 'absent' }
   | {
       status: 'invalid'
-      /** `null` when the reason cannot be determined (an Okta 401/403). */
-      subtype: InvalidSubtype | null
+      subtype: InvalidSubtype
       failedChecks: string[]
-      boundKey: 'present' | 'absent'
-      claimed: ClaimedSession
-    }
-  | {
-      status: 'unreachable'
-      reason: string
       boundKey: 'present' | 'absent'
       claimed: ClaimedSession
     }
@@ -307,8 +209,7 @@ const str = (value: unknown): string | null =>
 
 /**
  * Decide whether the session on this request came from a real Okta sign-in.
- * Order: bound key and markers (cheap, no lookup), then the sign-in record,
- * then the recheck with Okta when it is due.
+ * Order: bound key and markers (cheap, no lookup), then the sign-in record.
  */
 export async function verifySession(
   input: VerifyInput,
@@ -363,20 +264,6 @@ export async function verifySession(
       boundKey,
       claimed,
     }
-  }
-
-  const recheck = await recheckSignInRecord(match.record, now)
-  if (recheck.status === 'invalid') {
-    return {
-      status: 'invalid',
-      subtype: null,
-      failedChecks: ['okta_recheck'],
-      boundKey,
-      claimed,
-    }
-  }
-  if (recheck.status === 'unreachable') {
-    return { status: 'unreachable', reason: recheck.reason, boundKey, claimed }
   }
 
   touchSignInRecord(match.record.sessionId, now)
