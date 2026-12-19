@@ -13,6 +13,16 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~081aa4e7-f4b6-4b8b-b634-ac15a20edcff
   summary: Draft okta-session-validation spec for IGDD-4081
 updated:
+  - date: '2026-12-19T13:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Require the sign-in record to last while the session is extended (review of PR #832, design Decision 17)
   - date: '2026-12-19T12:00:00.000Z'
     user: cahilp
     agent:
@@ -222,12 +232,19 @@ The server SHALL prove a real Okta sign-in with a sign-in record that it creates
 
 ### Requirement: Sign-in records end with the session
 
-The sign-in record created at sign-in is the proof that the session came from a real Okta sign-in. The system SHALL NOT call Okta again for an admitted request: a request whose session matches a live record is admitted without a call to Okta. A record SHALL NOT outlive the session it verifies.
+The sign-in record created at sign-in is the proof that the session came from a real Okta sign-in. The system SHALL NOT call Okta again for an admitted request: a request whose session matches a live record is admitted without a call to Okta. A record SHALL NOT outlive the session it verifies, and SHALL NOT expire while the session it verifies is still being extended.
 
 #### Scenario: Repeat request does not call Okta
 
 - **WHEN** a session has a sign-in record and a further API request with the same session arrives
 - **THEN** the request is admitted without a call to Okta
+
+#### Scenario: Sign-in record lasts as long as the session is extended
+
+- **GIVEN** a signed-in user whose session is extended without an API request, for example when the browser tab regains focus
+- **WHEN** the user then makes an API request after the record's inactivity period counted from the last API request, but within the extended session
+- **THEN** the request is admitted, because extending the session also extended its record
+- **AND** extending a session whose cookie does not match its record, including its sign-in nonce, extends nothing
 
 #### Scenario: Sign-in record does not outlive the session
 

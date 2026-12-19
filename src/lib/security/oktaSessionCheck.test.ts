@@ -9,6 +9,7 @@ import {
   idleExpiryMs,
   matchSignInRecord,
   newSignInNonce,
+  refreshSignInRecord,
   signInRecordCount,
   touchSignInRecord,
 } from './oktaSessionCheck'
@@ -159,6 +160,31 @@ describe('sign-in records (IGDD-4081)', () => {
     createSignInRecord(input(), T0)
     matchSignInRecord(claims(), T0 + 20 * MINUTE)
     expect(matchSignInRecord(claims(), T0 + 40 * MINUTE).ok).toBe(false)
+  })
+
+  describe('refreshSignInRecord (review of PR #832)', () => {
+    it('slides the expiry for a cookie that fully matches', () => {
+      createSignInRecord(input(), T0)
+      expect(refreshSignInRecord(claims(), T0 + 20 * MINUTE)).toBe(true)
+      expect(matchSignInRecord(claims(), T0 + 40 * MINUTE).ok).toBe(true)
+    })
+
+    it.each([
+      ['a wrong nonce', { signInNonce: 'nonce-other' }],
+      ['no nonce', { signInNonce: undefined }],
+      ['a different subject', { sub: '00uOTHER' }],
+      ['an unknown session', { sessionId: 'forged' }],
+    ])('does not slide the expiry for a cookie with %s', (_name, change) => {
+      createSignInRecord(input(), T0)
+      expect(refreshSignInRecord(claims(change), T0 + 20 * MINUTE)).toBe(false)
+      expect(matchSignInRecord(claims(), T0 + 40 * MINUTE).ok).toBe(false)
+    })
+
+    it('does not revive a record that has already expired', () => {
+      createSignInRecord(input(), T0)
+      expect(refreshSignInRecord(claims(), T0 + 31 * MINUTE)).toBe(false)
+      expect(signInRecordCount()).toBe(0)
+    })
   })
 
   it('deletes a record, and reports whether one existed', () => {

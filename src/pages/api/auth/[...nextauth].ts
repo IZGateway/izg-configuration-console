@@ -14,6 +14,7 @@ import {
   createSignInRecord,
   newSignInNonce,
   deleteSignInRecord,
+  refreshSignInRecord,
 } from '../../../lib/security/oktaSessionCheck'
 import {
   callOktaUserinfo,
@@ -176,6 +177,18 @@ export const authOptions = {
           },
           groups: token.groups,
           roles: rolesFromGroups(token.groups),
+        })
+      } else if (typeof token?.sessionId === 'string') {
+        // Every later call comes from next-auth re-issuing the cookie with a new
+        // expiry (`/api/auth/session`, `getServerSession`). Slide the sign-in
+        // record with it, so the record does not expire before the cookie
+        // (review of PR #832). Only a fully matching cookie refreshes it.
+        refreshSignInRecord({
+          sessionId: token.sessionId,
+          sub: token.sub,
+          oktaJti: token.oktaJti,
+          authTime: token.authTime,
+          signInNonce: token.signInNonce,
         })
       }
       return token

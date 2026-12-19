@@ -177,6 +177,23 @@ export function touchSignInRecord(sessionId: string, now: number = Date.now()): 
   if (record && !isExpired(record, now)) record.lastSeenAt = now
 }
 
+/**
+ * Slide the record's idle expiry when next-auth re-issues the session cookie
+ * (review of PR #832). next-auth gives the cookie a fresh expiry on every
+ * `/api/auth/session` call (the client refetches it when the tab regains focus)
+ * and every `getServerSession`, and runs the `jwt` callback each time. Without
+ * this, a cookie extended only that way outlived its record, and the next API
+ * call failed as `no_sign_in_record` with an alert. The record slides only for
+ * a cookie that fully matches it, nonce included, so a forged cookie cannot keep
+ * a record alive. Returns whether the record was refreshed.
+ */
+export function refreshSignInRecord(claims: SessionClaims, now: number = Date.now()): boolean {
+  const match = matchSignInRecord(claims, now)
+  if (match.ok === false) return false
+  touchSignInRecord(match.record.sessionId, now)
+  return true
+}
+
 /** Delete a record (sign-out). Returns whether one existed. */
 export function deleteSignInRecord(sessionId?: string): boolean {
   return sessionId ? store().delete(sessionId) : false

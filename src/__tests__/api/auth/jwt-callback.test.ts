@@ -273,6 +273,53 @@ describe('next-auth sign-in record (IGDD-4081)', () => {
     ).toEqual({ ok: false, reason: 'no_sign_in_record' })
   })
 
+  it('slides the record when next-auth re-issues the cookie, so the cookie cannot outlive it (review of PR #832)', async () => {
+    // Sign in at t=0; at t=20m the tab regains focus and /api/auth/session
+    // re-issues the cookie (jwt callback, no account); at t=35m an API call
+    // arrives. Before the fix the record had idled since t=0 and was gone.
+    const MINUTE = 60 * 1000
+    const t0 = 1_800_000_000_000
+    const now = jest.spyOn(Date, 'now').mockReturnValue(t0)
+    const token = await jwt({ token: {}, account: account(), profile })
+
+    now.mockReturnValue(t0 + 20 * MINUTE)
+    await jwt({ token: { ...token } })
+
+    const claims = {
+      sessionId: token.sessionId,
+      sub: token.sub,
+      oktaJti: token.oktaJti,
+      authTime: token.authTime,
+      signInNonce: token.signInNonce,
+    }
+    expect(matchSignInRecord(claims, t0 + 35 * MINUTE).ok).toBe(true)
+    // Without further activity it still ends 30 minutes after the last re-issue.
+    expect(matchSignInRecord(claims, t0 + 50 * MINUTE).ok).toBe(false)
+  })
+
+  it('does not slide the record for a re-issued cookie with the wrong nonce', async () => {
+    const MINUTE = 60 * 1000
+    const t0 = 1_800_000_000_000
+    const now = jest.spyOn(Date, 'now').mockReturnValue(t0)
+    const token = await jwt({ token: {}, account: account(), profile })
+
+    now.mockReturnValue(t0 + 20 * MINUTE)
+    await jwt({ token: { ...token, signInNonce: 'forged' } })
+
+    expect(
+      matchSignInRecord(
+        {
+          sessionId: token.sessionId,
+          sub: token.sub,
+          oktaJti: token.oktaJti,
+          authTime: token.authTime,
+          signInNonce: token.signInNonce,
+        },
+        t0 + 35 * MINUTE
+      ).ok
+    ).toBe(false)
+  })
+
   it('tolerates a sign-out with no token', async () => {
     await expect((authOptions as any).events.signOut({})).resolves.toBeUndefined()
   })

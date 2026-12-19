@@ -13,6 +13,16 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~75b6a9e1-a682-4d07-9430-28a992ae3044
   summary: 'Start design.md: context, goals, Decision 1 (server-held sign-in record)'
 updated:
+  - date: '2026-12-19T13:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add Decision 17: slide the record whenever next-auth re-issues the cookie; amend Decision 2 (review of PR #832)
   - date: '2026-12-19T12:00:00.000Z'
     user: cahilp
     agent:
@@ -294,7 +304,7 @@ Consequences:
 
 next-auth re-issues the session cookie with a fresh 30-minute expiry each time `/api/auth/session` is called, and the app does not disable the session provider's refetch on window focus. A session therefore slides: 30 minutes of inactivity ends it, and an active user can stay signed in indefinitely. The record follows the same rule so that active users are not signed out earlier than they are today.
 
-- Each admitted API request moves the record's expiry to 30 minutes from now. 30 minutes without a request deletes it.
+- Each admitted API request moves the record's expiry to 30 minutes from now, and so does each time next-auth re-issues the cookie (Decision 17). 30 minutes without either deletes it.
 - There is no absolute session cap, which matches today's behavior.
 - The 30-minute inactivity expiry is a configuration value with this default, so it can be shortened without a code change.
 
@@ -486,6 +496,25 @@ Alternatives considered:
 | Retry the binding automatically | None of the causes is transient except an unreachable server, and a loop of failed binds would hide the problem. |
 | Sign the user out at once | Gives no explanation, and for the two lasting causes it loops back to the same failure. |
 | Let the app render and rely on the 401s | The current behavior: a broken page and one security alert per request. |
+
+### Decision 17: The record slides whenever next-auth re-issues the cookie
+
+**Status: proposed (review of PR #832).**
+
+Decision 2 slid the record only on admitted API requests and page renders, but next-auth also gives the cookie a fresh expiry on every `/api/auth/session` call (the session provider refetches it when the tab regains focus) and every `getServerSession`. A cookie extended only that way outlived its record: for example a sign-in at 0 minutes, a tab focus at 20 and a click at 35 found the record idle for 35 minutes, so the click failed with a 401 and a `no_sign_in_record` event that alerts like a forgery.
+
+next-auth runs the `jwt` callback each time it re-issues the cookie (`core/routes/session.js` in next-auth 4.24). For a call without `account` (anything after sign-in), the callback now calls `refreshSignInRecord`, which slides the record only if the cookie fully matches it, nonce included (Decision 15). A forged or mismatched cookie refreshes nothing, and an expired record is not revived. Nothing is logged on this path.
+
+Alternatives considered:
+
+| Alternative | Why not |
+|---|---|
+| Turn off the session refetch on window focus | Leaves `getServerSession`, and any other refetch next-auth adds, able to extend the cookie past the record; and changes when the client learns that a session ended. |
+| Wrap the next-auth route handler to touch the record on `/api/auth/session` | Catches only that route, and has to decode the cookie a second time. |
+
+Consequences:
+
+- The record now lives at least as long as the cookie (both 30 minutes by default). A shorter `SESSION_RECORD_IDLE_MINUTES` still ends sessions earlier than the cookie, as intended.
 
 ## Migration Plan
 
