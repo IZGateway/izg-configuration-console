@@ -13,7 +13,9 @@
  * in again, which is accepted (see design.md, Decision 1).
  */
 
-const STORE_KEY = Symbol.for('izg.configuration-console.signInRecords')
+import { callOktaUserinfo } from './oktaUserinfo'
+
+const STORE_KEY =Symbol.for('izg.configuration-console.signInRecords')
 
 /**
  * The store hangs off `globalThis` so every route bundle in the process shares
@@ -183,4 +185,66 @@ export function signInRecordCount(): number {
 /** Test support only. */
 export function clearSignInRecordsForTest(): void {
   store().clear()
+  inFlight().clear()
+}
+
+export type RecheckResult =
+  | { status: 'verified'; calledOkta: boolean }
+  | { status: 'invalid'; httpStatus?: number }
+  | { status: 'unreachable'; reason: string }
+
+const FLIGHT_KEY = Symbol.for('izg.configuration-console.recheckInFlight')
+const flightGlobals = globalThis as unknown as Record<
+  symbol,
+  Map<string, Promise<RecheckResult>> | undefined
+>
+const inFlight = (): Map<string, Promise<RecheckResult>> => {
+  if (!flightGlobals[FLIGHT_KEY]) flightGlobals[FLIGHT_KEY] = new Map()
+  return flightGlobals[FLIGHT_KEY] as Map<string, Promise<RecheckResult>>
+}
+
+/** Whether Okta has not confirmed this record for the recheck interval. */
+export function recheckDue(record: SignInRecord, now: number = Date.now()): boolean {
+  return now - record.lastVerifiedAt >= recheckIntervalMs()
+}
+
+async function recheckWithOkta(record: SignInRecord): Promise<RecheckResult> {
+  const result = await callOktaUserinfo(record.accessToken())
+  if (result.kind === 'ok') {
+    // The access token must still belong to the same Okta user.
+    const sub = (result.data as { sub?: string } | null)?.sub
+    if (sub !== undefined && sub !== record.sub) {
+      store().delete(record.sessionId)
+      return { status: 'invalid' }
+    }
+    record.lastVerifiedAt = Date.now()
+    return { status: 'verified', calledOkta: true }
+  }
+  if (result.kind === 'invalid') {
+    // Revoked token or deactivated user: the record is gone for good.
+    store().delete(record.sessionId)
+    return { status: 'invalid', httpStatus: result.status }
+  }
+  // Unreachable: keep the record, so the next request tries again.
+  return { status: 'unreachable', reason: result.reason }
+}
+
+/**
+ * Recheck a matched record with Okta if the interval has passed. Concurrent
+ * requests for the same session share one call (and one set of retries).
+ */
+export function recheckSignInRecord(
+  record: SignInRecord,
+  now: number = Date.now()
+): Promise<RecheckResult> {
+  if (!recheckDue(record, now)) {
+    return Promise.resolve({ status: 'verified', calledOkta: false })
+  }
+  const existing = inFlight().get(record.sessionId)
+  if (existing) return existing
+  const flight = recheckWithOkta(record).finally(() => {
+    inFlight().delete(record.sessionId)
+  })
+  inFlight().set(record.sessionId, flight)
+  return flight
 }

@@ -14,8 +14,12 @@ import {
   createSignInRecord,
   deleteSignInRecord,
 } from '../../../lib/security/oktaSessionCheck'
+import {
+  callOktaUserinfo,
+  userinfoEndpoint,
+} from '../../../lib/security/oktaUserinfo'
 
-const userInfoEndpoint = `${process.env.NEXT_PUBLIC_OKTA_ISSUER}/oauth2/v1/userinfo`
+const userInfoEndpoint = userinfoEndpoint()
 const isDebugging = process.env.NEXTAUTH_DEBUG === 'true'
 export const authOptions = {
   debug: isDebugging,
@@ -90,46 +94,32 @@ export const authOptions = {
         // it cannot confirm the user, sign-in fails here, before any session
         // identifier is issued or any sign-in record is created. It used to log
         // the failure and carry on with no jurisdictions.
-        let userInfo: unknown
-        try {
-          const response = await fetch(userInfoEndpoint, {
-            headers: {
-              Authorization: 'Bearer ' + account.access_token,
-            },
-          })
-          if (!response.ok) {
-            logger.error('Failed to fetch user info from Okta', {
-              statusCode: response.status,
-              statusText: response.statusText,
-              endpoint: userInfoEndpoint,
-              userId: profile.id,
-              operation: 'jwt_callback',
-            })
-          } else {
-            userInfo = await response.json()
-            const data = userInfo as { jurisdictions?: string[] }
-            // Default to [] (not undefined) when Okta's userinfo response omits
-            // the claim, so a jurisdiction-scoped role with no jurisdictions set
-            // fails closed (empty reach) instead of crashing downstream `.join`/
-            // `.map` calls that assume an array (e.g. fetchEndpointStatus.ts).
-            token.jurisdictions =
-              data?.jurisdictions?.map((j) => j.toLowerCase()) ?? []
-          }
-        } catch (error) {
-          logger.error('Error fetching user info from Okta', {
-            endpoint: userInfoEndpoint,
+        // Same call, timeout and retry rules as the recheck (oktaUserinfo.ts).
+        const userinfoResult = await callOktaUserinfo(account.access_token)
+        if (userinfoResult.kind !== 'ok') {
+          logger.error('Failed to fetch user info from Okta', {
+            outcome: userinfoResult.kind,
+            statusCode:
+              userinfoResult.kind === 'invalid'
+                ? userinfoResult.status
+                : userinfoResult.status ?? null,
+            reason: userinfoResult.kind === 'unreachable' ? userinfoResult.reason : null,
+            endpoint: userinfoEndpoint,
             userId: profile.id,
             operation: 'jwt_callback',
-            errorMessage: error.message,
-            errorType: error.name,
-            stack: error.stack,
           })
-        }
-        if (userInfo === undefined) {
           throw new Error(
             'Sign-in refused: Okta userinfo could not confirm the user'
           )
         }
+        const userInfo: unknown = userinfoResult.data
+        const data = userInfo as { jurisdictions?: string[] }
+        // Default to [] (not undefined) when Okta's userinfo response omits
+        // the claim, so a jurisdiction-scoped role with no jurisdictions set
+        // fails closed (empty reach) instead of crashing downstream `.join`/
+        // `.map` calls that assume an array (e.g. fetchEndpointStatus.ts).
+        token.jurisdictions =
+          data?.jurisdictions?.map((j) => j.toLowerCase()) ?? []
 
         // Okta can be configured to place the groups claim in any of these, and
         // which one it lands in is tenant configuration CC does not control.
