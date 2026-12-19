@@ -13,6 +13,17 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~75b6a9e1-a682-4d07-9430-28a992ae3044
   summary: 'Start design.md: context, goals, Decision 1 (server-held sign-in record)'
 updated:
+  - date: '2026-12-19T03:10:40.118Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~4bc98b47-5e94-4d67-893b-2f7753dec1f9
+    summary: Record accepted cookie-claims limit
   - date: '2026-12-19T03:06:52.424Z'
     user: boonek
     agent:
@@ -401,6 +412,7 @@ Retry follows the Okta rules: 2 s timeout, 2 retries, 200 ms pause, configurable
 - A deployment or restart makes every active user fail the record lookup once, which raises one alert per user. Operators expect this and correlate it with the logged server start time.
 - Deploy approval now depends on Jira being reachable and on the console's Jira credential; a Jira outage blocks every deploy (fails closed, 503, logged as `DeployUnconfirmed`). Callers other than the console that deploy with GET now get 405.
 - The recheck proves the access token is still good, not that the Okta browser session is still open. Okta's documentation says signing out of the Okta browser session does not by itself revoke tokens; the token keeps working at `userinfo` until it expires, unless it is revoked (the admin "End all sessions" button and the sessions API with `oauthTokens` do revoke). So an Okta session ended some other way can leave a console session admitted for up to the access token lifetime. Console sign-out is not affected (it deletes the record). Accepted: the window is bounded by the token lifetime, which task 9.3 measures. Found in review of PR #832.
+- The record holds the session markers, not the groups and jurisdictions that sit in the cookie. Someone who holds the cookie signing secret and also has a real Okta account could edit their own cookie's groups or jurisdictions and still match their record. That needs the secret to be exposed (it is plaintext in the ECS definition, IGDD-4082), and without a real account there is no record to match, so a session cannot be forged from nothing. Accepted; moving the secret is IGDD-4082 (review of PR #832).
 - Approval is not bound to a content version. A resubmission for the same destination that races a deploy of it could be deployed under the earlier ticket's approval; at this deploy volume that is not a realistic case, so it is accepted (review of PR #832).
 - The access token lifetime for this tenant is not yet known. It is determined in task group 1 and may bound how long a session can last.
 
