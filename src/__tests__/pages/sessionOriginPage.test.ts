@@ -35,6 +35,7 @@ const token = {
   sessionId: 'sess-1',
   oktaJti: 'ID.abc',
   authTime: 1782408092,
+  signInNonce: 'nonce-test-value-1',
 }
 const session = {
   user: { name: 'Pat', email: 'p@example.com', roles: ['IZG Operations'] },
@@ -70,7 +71,13 @@ afterAll(() => {
 
 const signIn = (at?: number) =>
   createSignInRecord(
-    { sessionId: 'sess-1', sub: SUB, oktaJti: 'ID.abc', authTime: 1782408092 },
+    {
+      sessionId: 'sess-1',
+      sub: SUB,
+      oktaJti: 'ID.abc',
+      authTime: 1782408092,
+      signInNonce: 'nonce-test-value-1',
+    },
     at
   )
 

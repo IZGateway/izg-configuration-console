@@ -13,6 +13,36 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T13:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add task group 14 for the record expiry (Decision 17)
+  - date: '2026-12-19T12:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add task group 13 for a failed key binding (Decision 16)
+  - date: '2026-12-19T11:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add task group 12 for the sign-in nonce (Decision 15)
   - date: '2026-12-19T05:49:09.171Z'
     user: boonek
     agent:
@@ -254,6 +284,34 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 - [ ] 9.5 Run the manual `hotfix.yml` workflow from `hotfix/1.21.1` when asked.
 - [ ] 9.6 Update IGDD-4081 with notes and test results at each phase gate.
 - [ ] 9.7 Archive the change with `openspec archive igdd-4081-okta-session-validation -y` after release.
+
+## 12. Sign-in nonce (Decision 15, review of PR #832)
+
+- [x] 12.1 Create a 32-byte random `signInNonce` in the `jwt` callback, put it in the token, and pass it to `createSignInRecord`; type it in `src/next-auth.d.ts`.
+- [x] 12.2 Keep only its SHA-256 hash in the record (private field, absent from `toJSON` and `inspect`), compare with `timingSafeEqual` in `matchSignInRecord`, treat a missing or empty nonce as a mismatch, and refuse to create a record without one.
+- [x] 12.3 Pass the cookie's nonce from `verifySession` to the match without adding it to `ClaimedSession`, so the `InvalidSession` event cannot carry it.
+- [x] 12.4 Tests: a cookie with every logged value but no or a wrong nonce is refused (unit and through `withMiddleware`); the nonce is not in the `InvalidSession` event, `Session established`, or the record's JSON or inspect output; a fresh nonce per sign-in; existing fixtures carry a nonce.
+- [x] 12.5 Update the Authentication section of `CLAUDE.md` and its copy.
+- [x] 12.6 Run `npm run code-quality-check` and `npm run test` (compare against the known-failure list in `CLAUDE.md`). Status 2026-12-19: both match the baseline. `npm run build` fails locally at page-data collection for `/test/[...slug]` (a blocked network call), identically without this change; it runs in the Docker build.
+- [ ] 12.7 Verify on dev after merge into #832: a real Okta sign-in and API calls pass with no `InvalidSession` events, and the forged-cookie test from task 9.2 (all four logged values, own key) is refused with `sign_in_record_mismatch`.
+
+## 13. Failed key binding (Decision 16, review of PR #832)
+
+- [x] 13.1 Add `src/lib/sessionBinding.ts`: resolve the key pair, call bind-session, check the status, and return the private key or a failure reason; never throw.
+- [x] 13.2 In `_app.tsx`, use it; on failure do not install the interceptor and render `SessionBindingFailed` instead of the app.
+- [x] 13.3 Add `SessionBindingFailed` with a message per reason, "Sign in again" (sign-out) and the help desk link; say sign-in again is the fix only where it is.
+- [x] 13.4 Log `SessionBindRefused` in bind-session for `key_conflict` (warn) and `cookie_too_large` (error, sizes and group count), with no token, key or nonce.
+- [x] 13.5 Tests: status mapping and every failure reason, the page per reason and its sign-out, the two bind-session log events and the cases that must not log.
+- [x] 13.6 Run `npm run code-quality-check` and `npm run test` (compare against the known-failure list in `CLAUDE.md`). Status 2026-12-19: both match the baseline; `Console/console.test.tsx` is flaky (failed once on the unchanged code, passes with this change).
+- [ ] 13.7 Verify on dev after merge into #832: a normal sign-in still binds and loads; with IndexedDB blocked (for example a private window that blocks it), the explanation page shows and no `InvalidSession` events are logged.
+
+## 14. Record expiry follows the cookie (Decision 17, review of PR #832)
+
+- [x] 14.1 Add `refreshSignInRecord` to `oktaSessionCheck.ts`: slide the record only for a fully matching cookie (nonce included); never revive an expired record.
+- [x] 14.2 Call it from the `jwt` callback when there is no `account`, which is how next-auth re-issues the cookie (`/api/auth/session`, `getServerSession`).
+- [x] 14.3 Tests: the review's timeline (sign-in at 0, re-issue at 20 minutes, request at 35 is admitted, expiry 30 minutes after the last re-issue); a wrong nonce, different subject or unknown session does not slide; an expired record is not revived.
+- [x] 14.4 Run `npm run code-quality-check` and `npm run test` (compare against the known-failure list in `CLAUDE.md`). Status 2026-12-19: both match the baseline; `Console/console.test.tsx` is flaky on the destination-filter popover tests, with or without this change.
+- [ ] 14.5 Verify on dev after merge into #832: sign in, make one API call, leave the tab, come back after 20 minutes (focus only), then act after 35 minutes from the API call; the action succeeds with no `InvalidSession` event.
 
 ## 11. Drop the Okta recheck (Decision 14)
 

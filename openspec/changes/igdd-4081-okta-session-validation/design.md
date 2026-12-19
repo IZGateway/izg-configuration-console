@@ -13,6 +13,36 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~75b6a9e1-a682-4d07-9430-28a992ae3044
   summary: 'Start design.md: context, goals, Decision 1 (server-held sign-in record)'
 updated:
+  - date: '2026-12-19T13:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add Decision 17: slide the record whenever next-auth re-issues the cookie; amend Decision 2 (review of PR #832)
+  - date: '2026-12-19T12:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add Decision 16: a failed key binding stops the app and explains why; amend Decision 4 and Risks (review of PR #832)
+  - date: '2026-12-19T11:00:00.000Z'
+    user: cahilp
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-opus-5-5
+      version: '5.5'
+    summary: >-
+      Add Decision 15: match on a random sign-in nonce (hash in the record, never logged); amend Decision 1 (review of PR #832)
   - date: '2026-12-19T04:18:42.268Z'
     user: boonek
     agent:
@@ -244,7 +274,7 @@ Deployment facts that shape the design:
 
 At sign-in, the `jwt` callback creates a sign-in record in the memory of that server process, keyed by `sessionId`. The record holds the subject, the ID token `jti`, the auth time, an expiry, and the Okta access token. The access token stays in memory and is never put in the cookie. The ID token is not kept: the existence of the record already proves a real sign-in happened.
 
-On each `/api/*` request, the Node `withMiddleware` path looks up the record by the cookie's `sessionId` and requires the cookie's subject, `jti`, and auth time to match. A missing record or a mismatch rejects the request as an invalid session (subtypes "no sign-in record on this server" and "sign-in record mismatch"). A user with a real session who loses their record (restart, or a request handled by the other region) is told to sign in again.
+On each `/api/*` request, the Node `withMiddleware` path looks up the record by the cookie's `sessionId` and requires the cookie's subject, `jti`, and auth time to match, and (Decision 15) the cookie's sign-in nonce to match the hash the record holds. A missing record or a mismatch rejects the request as an invalid session (subtypes "no sign-in record on this server" and "sign-in record mismatch"). A user with a real session who loses their record (restart, or a request handled by the other region) is told to sign in again.
 
 The record is created only if the `userinfo` call at sign-in succeeds. Today the `jwt` callback logs a `userinfo` failure and carries on; under this design a failure means no `sessionId` is minted, no record is created, and sign-in fails. A record therefore exists only for a sign-in that Okta authenticated and `userinfo` confirmed. The record is deleted when the user signs out of the console (next-auth's sign-out event receives the session token), so a copied cookie stops working at once.
 
@@ -274,7 +304,7 @@ Consequences:
 
 next-auth re-issues the session cookie with a fresh 30-minute expiry each time `/api/auth/session` is called, and the app does not disable the session provider's refetch on window focus. A session therefore slides: 30 minutes of inactivity ends it, and an active user can stay signed in indefinitely. The record follows the same rule so that active users are not signed out earlier than they are today.
 
-- Each admitted API request moves the record's expiry to 30 minutes from now. 30 minutes without a request deletes it.
+- Each admitted API request moves the record's expiry to 30 minutes from now, and so does each time next-auth re-issues the cookie (Decision 17). 30 minutes without either deletes it.
 - There is no absolute session cap, which matches today's behavior.
 - The 30-minute inactivity expiry is a configuration value with this default, so it can be shortened without a code change.
 
@@ -301,7 +331,7 @@ Alternatives considered: the Edge middleware (cannot read Node memory); the chec
 The server rejects a session with no bound browser key in the same Node check as Decision 3, as its first step, and logs it as an invalid-session event with the subtype "no bound browser key". The Edge middleware stays as it is: it cannot write the structured log event the spec requires, so the rejection cannot live there. Its comment about unbound sessions is updated to say Node enforces binding.
 
 - Sign-in, session binding, framework assets, and the health checks stay exempt, as today.
-- `_app.tsx` already holds back all page rendering until key binding has settled, so a normal sign-in is not affected. Only a user whose binding failed gets a 401 and must sign in again.
+- `_app.tsx` already holds back all page rendering until key binding has settled, so a normal sign-in is not affected. A user whose binding fails sees an explanation instead of the app (Decision 16).
 - Tests: a failed bind is rejected with the right subtype; a normal sign-in and bind reaches the handler.
 
 ### Decision 5: One check in `buildRequestContext`, used by API requests and page rendering
@@ -409,7 +439,7 @@ Retry follows the Okta rules: 2 s timeout, 2 retries, 200 ms pause, configurable
 - A shared in-process store is only correct with one Node process per container. If that changes, the store must move.
 - If the store is not shared across route bundles, every user would be asked to sign in repeatedly. This fails closed. Task 1.2 tested it on a production build (`next build`, `next start`): two ordinary API routes that import the same module saw the same module instance, and even a plain module-level `Map` was shared. The `globalThis` store is kept anyway, because that result depends on how the bundler splits chunks, and it also survives hot reload in development.
 - An Okta outage at the moment of sign-in now blocks sign-in, where today it produces a session with no jurisdictions. This is intended (fail closed).
-- Rejecting unbound sessions can lock out a user whose key binding fails; they must sign in again.
+- Rejecting unbound sessions locks out a user whose key binding fails. Decision 16 makes that visible to the user and in the logs; a cookie too large to bind, or a browser without key storage, still cannot use the console until the cause is fixed.
 - A burst of more than 100 invalid-session events in one watch window emails only the first 100. All events stay in the logs.
 - A deployment or restart makes every active user fail the record lookup once, which raises one alert per user. Operators expect this and correlate it with the logged server start time.
 - Deploy approval now depends on Jira being reachable and on the console's Jira credential; a Jira outage blocks every deploy (fails closed, 503, logged as `DeployUnconfirmed`). Callers other than the console that deploy with GET now get 405.
@@ -423,6 +453,68 @@ The sign-in record is what rejects a cookie the server did not issue, which is t
 - The record holds the session markers, not the groups and jurisdictions that sit in the cookie. Someone who holds the cookie signing secret and also has a real Okta account could edit their own cookie's groups or jurisdictions and still match their record. That needs the secret to be exposed (it is plaintext in the ECS definition, IGDD-4082), and without a real account there is no record to match, so a session cannot be forged from nothing. Accepted; moving the secret is IGDD-4082 (review of PR #832).
 - Approval is not bound to a content version. A resubmission for the same destination that races a deploy of it could be deployed under the earlier ticket's approval; at this deploy volume that is not a realistic case, so it is accepted (review of PR #832).
 - The access token lifetime for this tenant is not yet known. It is determined in task group 1 and may bound how long a session can last.
+
+### Decision 15: The match rests on a random sign-in nonce that is never logged
+
+**Status: proposed (review of PR #832).**
+
+Decision 1 matched the cookie on `sessionId`, subject, `jti` and auth time. All four are on routine log lines: the `sessionUser` block that `logger.ts` adds to every authenticated request carries `sessionId`, `userId` (the subject), `jti` and `authTime`, and the once-per-sign-in `Session established` event carries the same. Someone who holds the cookie signing secret (plaintext in the ECS definition, IGDD-4082) and can read the application logs could copy the four values for a live session, add their own `boundPublicKey`, sign DPoP proofs with their own key, and be admitted as that user. Nothing in the match was secret from the logs, so the record did not stop the attacker this change is aimed at.
+
+At sign-in, the `jwt` callback now creates a sign-in nonce: 32 random bytes from `crypto.randomBytes`, base64url-encoded, stored in the session token as `signInNonce`. The record keeps only its SHA-256 hash, in a private field that `toJSON` and `util.inspect` leave out. A request matches only if the cookie's nonce hashes to the stored value, compared with `crypto.timingSafeEqual`. A missing, empty or different nonce is a mismatch (subtype `sign_in_record_mismatch`). A record cannot be created without a nonce.
+
+The nonce is never logged: it is not part of `claimedSession` on the `InvalidSession` event, not in `sessionUser`, and not in `Session established`. It is not copied into the session object the browser receives. It travels only in the session cookie, which next-auth encrypts with the signing secret, so reading it requires both the secret and a copy of the victim's cookie; an attacker with the victim's cookie can already replay it.
+
+The other four values stay in the match and stay in the logs, where they serve audit and Okta System Log correlation. Removing `jti` from the logs (PR #835) is no longer needed for this threat.
+
+Alternatives considered:
+
+| Alternative | Why not |
+|---|---|
+| Stop logging `jti` (PR #835) | Leaves the defence depending on every current and future log site omitting one field; the `InvalidSession` event also still logged it for a real cookie with no bound key. |
+| Store the nonce itself in the record | The hash costs nothing and means a heap dump or a stray debug print of the record does not reveal a usable value. |
+| Bind the record to the browser key at bind time | Worth considering separately; it does not help before binding (page renders) and does not remove the reliance on logged values. |
+
+Consequences:
+
+- Existing cookies have no nonce. They already lose their record on the deploy restart (Migration Plan), so no user is affected beyond the one sign-in already expected.
+- Accepted limit unchanged: someone with the secret and a real Okta account can still edit their own cookie's groups or jurisdictions (see Risks).
+
+### Decision 16: A failed key binding stops the app and explains why
+
+**Status: proposed (review of PR #832).**
+
+Before this change a failed binding was harmless: the app carried on unbound and the Edge middleware let it through. Decision 4 makes the Node check reject every API call from an unbound session, but `_app.tsx` still ignored the bind-session response and swallowed key-setup errors. A failed binding therefore produced a page whose every request failed with a 401 and an alerting `InvalidSession` event, with nothing shown to the user. Two causes do not go away when the user signs in again: a session token too large to re-issue (bind-session answers 500 above `MAX_COOKIE_JWT_BYTES`; the size grows with the number of Okta groups), and a browser that cannot create or store the key (no IndexedDB, WebCrypto or Web Locks, for example some private windows).
+
+- `src/lib/sessionBinding.ts` resolves the key pair and calls bind-session, and returns either the private key or a reason: `key_unavailable`, `key_conflict` (409), `session_ended` (401), `bind_failed` (any other error status), or `bind_unreachable` (the request did not complete). It never throws.
+- On a failure, `_app.tsx` does not install the fetch interceptor and renders `SessionBindingFailed` instead of the app, so no request goes out from the unbound session and no `InvalidSession` alerts are raised for it. The page explains the cause, offers "Sign in again" (sign-out, so the next sign-in starts an unbound session), and links to the help desk. It says sign-in again is the fix only for a key conflict, an ended session, or an unreachable server.
+- bind-session logs its two refusals that lock a user out, as `SessionBindRefused`: `key_conflict` (warn) and `cookie_too_large` (error, with the encoded size, the limit and the group count). Neither carries the token, a key or the sign-in nonce. They are not alerted. A browser that cannot create a key never reaches the server, so that case is visible only to the user.
+
+Alternatives considered:
+
+| Alternative | Why not |
+|---|---|
+| Retry the binding automatically | None of the causes is transient except an unreachable server, and a loop of failed binds would hide the problem. |
+| Sign the user out at once | Gives no explanation, and for the two lasting causes it loops back to the same failure. |
+| Let the app render and rely on the 401s | The current behavior: a broken page and one security alert per request. |
+
+### Decision 17: The record slides whenever next-auth re-issues the cookie
+
+**Status: proposed (review of PR #832).**
+
+Decision 2 slid the record only on admitted API requests and page renders, but next-auth also gives the cookie a fresh expiry on every `/api/auth/session` call (the session provider refetches it when the tab regains focus) and every `getServerSession`. A cookie extended only that way outlived its record: for example a sign-in at 0 minutes, a tab focus at 20 and a click at 35 found the record idle for 35 minutes, so the click failed with a 401 and a `no_sign_in_record` event that alerts like a forgery.
+
+next-auth runs the `jwt` callback each time it re-issues the cookie (`core/routes/session.js` in next-auth 4.24). For a call without `account` (anything after sign-in), the callback now calls `refreshSignInRecord`, which slides the record only if the cookie fully matches it, nonce included (Decision 15). A forged or mismatched cookie refreshes nothing, and an expired record is not revived. Nothing is logged on this path.
+
+Alternatives considered:
+
+| Alternative | Why not |
+|---|---|
+| Turn off the session refetch on window focus | Leaves `getServerSession`, and any other refetch next-auth adds, able to extend the cookie past the record; and changes when the client learns that a session ended. |
+| Wrap the next-auth route handler to touch the record on `/api/auth/session` | Catches only that route, and has to decode the cookie a second time. |
+
+Consequences:
+
+- The record now lives at least as long as the cookie (both 30 minutes by default). A shorter `SESSION_RECORD_IDLE_MINUTES` still ends sessions earlier than the cookie, as intended.
 
 ## Migration Plan
 
