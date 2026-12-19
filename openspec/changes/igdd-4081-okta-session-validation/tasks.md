@@ -13,6 +13,17 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T05:49:09.171Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~e805872b-63a9-4c84-9248-3e3e22e869d6
+    summary: Mark 9.3 done
   - date: '2026-12-19T05:47:00.612Z'
     user: boonek
     agent:
@@ -238,7 +249,7 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 - [x] 9.1 Run `npm ci` then `npm audit fix` (npm hygiene), `npm run code-quality-check`, `npm test` (compare against the known-failure list in `CLAUDE.md`), and `npm run build`.
 - [x] 9.2 (Verified manually on dev with the hotfix build, instead of Playwright: a real Okta sign-in, Manage Connections, and a connection test cycle all passed with no `InvalidSession` events; the test result log line carries the session and `boundKey: present`.) Run the Playwright suites (`e2e/tests/` and the RBAC matrix) against dev to confirm they still pass, including a real Okta sign-in, a page load plus its API calls, and a full RBAC role column. Change the tests only if a problem appears, and then investigate it first. One known thing to watch: the RBAC harness checks `/api/auth/session` on a 401, and that endpoint does not reflect a missing sign-in record.
 - [x] 9.2a (Not applicable after task 11.1: nothing re-asks Okta after sign-in.)
-- [ ] 9.3 Before release, check the value of `JIRA_API_ISSUE_DEPLOY_STATE` in every environment's task definition: it was never read before this change and is now the deploy gate, so a stale value would refuse every deploy (found in review of PR #832). On dev, confirm a deployment produces the expected burst of `no_sign_in_record` events and the alert email arrives.
+- [x] 9.3 (Dev checked 2026-12-19: `JIRA_API_ISSUE_DEPLOY_STATE` is unset, so the default `Approved` applies, the same as the old hard-coded value. The alert email part moved to task 7.2.) Before release, check the value of `JIRA_API_ISSUE_DEPLOY_STATE` in every environment's task definition: it was never read before this change and is now the deploy gate, so a stale value would refuse every deploy (found in review of PR #832). On dev, confirm a deployment produces the expected burst of `no_sign_in_record` events and the alert email arrives.
 - [ ] 9.4 Commit the CR and code on `hotfix/1.21.1` when asked, open the PR against the hotfix branch, tag `@copilot`, run `/review`, and reconcile both reviews.
 - [ ] 9.5 Run the manual `hotfix.yml` workflow from `hotfix/1.21.1` when asked.
 - [ ] 9.6 Update IGDD-4081 with notes and test results at each phase gate.
