@@ -1,6 +1,17 @@
 ---
 schema_version: '1.0'
 updated:
+  - date: '2026-12-19T04:32:24.460Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~b23cab1c-8c9e-4a46-bb9c-9efb2e822f8b
+    summary: Update Authentication text after dropping the Okta recheck (hotfix branch)
   - date: '2026-12-19T01:05:17.340Z'
     user: boonek
     agent:
@@ -86,7 +97,7 @@ npm run swagger:generate-doc # write the API spec to swaggerAPI.json (or a path 
 ## Architecture
 
 - **Routing (Pages Router):** UI pages are in `src/pages/*/index.tsx` and `[...slug].tsx`. API routes are in `src/pages/api/**`. `next.config.js` sets no `pageExtensions`, so **every** `.ts/.tsx/.js/.jsx` file under `src/pages/` becomes a route, including a test or helper file. That is why route tests live in `src/__tests__/api/` and `src/__tests__/pages/`, the middleware helper lives in `src/lib/api/`, and test-only env setup lives in `jest.setup.js`.
-- **Authentication:** next-auth v4 with the Okta provider (`src/pages/api/auth/[...nextauth].ts`). Sessions are JWTs with a 30-minute max age. The `jwt` callback merges the Okta group sources and fetches Okta userinfo for `jurisdictions` (lowercased, `[]` when absent). The `session` callback exposes `roles` (every held role, via `rolesFromGroups`) and `jurisdictions`. There is deliberately no singular `session.user.role`. **Sign-in record (IGDD-4081):** a valid cookie signature does not prove an Okta sign-in, so the `jwt` callback also keeps a record of each sign-in in server memory (`src/lib/security/oktaSessionCheck.ts`, on `globalThis`, never in the cookie or a log), and refuses the sign-in if Okta `userinfo` cannot confirm the user. `buildRequestContext` verifies every request against it (markers, record match, `userinfo` recheck every 30 minutes) and returns a session only when verified, so `withMiddleware` answers 401 (or 503 when Okta is unreachable) and `withPageAccess` redirects or renders `VerificationFailed`, before any authorization decision. A restart clears the records and everyone signs in again. Invalid sessions log an `InvalidSession` event that raises an alert (`docs/elastic-security-alerts.md`).
+- **Authentication:** next-auth v4 with the Okta provider (`src/pages/api/auth/[...nextauth].ts`). Sessions are JWTs with a 30-minute max age. The `jwt` callback merges the Okta group sources and fetches Okta userinfo for `jurisdictions` (lowercased, `[]` when absent). The `session` callback exposes `roles` (every held role, via `rolesFromGroups`) and `jurisdictions`. There is deliberately no singular `session.user.role`. **Sign-in record (IGDD-4081):** a valid cookie signature does not prove an Okta sign-in, so the `jwt` callback also keeps a record of each sign-in in server memory (`src/lib/security/oktaSessionCheck.ts`, on `globalThis`, never in the cookie or a log), and refuses the sign-in if Okta `userinfo` cannot confirm the user. `buildRequestContext` verifies every request against it (markers, record match; Okta is not called again after sign-in) and returns a session only when verified, so `withMiddleware` answers 401 and `withPageAccess` redirects to sign-in, before any authorization decision. A restart clears the records and everyone signs in again. Invalid sessions log an `InvalidSession` event that raises an alert (`docs/elastic-security-alerts.md`).
 - **DPoP session binding** (RFC 9449): `_app.tsx` generates a key pair, binds the public key to the session through `POST /api/auth/bind-session` (stored in the JWT as `boundPublicKey`, write-once), then wraps `window.fetch` to attach an `x-dpop-proof` to each request. `src/middleware.ts` (Edge, wraps next-auth `withAuth`) checks the proof only on `/api/*` and only when the session has a bound key. A missing or invalid proof redirects to `/api/auth/signin`, so address-bar or `curl` calls to `/api/*` fail. Edge passes an unbound session through; Node (`withMiddleware`) rejects an API session with no bound key. Page navigations are gated by `withAuth` and the sign-in record check, and are not required to be bound, because a page renders before the browser binds its key. Exempt paths: `/api/auth`, `/_next`, `/api/healthcheck`, `/api/deephealthcheck`.
 - **API authorization:** `withMiddleware` (`src/lib/api/api-middleware-helper.ts`) takes a required `RouteAuthz` first argument, so a missing declaration fails the build. The shapes are:
   - `{ capability, scope?, featureFlag? }`. An array of capabilities means any-of. `scope` names the destination, and a `scope` that resolves to `null` denies every role.

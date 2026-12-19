@@ -13,6 +13,19 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T04:19:35.173Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~6a9268ae-1ac1-4278-833e-a86bf45d8e89
+    summary: >-
+      Mark recheck-related tasks removed per Decision 14; Add task group 11 for
+      dropping the recheck; Mark 11.2 and 11.3 complete
   - date: '2026-12-19T02:29:03.105Z'
     user: boonek
     agent:
@@ -133,7 +146,7 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 - [x] 1.2 Prove the in-memory store is shared: write a throwaway store on `globalThis`, write to it from the sign-in route and read it from a second API route in a production build (`next build` then `next start`), and confirm both see the same data.
 - [x] 1.3 Confirm `/api/healthcheck` and `/api/deephealthcheck` are declared `public`, and list what each of the 12 `getServerSideProps` pages reads server-side, to confirm the page check (Decision 5) does not break a legitimate page.
 - [x] 1.4 Restore the build on the hotfix branch: take develop's `tsconfig.json`, which drops the `cypress` type reference that develop's dependency set no longer installs. Without it `tsc` and `next build` fail with TS2688.
-- [x] 1.5 Add the configuration values with defaults to `src/.env.template`: `SESSION_RECORD_IDLE_MINUTES` (30), `OKTA_RECHECK_INTERVAL_MINUTES` (30), `OKTA_VERIFY_TIMEOUT_MS` (2000), `OKTA_VERIFY_RETRIES` (2), `OKTA_VERIFY_RETRY_DELAY_MS` (200). All have defaults, so no ECS or environment change is required.
+- [x] 1.5 Add the configuration values with defaults to `src/.env.template`: `SESSION_RECORD_IDLE_MINUTES` (30), `OKTA_VERIFY_TIMEOUT_MS` (2000), `OKTA_VERIFY_RETRIES` (2), `OKTA_VERIFY_RETRY_DELAY_MS` (200). All have defaults, so no ECS or environment change is required.
 
 ## 2. Sign-in record store
 
@@ -148,30 +161,30 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 - [x] 3.1 Implement the `userinfo` call with the configured timeout, retries, and delay. A 401 or 403 is invalid and not retried. A network error, timeout, 5xx, or 429 is unreachable and retried.
 - [x] 3.2 Share one in-flight call between concurrent requests for the same session.
-- [x] 3.3 Implement the recheck: when 30 minutes have passed since the last verification, call Okta. Success updates the verification time. An invalid answer deletes the record. An unreachable answer keeps the record and reports unreachable.
+- [x] 3.3 (Removed by task 11.1.) The recheck.
 - [x] 3.4 Use the same call and retry rules for `userinfo` at sign-in (task 2.3).
-- [x] 3.5 Unit tests with a mocked Okta: success, 401, 403, timeout, 5xx, 429, retry counts and total time, single-flight sharing, recheck timing.
+- [x] 3.5 Unit tests with a mocked Okta: success, 401, 403, timeout, 5xx, 429, retry counts and total time, (single-flight and recheck timing removed by task 11.1).
 
 ## 4. Request context and enforcement
 
-- [x] 4.1 In `buildRequestContext`, run the check (bound key present, markers, record match, recheck) and return the session and identity fields only when verified. Return the verification result (pass, or failure subtype, claimed details, and whether it was unreachable).
-- [x] 4.2 In `withMiddleware`, act on the result before any authorization branch, including the `inHandler` return: log the invalid-session event and answer 401 with body `unauthorized`, or log the unreachable event and answer 503 with the JSON body from Decision 8. `public` routes are exempt.
-- [x] 4.3 In `withPageAccess`, redirect an unverified session to sign-in and render `VerificationFailed` in place when Okta is unreachable. (Redirect and the `verificationFailed` prop are done; rendering the component is group 5.)
+- [x] 4.1 In `buildRequestContext`, run the check (bound key present, markers, record match) and return the session and identity fields only when verified. Return the verification result (pass, or failure subtype and claimed details).
+- [x] 4.2 In `withMiddleware`, act on the result before any authorization branch, including the `inHandler` return: log the invalid-session event and answer 401 with body `unauthorized`. `public` routes are exempt.
+- [x] 4.3 In `withPageAccess`, redirect an unverified session to sign-in. (The `VerificationFailed` render was removed by task 11.1.)
 - [x] 4.4 Add the bound-key presence field to `sessionUser` in the audit identity.
 - [x] 4.5 Update the comment in `src/middleware.ts` that says unbound sessions pass through, to say Node enforces binding.
 - [x] 4.6 Guard test in the style of `accessregistry.test.ts`: a non-public route cannot reach its handler without passing the check.
-- [x] 4.7 Tests: forged session (no record) on an API route and on a page, record mismatch, unbound session, deactivated user at recheck, Okta unreachable at recheck, a real session passing, `inHandler` route covered, no `sessionUser` on any rejected request.
+- [x] 4.7 Tests: forged session (no record) on an API route and on a page, record mismatch, unbound session, a real session passing, `inHandler` route covered, no `sessionUser` on any rejected request.
 
-## 5. Failure page and shared help desk link
+## 5. Failure page and shared help desk link (removed by task 11.1)
 
-- [x] 5.1 Move the help desk URL out of `RequestSupport.tsx` into one shared constant and import it in both places.
-- [x] 5.2 Create the `VerificationFailed` component with the spec's text and the "Help Desk ticket" link.
-- [x] 5.3 Extend the existing coverage test so every file using `withPageAccess` also references `VerificationFailed`, and add `verificationFailed` handling to each such page.
-- [x] 5.4 Component test for the message text and link.
+- [x] 5.1 (Removed.) Move the help desk URL out of `RequestSupport.tsx` into one shared constant and import it in both places.
+- [x] 5.2 (Removed.) Create the `VerificationFailed` component with the spec's text and the "Help Desk ticket" link.
+- [x] 5.3 (Removed.) Extend the existing coverage test so every file using `withPageAccess` also references `VerificationFailed`, and add `verificationFailed` handling to each such page.
+- [x] 5.4 (Removed.) Component test for the message text and link.
 
 ## 6. Logging events
 
-- [x] 6.1 Implement the `InvalidSession` event (error level) and the `OktaUnreachable` event (warn level) with the fields in Decision 7, `url` converted through `toEcsUrl`, and `subtype` always present and `null` when undetermined.
+- [x] 6.1 Implement the `InvalidSession` event (error level) (the `OktaUnreachable` event was removed by task 11.1) with the fields in Decision 7, `url` converted through `toEcsUrl`, and `subtype` always present.
 - [x] 6.2 Implement `claimedSession` with 256-character truncation, control-character and line-break escaping, and a `truncated` list.
 - [x] 6.3 Tests: every subtype, null subtype, a hostile claim value, no raw token or cookie in any event, no `sessionUser` on the event.
 
@@ -183,7 +196,7 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 ## 8. Documentation
 
 - [x] 8.1 Update the Authentication section of `CLAUDE.md` (sign-in record, check in `buildRequestContext`, bound-key rule now enforced in Node) and `src/.env.template`.
-- [x] 8.2 Mention the new records and recheck in the user-facing and technical docs that describe sessions, and note that everyone signs in again after this release.
+- [x] 8.2 Mention the new records in the user-facing and technical docs that describe sessions, and note that everyone signs in again after this release.
 
 ## 10. Deploy approval (do before group 9)
 
@@ -202,9 +215,15 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 
 - [x] 9.1 Run `npm ci` then `npm audit fix` (npm hygiene), `npm run code-quality-check`, `npm test` (compare against the known-failure list in `CLAUDE.md`), and `npm run build`.
 - [ ] 9.2 Run the Playwright suites (`e2e/tests/` and the RBAC matrix) against dev to confirm they still pass, including a real Okta sign-in, a page load plus its API calls, and a full RBAC role column. Change the tests only if a problem appears, and then investigate it first. One known thing to watch: the RBAC harness checks `/api/auth/session` on a 401, and that endpoint does not reflect a missing sign-in record.
-- [ ] 9.2a Scenarios that need Okta administrator access (deactivating a user, ending an Okta session mid-session) cannot be tested by the team. They are verified in code review against the unit tests that mock Okta (task group 3).
-- [ ] 9.3 Before release, check the value of `JIRA_API_ISSUE_DEPLOY_STATE` in every environment's task definition: it was never read before this change and is now the deploy gate, so a stale value would refuse every deploy (found in review of PR #832). On dev, read the access token lifetime from the sign-in log line, record it in `design.md` (Risks), and decide whether a session can outlive it (expected: one hour, the fixed lifetime for Okta's org authorization server). Then, confirm a deployment produces the expected burst of `no_sign_in_record` events and the alert email arrives.
+- [x] 9.2a (Not applicable after task 11.1: nothing re-asks Okta after sign-in.)
+- [ ] 9.3 Before release, check the value of `JIRA_API_ISSUE_DEPLOY_STATE` in every environment's task definition: it was never read before this change and is now the deploy gate, so a stale value would refuse every deploy (found in review of PR #832). On dev, confirm a deployment produces the expected burst of `no_sign_in_record` events and the alert email arrives.
 - [ ] 9.4 Commit the CR and code on `hotfix/1.21.1` when asked, open the PR against the hotfix branch, tag `@copilot`, run `/review`, and reconcile both reviews.
 - [ ] 9.5 Run the manual `hotfix.yml` workflow from `hotfix/1.21.1` when asked.
 - [ ] 9.6 Update IGDD-4081 with notes and test results at each phase gate.
 - [ ] 9.7 Archive the change with `openspec archive igdd-4081-okta-session-validation -y` after release.
+
+## 11. Drop the Okta recheck (Decision 14)
+
+- [x] 11.1 Remove the recheck, the Okta-unreachable path (503, `OktaUnreachable` event, `VerificationFailed` page and `verificationFailed` prop on 12 pages, shared help desk constant), the access token from the sign-in record, the `accessTokenLifetimeSeconds` log field, the `user_not_active`/`session_ended`/`null` subtypes, and their tests.
+- [x] 11.2 Update `CONFIGURATION.md`, `src/.env.template`, `docs/elastic-security-alerts.md` and `CLAUDE.md` (and its copy) to match.
+- [x] 11.3 Update the `proposal.md` bullets and impact note that describe the recheck.

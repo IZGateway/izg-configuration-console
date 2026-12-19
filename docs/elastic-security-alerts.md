@@ -13,6 +13,19 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
   summary: Elasticsearch watcher document for invalid session and refused deploy alerts
 updated:
+  - date: '2026-12-19T04:19:33.094Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~6a9268ae-1ac1-4278-833e-a86bf45d8e89
+    summary: >-
+      Remove recheck-only subtypes and OktaUnreachable from the alert doc;
+      Remove OktaUnreachable row from the field table
   - date: '2026-12-19T03:01:08.531Z'
     user: boonek
     agent:
@@ -57,9 +70,7 @@ The watches are not created by the console and not by CI. An administrator of th
 
 ## Watch 1: invalid session
 
-**Event matched:** `eventType: InvalidSession`, logged at error level when a request carries a session the server cannot verify as coming from a real Okta sign-in (IGDD-4081). The `subtype` field says why: `no_sign_in_record`, `sign_in_record_mismatch`, `missing_okta_markers`, `no_bound_key`, `user_not_active`, `session_ended`, or `null` when the reason cannot be determined.
-
-**Not matched:** `eventType: OktaUnreachable`. That event is logged when Okta could not be reached to verify an otherwise present session. It is a warning, and an Okta outage must not page the team as an attack.
+**Event matched:** `eventType: InvalidSession`, logged at error level when a request carries a session the server cannot verify as coming from a real Okta sign-in (IGDD-4081). The `subtype` field says why: `no_sign_in_record`, `sign_in_record_mismatch`, `missing_okta_markers`, or `no_bound_key`.
 
 **Expected noise:** a deployment or restart discards the server's sign-in records, so every active user produces one `no_sign_in_record` event on their next request. That burst is expected. Operators know the deployment times, and each event carries `serverStartedAt` for correlation.
 
@@ -181,7 +192,6 @@ Both events are written by the console with a stable set of fields. A field that
 | Event | Fields |
 |---|---|
 | `InvalidSession` | `subtype`, `failedChecks`, `url`, `method`, `deniedAt` (`api` or `page`), `sourceIp`, `forwardedFor`, `userAgent`, `boundKey` (`present` or `absent`), `serverStartedAt`, `claimedSession` (name, email, sub, sessionId, jti, authTime, `truncated`) |
-| `OktaUnreachable` | the same fields, plus `reason` |
 | `DeployRefused` | `reason`, `changeRequestId`, `jiraId`, `jiraStatus`, `destId`, `destinationType`, `user`, `sourceIp`, `forwardedFor`, `userAgent`, `deniedAt` |
 | `DeployUnconfirmed` | the same fields as `DeployRefused` |
 

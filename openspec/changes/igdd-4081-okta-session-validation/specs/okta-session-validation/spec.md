@@ -13,6 +13,20 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~081aa4e7-f4b6-4b8b-b634-ac15a20edcff
   summary: Draft okta-session-validation spec for IGDD-4081
 updated:
+  - date: '2026-12-19T04:18:03.249Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~6a9268ae-1ac1-4278-833e-a86bf45d8e89
+    summary: >-
+      Drop the Okta recheck and unreachable requirements per user decision (the
+      recheck was an addition beyond the request); Remove recheck-only subtypes,
+      null subtype and unreachable-event alert scenario from the spec
   - date: '2026-12-18T22:35:57.332Z'
     user: boonek
     agent:
@@ -175,78 +189,24 @@ The server SHALL prove a real Okta sign-in with a sign-in record that it creates
 - **WHEN** an API request carries a session whose subject, Okta token reference, or authentication time differs from the sign-in record for its session identifier
 - **THEN** the request is rejected as unauthenticated and logged as an invalid-session event with the subtype "sign-in record mismatch"
 
-#### Scenario: Okta reports the user is deactivated
-
-- **WHEN** an API request carries a session with all Okta sign-in markers, and Okta reports that the recorded user is deactivated or otherwise not active
-- **THEN** the request is rejected as unauthenticated and logged as an invalid-session event with the subtype "user not active"
-
-#### Scenario: Okta reports the session has ended
-
-- **WHEN** an API request carries a session with all Okta sign-in markers, and Okta reports that the recorded session has ended or is not found
-- **THEN** the request is rejected as unauthenticated and logged as an invalid-session event with the subtype "session ended"
-
-#### Scenario: Okta reports invalid without saying why
-
-- **WHEN** Okta reports the session is not valid and the reason cannot be determined
-- **THEN** the request is rejected as unauthenticated and logged as an invalid-session event whose subtype is present and null
-
 #### Scenario: Verification precedes authorization
 
 - **WHEN** an API request carries an unverifiable session and would also fail a role or jurisdiction check
 - **THEN** the response is the authentication failure, not an authorization failure
 
-### Requirement: Sign-in records are rechecked with Okta at bounded intervals
+### Requirement: Sign-in records end with the session
 
-The sign-in record created at sign-in counts as the first verification of the session. The system SHALL recheck the session with Okta, using the Okta token held in the record, once a bounded recheck interval has elapsed, so that Okta is not called on every request. A record within its recheck interval SHALL be accepted without calling Okta. The bounded time SHALL be consistent with the session's own expiry period, or with any other configured refresh or logout time (for example an inactivity logout time), and a record SHALL NOT outlive the session it verifies.
+The sign-in record created at sign-in is the proof that the session came from a real Okta sign-in. The system SHALL NOT call Okta again for an admitted request: a request whose session matches a live record is admitted without a call to Okta. A record SHALL NOT outlive the session it verifies.
 
-#### Scenario: Repeat request within the recheck interval does not call Okta
+#### Scenario: Repeat request does not call Okta
 
-- **WHEN** a session was verified successfully and a further API request with the same session arrives before its recheck interval has elapsed
-- **THEN** the request is admitted without a new call to Okta
-
-#### Scenario: Expired verification is re-checked
-
-- **WHEN** an API request arrives with a session whose recheck interval has elapsed
-- **THEN** the system verifies the session with Okta again, using the token held in its sign-in record, before admitting the request
+- **WHEN** a session has a sign-in record and a further API request with the same session arrives
+- **THEN** the request is admitted without a call to Okta
 
 #### Scenario: Sign-in record does not outlive the session
 
-- **WHEN** a session reaches its expiry, or is ended by a configured refresh, logout, or inactivity-logout time
-- **THEN** its sign-in record is deleted and no longer accepted, even if its recheck interval has not elapsed
-
-#### Scenario: Failed recheck deletes the sign-in record
-
-- **WHEN** a recheck with Okta reports the session is not valid
-- **THEN** its sign-in record is deleted, and a later request with the same session is rejected as having no sign-in record
-
-### Requirement: Okta being unreachable fails closed, with a distinct error
-
-If a session's sign-in record is due for recheck and Okta cannot be reached, the system SHALL retry a bounded number of times and then SHALL NOT authorize the request. An unreachable Okta is a different condition from an invalid session and SHALL produce a different user-facing result.
-
-#### Scenario: Session within its recheck interval is accepted while Okta is unreachable
-
-- **WHEN** Okta cannot be reached and the request's session has a sign-in record still within its recheck interval
-- **THEN** the request is admitted
-
-#### Scenario: Session due for recheck is refused while Okta is unreachable
-
-- **WHEN** Okta cannot be reached after the allowed retries and the request's session has a sign-in record that is due for recheck
-- **THEN** the request is not authorized
-
-#### Scenario: User sees the verification-failure page, not the authorization-denied page
-
-- **WHEN** a page request is refused because Okta could not be reached
-- **THEN** the user is shown a page that says: "I'm sorry, we could not verify your login credentials to perform this request. If you feel you have reached this message in error, please submit a Help Desk ticket or email support@izgateway.org." where "Help Desk ticket" links to the Help Desk request page already used elsewhere in the console, and this page is different from the page shown when authorization is denied
-
-#### Scenario: API caller gets a distinct failure
-
-- **WHEN** an API request is refused because Okta could not be reached
-- **THEN** the response status and body distinguish this from both an invalid session and an authorization denial
-
-#### Scenario: An unreachable Okta is not reported as an attack
-
-- **WHEN** a request is refused because Okta could not be reached
-- **THEN** the event is logged at a lower severity under a different event name from the invalid-session event, so it does not raise the security alert
+- **WHEN** a session reaches its expiry, or is ended by sign-out or an inactivity-logout time
+- **THEN** its sign-in record is deleted and no longer accepted
 
 ### Requirement: API requests require a session bound to the browser's key
 
@@ -273,7 +233,7 @@ When a request is rejected because its session is invalid or its origin cannot b
 
 Everything the session claims about itself, including the claimed user name, email, subject, session identifier, token reference, authentication time, and any other claim it carries, SHALL be logged precisely because it could not be verified. Unverifiability is never a reason to leave a detail out. These values SHALL be recorded under one field that labels them as claimed and unverified, and SHALL NOT be recorded as the request's authenticated identity. Because these values are supplied by the requester, they SHALL be length-limited and encoded so they cannot forge or break log entries or the alert email built from them, and any value that was truncated SHALL be marked as truncated.
 
-The event is one type, invalid session, so that all of them can be found with one query. Where the reason for the rejection can be determined, the event SHALL also carry a subtype that names it, so that log analysis can separate different security situations. The subtypes are: user not active, session ended, missing Okta sign-in markers, no bound browser key, no sign-in record on this server, and sign-in record mismatch. The subtype field SHALL always be present on the event. Where the reason cannot be determined, its value SHALL be null; it SHALL NOT be omitted, and SHALL NOT be an empty string or a placeholder value.
+The event is one type, invalid session, so that all of them can be found with one query. Where the reason for the rejection can be determined, the event SHALL also carry a subtype that names it, so that log analysis can separate different security situations. The subtypes are: missing Okta sign-in markers, no bound browser key, no sign-in record on this server, and sign-in record mismatch. The subtype field SHALL always be present on the event; it SHALL NOT be omitted, and SHALL NOT be an empty string or a placeholder value.
 
 The event SHALL use a stable, documented event name and an error-level severity, so monitoring can match it reliably.
 
@@ -328,12 +288,12 @@ Sign-in records SHALL be held in the memory of the server process and nowhere el
 
 #### Scenario: Token never leaves memory
 
-- **WHEN** a sign-in record is created, rechecked, or deleted
+- **WHEN** a sign-in record is created or deleted
 - **THEN** the Okta token it holds does not appear in the session cookie, a response, a log entry, or any stored data
 
 ### Requirement: An Elasticsearch alert reports invalid-session events to the help desk
 
-An Elasticsearch alert (watcher) SHALL exist for the invalid-session event. When a matching event is logged, the alert SHALL build an email from the event's content and send it to support@izgateway.org, or through another approved connection mechanism, so that the details reach the help desk and a ticket can be created. The alert SHALL NOT fire for the Okta-unreachable event. It SHALL fire for every invalid-session event, including the subtype "no sign-in record on this server", even though a deployment or restart produces such an event for each active user; operators correlate those bursts with deployments using the logged server start time. The alert SHALL send one message per event and SHALL NOT aggregate, throttle, or digest events; deduplication is the responsibility of Elasticsearch or the help desk system that receives the message.
+An Elasticsearch alert (watcher) SHALL exist for the invalid-session event. When a matching event is logged, the alert SHALL build an email from the event's content and send it to support@izgateway.org, or through another approved connection mechanism, so that the details reach the help desk and a ticket can be created. It SHALL fire for every invalid-session event, including the subtype "no sign-in record on this server", even though a deployment or restart produces such an event for each active user; operators correlate those bursts with deployments using the logged server start time. The alert SHALL send one message per event and SHALL NOT aggregate, throttle, or digest events; deduplication is the responsibility of Elasticsearch or the help desk system that receives the message.
 
 The repository SHALL contain a Markdown document under `docs/` that documents how the alert is created in Elasticsearch, showing the request used to create it in a code block, so it can be applied to each logging environment.
 
@@ -341,11 +301,6 @@ The repository SHALL contain a Markdown document under `docs/` that documents ho
 
 - **WHEN** an invalid-session event is logged to Elasticsearch
 - **THEN** the alert sends an email to the help desk address containing the event's details, and no raw token
-
-#### Scenario: Okta-unreachable event does not alert
-
-- **WHEN** an Okta-unreachable event is logged
-- **THEN** the alert does not fire
 
 #### Scenario: Alert creation is documented
 
