@@ -158,7 +158,12 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
         res.status(403).json({ error: 'forbidden' })
         return
       }
-      const draft = await upsertChangeRequest(requestBody)
+      // A draft has no ticket. The body's jiraId is dropped: deploy trusts the
+      // stored jiraId as proof of approval, so a caller must not be able to
+      // attach someone else's approved ticket to content of their choosing
+      // (IGDD-4081). A real ticket is only ever set below, from the ticket this
+      // route creates itself.
+      const draft = await upsertChangeRequest({ ...requestBody, jiraId: null })
       if (draft) {
         logger.info('Change request draft saved successfully', {
           destId: requestBody.destId,
@@ -307,20 +312,16 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
         res.status(500).json({ error: 'Unable to update Change request' })
       }
     } else {
-      try {
-        // id is never trusted from the body — see the comment on
-        // upsertChangeRequest below; dynamo.ts derives it from destId+destType,
-        // which the route's `scope` extractor has already checked reach for.
-        const { id: _ignoredId, ...rest } = requestBody
-        await dbClient.upsertDestinationChangeRequest(rest)
-        logger.info(
-          `Change Request with Jira ticket id ${requestBody.jiraId} was updated.`
-        )
-        res.status(200).json('Change Request is updated')
-      } catch (error) {
-        logger.debug(error)
-        res.status(500).json({ error: 'Unable to update Change request' })
-      }
+      // PUT without `scheduleupdate` used to rewrite the whole record from the
+      // body, including `jiraId` and the requested values, with no new approval.
+      // Deploy takes the stored `jiraId` as proof the content was approved, so
+      // that let a caller point a record at an approved ticket, or change an
+      // approved request's values, and deploy it (IGDD-4081). Nothing in the
+      // console calls it; a change is submitted with POST, which creates its own
+      // ticket.
+      res.status(400).json({
+        error: 'Only the schedule of a change request can be updated with PUT.',
+      })
     }
   } else {
     throw new Error(
