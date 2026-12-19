@@ -13,6 +13,17 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
   summary: Elasticsearch watcher document for invalid session and refused deploy alerts
 updated:
+  - date: '2026-12-19T03:01:08.531Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~70cea462-9a04-48c3-b39a-315561526e05
+    summary: Fix alert email URL fields per Copilot review
   - date: '2026-12-19T01:00:52.142Z'
     user: boonek
     agent:
@@ -86,7 +97,7 @@ PUT _watcher/watch/cc-invalid-session
         "to": "{{ctx.metadata.email_to}}",
         "subject": "Invalid session: {{ctx.payload._source.subtype}} ({{ctx.payload._id}})",
         "body": {
-          "text": "Invalid session rejected by the Configuration Console.\n\nSubtype: {{ctx.payload._source.subtype}}\nTime: {{ctx.payload._source.@timestamp}}\nURL: {{ctx.payload._source.url.original}}\nMethod: {{ctx.payload._source.method}}\nDenied at: {{ctx.payload._source.deniedAt}}\nSource IP: {{ctx.payload._source.sourceIp}}\nForwarded for: {{ctx.payload._source.forwardedFor}}\nUser agent: {{ctx.payload._source.userAgent}}\nBound key: {{ctx.payload._source.boundKey}}\nServer started at: {{ctx.payload._source.serverStartedAt}}\n\nThe full event, including the claimed session, is in the logs under document id {{ctx.payload._id}}."
+          "text": "Invalid session rejected by the Configuration Console.\n\nSubtype: {{ctx.payload._source.subtype}}\nTime: {{ctx.payload._source.@timestamp}}\nURL path: {{ctx.payload._source.url.path}}\nURL query: {{ctx.payload._source.url.query}}\nMethod: {{ctx.payload._source.method}}\nDenied at: {{ctx.payload._source.deniedAt}}\nSource IP: {{ctx.payload._source.sourceIp}}\nForwarded for: {{ctx.payload._source.forwardedFor}}\nUser agent: {{ctx.payload._source.userAgent}}\nBound key: {{ctx.payload._source.boundKey}}\nServer started at: {{ctx.payload._source.serverStartedAt}}\n\nThe full event, including the claimed session, is in the logs under document id {{ctx.payload._id}}."
         }
       }
     }
@@ -165,7 +176,7 @@ To produce a real event on a development environment, request an API route with 
 
 ## Event fields
 
-Both events are written by the console with a stable set of fields. A field that does not apply is an explicit `null`, never omitted. The `url` field is an ECS object (`url.original`), because a plain string `url` is rejected by the Elastic index.
+Both events are written by the console with a stable set of fields. A field that does not apply is an explicit `null`, never omitted. The `url` field is an ECS object (`url.path`, and `url.query` when there is one), because a plain string `url` is rejected by the Elastic index.
 
 | Event | Fields |
 |---|---|

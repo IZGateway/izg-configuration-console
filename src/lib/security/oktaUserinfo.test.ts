@@ -100,6 +100,18 @@ describe('callOktaUserinfo', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it.each([[{}], [null], [{ sub: '' }], [{ sub: 5 }]])(
+    'treats a 200 that names no user (%j) as unreachable',
+    async (body) => {
+      fetchMock.mockResolvedValue(respond(200, body))
+      expect(await callOktaUserinfo('t')).toMatchObject({
+        kind: 'unreachable',
+        reason: 'no_subject',
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    }
+  )
+
   it('treats an unreadable 200 body as unreachable', async () => {
     fetchMock.mockResolvedValue({
       ok: true,

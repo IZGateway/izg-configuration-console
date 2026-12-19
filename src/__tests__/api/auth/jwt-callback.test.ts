@@ -28,7 +28,7 @@ describe('next-auth jwt callback — audit session identity (IGDD-2223)', () => 
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({}),
+      json: async () => ({ sub: '00uABC' }),
     }) as any
   })
 
@@ -85,6 +85,7 @@ describe('next-auth jwt callback — audit session identity (IGDD-2223)', () => 
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
+        sub: '00uABC',
         jurisdictions: ['AZ'],
         groups: ['Jurisdiction Support'],
       }),
@@ -158,7 +159,7 @@ describe('next-auth sign-in record (IGDD-4081)', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({}),
+      json: async () => ({ sub: '00uABC' }),
     }) as any
   })
 
@@ -183,6 +184,24 @@ describe('next-auth sign-in record (IGDD-4081)', () => {
   it('does not put the Okta access token in the cookie', async () => {
     const token = await jwt({ token: {}, account: account(), profile })
     expect(JSON.stringify(token)).not.toContain('secret-access-token')
+  })
+
+  it('refuses sign-in when userinfo is about a different user', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ sub: '00uSOMEONEELSE', groups: ['IZG Operations'] }),
+    }) as any
+
+    const token: any = {}
+    await expect(
+      (authOptions as any).callbacks.jwt({
+        token,
+        account: { provider: 'okta', providerAccountId: '00uABC', access_token: 'at' },
+        profile: { id: 'p1' },
+      })
+    ).rejects.toThrow('Sign-in refused')
+    expect(signInRecordCount()).toBe(0)
   })
 
   it('refuses sign-in, with no session identifier and no record, when userinfo answers an error', async () => {

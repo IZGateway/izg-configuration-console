@@ -51,7 +51,14 @@ async function attemptOnce(accessToken: string): Promise<UserinfoResult> {
     })
     if (response.ok) {
       try {
-        return { kind: 'ok', data: await response.json() }
+        const data = await response.json()
+        // A 200 only counts as confirmation if it names a user. `{}` or `null`
+        // confirms nothing, and would otherwise let a recheck pass.
+        const sub = (data as { sub?: unknown } | null)?.sub
+        if (typeof sub !== 'string' || sub === '') {
+          return { kind: 'unreachable', reason: 'no_subject', status: response.status }
+        }
+        return { kind: 'ok', data }
       } catch {
         return { kind: 'unreachable', reason: 'unreadable_response', status: response.status }
       }

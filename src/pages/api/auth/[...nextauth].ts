@@ -113,6 +113,18 @@ export const authOptions = {
           )
         }
         const userInfo: unknown = userinfoResult.data
+        // The answer must be about the user who just signed in. Otherwise its
+        // groups and jurisdictions would be applied to this session.
+        if ((userInfo as { sub?: string }).sub !== token.sub) {
+          logger.error('Sign-in refused: Okta userinfo is for a different user', {
+            endpoint: userInfoEndpoint,
+            userId: profile.id,
+            operation: 'jwt_callback',
+          })
+          throw new Error(
+            'Sign-in refused: Okta userinfo could not confirm the user'
+          )
+        }
         const data = userInfo as { jurisdictions?: string[] }
         // Default to [] (not undefined) when Okta's userinfo response omits
         // the claim, so a jurisdiction-scoped role with no jurisdictions set
