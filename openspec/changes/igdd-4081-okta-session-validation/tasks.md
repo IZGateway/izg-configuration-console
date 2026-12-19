@@ -13,6 +13,17 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~ca8a1720-f1d7-4b10-b2ea-756d079c7eb8
   summary: Draft tasks.md for IGDD-4081
 updated:
+  - date: '2026-12-19T05:47:00.612Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~492fab3b-0e86-4310-aadb-bd83cc9cd81e
+    summary: Record alert deployment as the monitoring team's step in task 7.2
   - date: '2026-12-19T05:33:03.860Z'
     user: boonek
     agent:
@@ -202,7 +213,7 @@ The branch is `hotfix/1.21.1` off tag `v1.21.0`. The version number is set by th
 ## 7. Elasticsearch alert document
 
 - [x] 7.1 Write `docs/elastic-security-alerts.md` (it will also hold the refused-deploy watch) with the `PUT _watcher/watch/...` request in a code block: every minute, last 70 seconds, `eventType: InvalidSession`, at most 100 hits, one plain-text email per hit with the subtype and document `_id` in the subject, sent to support@izgateway.org. Include the placeholders (index pattern, email account), the cluster email-account requirement, the 100-hit limit, and the test step using `_execute`.
-- [ ] 7.2 Confirm with the monitoring owners that support@izgateway.org (or another approved connection) is the delivery path.
+- [ ] 7.2 Confirm with the monitoring owners that support@izgateway.org (or another approved connection) is the delivery path. Status 2026-12-19: the `InvalidSession` event is verified in the dev logs (forgery test on IGDD-4081). The watches in `docs/elastic-security-alerts.md` are not yet deployed to any Elastic environment; deploying them and confirming the email arrives is the monitoring team's step, and does not block the hotfix.
 
 ## 8. Documentation
 
