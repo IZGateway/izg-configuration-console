@@ -4,6 +4,9 @@
  * IGDD-3742: deploying a password change required both the change request's
  * new password and the destination's current one, and failed with a 500 and
  * no log line when either was missing.
+ *
+ * IGDD-4081: deploy is POST only and happens only for a change request whose
+ * Jira ticket Jira reports as approved.
  */
 jest.mock('next-auth', () => ({ getServerSession: jest.fn() }))
 jest.mock('next-auth/jwt', () => ({ getToken: jest.fn() }))
@@ -16,12 +19,21 @@ jest.mock('../../../lib/utils/izghubdbrefresh', () => ({
   refreshHubForEnvironment: jest.fn().mockResolvedValue({}),
 }))
 
+const mockReadStatus = jest.fn()
+jest.mock('../../../lib/getChangeRequestStatus', () => ({
+  __esModule: true,
+  default: jest.fn(),
+  readChangeRequestStatus: (...args: unknown[]) => mockReadStatus(...args),
+}))
+
 const mockLoggerError = jest.fn()
+const mockLoggerWarn = jest.fn()
+const mockLoggerInfo = jest.fn()
 jest.mock('../../../../logger', () => ({
   __esModule: true,
   default: {
-    info: jest.fn(),
-    warn: jest.fn(),
+    info: (...args: unknown[]) => mockLoggerInfo(...args),
+    warn: (...args: unknown[]) => mockLoggerWarn(...args),
     debug: jest.fn(),
     error: (...args: unknown[]) => mockLoggerError(...args),
   },
@@ -54,15 +66,17 @@ jest.mock('../../../lib/db/DbClientFactory', () => ({
 }))
 
 import { getServerSession } from 'next-auth'
+import { refreshHubForEnvironment } from '../../../lib/utils/izghubdbrefresh'
 import { getToken } from 'next-auth/jwt'
 import hasAccessToDestId from '../../../lib/accesshelper'
 import handler from '../../../pages/api/changerequest/deploy/[...slug]'
 
-const buildReqRes = () => {
+const buildReqRes = (method = 'POST') => {
   const req: any = {
-    method: 'GET',
+    method,
     url: '/api/changerequest/deploy/999',
-    headers: {},
+    headers: { 'user-agent': 'jest', 'x-forwarded-for': '203.0.113.9' },
+    socket: { remoteAddress: '10.0.0.5' },
     query: { slug: ['999'] },
   }
   const res: any = {
@@ -88,7 +102,7 @@ const passwordChange = () => ({
   current: { destUri: 'https://iis.example/soap', username: 'user1' },
 })
 
-describe('GET /api/changerequest/deploy password handling (IGDD-3742)', () => {
+describe('POST /api/changerequest/deploy password handling (IGDD-3742)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     ;(getServerSession as jest.Mock).mockResolvedValue({
@@ -101,6 +115,11 @@ describe('GET /api/changerequest/deploy password handling (IGDD-3742)', () => {
     ;(getToken as jest.Mock).mockResolvedValue({ sub: 'user-sub' })
     ;(hasAccessToDestId as jest.Mock).mockReturnValue(true)
     mockFetchDestinationChangeRequestById.mockResolvedValue(passwordChange())
+    mockReadStatus.mockResolvedValue({
+      kind: 'ok',
+      data: {},
+      statusName: 'Approved',
+    })
     mockUpdateDestination.mockResolvedValue(true)
     mockCreateAudit.mockResolvedValue(true)
     mockDeleteChangeRequest.mockResolvedValue(true)
@@ -155,6 +174,180 @@ describe('GET /api/changerequest/deploy password handling (IGDD-3742)', () => {
       expect(mockUpdateDestination).not.toHaveBeenCalled()
       expect(mockCreateAudit).not.toHaveBeenCalled()
       expect(mockDeleteChangeRequest).not.toHaveBeenCalled()
+    }
+  )
+})
+
+describe('POST /api/changerequest/deploy approval check (IGDD-4081)', () => {
+  const refusedEvent = () =>
+    mockLoggerError.mock.calls.find((c) => c[1]?.eventType === 'DeployRefused')
+  const nothingChanged = () => {
+    expect(mockUpdateDestination).not.toHaveBeenCalled()
+    expect(mockCreateAudit).not.toHaveBeenCalled()
+    expect(mockDeleteChangeRequest).not.toHaveBeenCalled()
+    expect(refreshHubForEnvironment).not.toHaveBeenCalled()
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    delete process.env.JIRA_API_ISSUE_DEPLOY_STATE
+    ;(getServerSession as jest.Mock).mockResolvedValue({
+      user: {
+        name: 'Ops User',
+        email: 'ops@example.com',
+        roles: ['IZG Operations'],
+      },
+    })
+    ;(getToken as jest.Mock).mockResolvedValue({ sub: 'user-sub' })
+    ;(hasAccessToDestId as jest.Mock).mockReturnValue(true)
+    mockFetchDestinationChangeRequestById.mockResolvedValue({
+      ...passwordChange(),
+      isPasswordDifferent: false,
+    })
+    mockReadStatus.mockResolvedValue({
+      kind: 'ok',
+      data: {},
+      statusName: 'Approved',
+    })
+    mockUpdateDestination.mockResolvedValue(true)
+    mockCreateAudit.mockResolvedValue(true)
+    mockDeleteChangeRequest.mockResolvedValue(true)
+  })
+
+  it('deploys an approved change request and the success log names the ticket and status', async () => {
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(mockReadStatus).toHaveBeenCalledWith('CCT-1')
+    expect(mockUpdateDestination).toHaveBeenCalled()
+    expect(mockLoggerInfo).toHaveBeenCalledWith(
+      'Jira change request CCT-1 deployed successfully',
+      { jiraId: 'CCT-1', jiraStatus: 'Approved' }
+    )
+  })
+
+  it('refuses a draft with no ticket, logs it, and changes nothing', async () => {
+    mockFetchDestinationChangeRequestById.mockResolvedValue({
+      ...passwordChange(),
+      jiraId: null,
+      isDraft: true,
+    })
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ error: 'no_ticket' })
+    )
+    expect(mockReadStatus).not.toHaveBeenCalled()
+    nothingChanged()
+    expect(refusedEvent()[1]).toMatchObject({
+      reason: 'no_ticket',
+      changeRequestId: 999,
+      jiraId: null,
+      jiraStatus: null,
+      destId: 'dest1',
+      destinationType: 'DEV',
+      user: 'Ops User',
+      sourceIp: '10.0.0.5',
+      forwardedFor: '203.0.113.9',
+      userAgent: 'jest',
+      deniedAt: 'api',
+    })
+  })
+
+  it('refuses a ticket that is not approved, naming the status', async () => {
+    mockReadStatus.mockResolvedValue({
+      kind: 'ok',
+      data: {},
+      statusName: 'In Review',
+    })
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(refusedEvent()[1]).toMatchObject({
+      reason: 'not_approved',
+      jiraId: 'CCT-1',
+      jiraStatus: 'In Review',
+    })
+    nothingChanged()
+  })
+
+  it('refuses a ticket Jira does not have', async () => {
+    mockReadStatus.mockResolvedValue({ kind: 'not_found' })
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(refusedEvent()[1]).toMatchObject({
+      reason: 'ticket_not_found',
+      jiraStatus: null,
+    })
+    nothingChanged()
+  })
+
+  it('answers 404 and logs when the change request does not exist', async () => {
+    mockFetchDestinationChangeRequestById.mockResolvedValue(null)
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+    expect(res.status).toHaveBeenCalledWith(404)
+    expect(refusedEvent()[1]).toMatchObject({
+      reason: 'change_request_not_found',
+      changeRequestId: 999,
+      jiraId: null,
+      destId: null,
+    })
+    nothingChanged()
+  })
+
+  it('answers 503 with a lower-severity event, and changes nothing, when Jira cannot be read', async () => {
+    mockReadStatus.mockResolvedValue({
+      kind: 'unconfirmable',
+      reason: 'unreachable',
+    })
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+    expect(res.status).toHaveBeenCalledWith(503)
+    expect(refusedEvent()).toBeUndefined()
+    expect(mockLoggerWarn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        eventType: 'DeployUnconfirmed',
+        reason: 'unreachable',
+      })
+    )
+    nothingChanged()
+  })
+
+  it('reads the approved status from JIRA_API_ISSUE_DEPLOY_STATE', async () => {
+    process.env.JIRA_API_ISSUE_DEPLOY_STATE = 'Ready To Ship'
+    mockReadStatus.mockResolvedValue({
+      kind: 'ok',
+      data: {},
+      statusName: 'Approved',
+    })
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+    expect(res.status).toHaveBeenCalledWith(403)
+    expect(refusedEvent()[1]).toMatchObject({ reason: 'not_approved' })
+    delete process.env.JIRA_API_ISSUE_DEPLOY_STATE
+  })
+
+  it.each(['GET', 'PUT', 'PATCH', 'DELETE'])(
+    'answers %s with 405 and changes nothing',
+    async (method) => {
+      const { req, res } = buildReqRes(method)
+      await handler(req, res)
+      await flush()
+      expect(res.status).toHaveBeenCalledWith(405)
+      expect(mockFetchDestinationChangeRequestById).not.toHaveBeenCalled()
+      expect(mockReadStatus).not.toHaveBeenCalled()
+      nothingChanged()
     }
   )
 })
