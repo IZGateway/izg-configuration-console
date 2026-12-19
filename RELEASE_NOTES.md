@@ -1,5 +1,12 @@
 # Release Notes
 
+## [1.21.1] - 2026-12-19
+
+### Changes
+- fix(security): verify Okta sign-in server-side and require approval to deploy (IGDD-4081) ([#832](https://github.com/IZGateway/izg-configuration-console/pull/832))
+- fix(security): review fixes for IGDD-4081 (log-proof sign-in match, binding failures, record expiry) ([#836](https://github.com/IZGateway/izg-configuration-console/pull/836))
+
+
 ## [1.21.0] - 2026-12-07
 
 ### Changes

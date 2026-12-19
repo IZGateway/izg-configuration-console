@@ -8,6 +8,7 @@ import type {
 } from 'next'
 import { authOptions } from '../pages/api/auth/[...nextauth]'
 import { asyncRequestContext, Context } from './Context'
+import { verifySession } from './security/oktaSessionCheck'
 
 type ContextReq = GetServerSidePropsContext['req'] | NextApiRequest
 type ContextRes = GetServerSidePropsContext['res'] | NextApiResponse
@@ -22,21 +23,32 @@ type ContextRes = GetServerSidePropsContext['res'] | NextApiResponse
  */
 export async function buildRequestContext(
   req: ContextReq,
-  res: ContextRes
+  res: ContextRes,
+  options: { requireBoundKey?: boolean } = {}
 ): Promise<Context> {
-  const session = await getServerSession(req, res, authOptions)
+  const rawSession = await getServerSession(req, res, authOptions)
   const jwtToken = await getToken({ req })
-  const user = session?.user?.name || session?.user?.email || 'unknown'
-  const sub = (jwtToken?.sub as string) || undefined
   const ipAddress =
     (req.headers['x-forwarded-for'] as string)?.split(',')[0] ||
     req.socket?.remoteAddress ||
     'unknown'
-  // Only populate identity fields when there is a resolvable authenticated
-  // session. The token can sometimes be decoded even when the session is not
-  // valid; gating here ensures the logger never attaches a sessionUser block
-  // for unauthenticated/expired requests (no fabricated identity, IGDD-2223).
-  // `user` and `sub` are left as-is to preserve the existing logApiRequest fields.
+
+  // The signature on the cookie proves nothing about where it came from (IGDD-4081):
+  // anyone holding the signing secret can write one. The session is used only if
+  // the server's own record of an Okta sign-in backs it. An unverified session
+  // is dropped here, so no caller, log line, or audit record can take identity
+  // from it; what it claimed appears only in `verification`, for the log.
+  const verification = await verifySession({
+    token: jwtToken as Record<string, unknown> | null,
+    session: rawSession,
+    requireBoundKey: options.requireBoundKey ?? false,
+  })
+  const verified = verification.status === 'verified'
+  const session = verified ? rawSession : undefined
+  const user = session?.user?.name || session?.user?.email || 'unknown'
+  const sub = verified ? (jwtToken?.sub as string) || undefined : undefined
+  // Only populate identity fields when there is a verified session (no
+  // fabricated identity, IGDD-2223).
   const authenticated = Boolean(session?.user)
   return {
     user,
@@ -48,6 +60,8 @@ export async function buildRequestContext(
     sessionId: authenticated ? jwtToken?.sessionId || undefined : undefined,
     jti: authenticated ? jwtToken?.oktaJti || undefined : undefined,
     authTime: authenticated ? jwtToken?.authTime || undefined : undefined,
+    boundKey: authenticated ? (verification as { boundKey: 'present' | 'absent' }).boundKey : undefined,
+    verification,
   }
 }
 
