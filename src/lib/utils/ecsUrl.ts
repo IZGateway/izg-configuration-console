@@ -34,7 +34,32 @@ const USERINFO = /^((?:[a-z][a-z\d+.-]*:)?\/\/)?[^/\\]*@/i
  * decides what is redacted from a logged URL: `toEcsUrl` and the failed axios
  * request in ecsError.ts both use it.
  */
-export const withoutCredentials = (url: string) => url.replace(USERINFO, '$1')
+export const withoutCredentials = (url: string): string => {
+  let parsed: URL | undefined
+  try {
+    parsed = new URL(url)
+    if (parsed.username || parsed.password) {
+      parsed.username = ''
+      parsed.password = ''
+      return parsed.href
+    }
+  } catch {
+    parsed = undefined
+  }
+
+  if (parsed && ABSOLUTE_URL.test(url.trimStart())) return url
+
+  const redacted = url.replace(USERINFO, '$1')
+  if (redacted !== url) return redacted
+  if (parsed) return url
+
+  const authority = url
+    .trimStart()
+    .replace(/^[a-z][a-z\d+.-]*:/i, '')
+    .replace(/^\/+/, '')
+    .split(/[/?#\\]/, 1)[0]
+  return authority.includes('@') ? '<unknown>' : url
+}
 
 export const isPrimitive = (
   value: unknown
