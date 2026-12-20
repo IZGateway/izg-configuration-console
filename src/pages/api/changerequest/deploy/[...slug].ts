@@ -10,6 +10,7 @@ import DbClientFactory from '../../../../lib/db/DbClientFactory'
 import { refreshHubForEnvironment } from '../../../../lib/utils/izghubdbrefresh'
 import { readChangeRequestStatus } from '../../../../lib/getChangeRequestStatus'
 import { approvedStatusName } from '../../../../lib/changeRequestApproval'
+import { logChangeRequestActivity } from '../../../../lib/security/ccUsageAudit'
 import {
   deployRequestFacts,
   logDeployRefused,
@@ -244,6 +245,15 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
           }
         )
       }
+      logChangeRequestActivity({
+        stage: 'deployed',
+        destId: changeRequest.destId,
+        destinationType: changeRequest.destType?.type,
+        userId: session?.user?.email ?? session?.user?.name,
+        stored: currentDestination,
+        requested: changeRequest.requested,
+        passwordUpdated: changeRequest.isPasswordDifferent === true,
+      })
       res.status(200).json('update successful')
       logger.info(
         'Changes for ' +

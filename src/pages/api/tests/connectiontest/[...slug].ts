@@ -12,6 +12,7 @@ import { Destination } from '../../../../lib/type/Destination'
 import { can } from '../../../../lib/security/policy'
 import { subjectOf } from '../../../../lib/security/authzsubject'
 import { logAccessDenied } from '../../../../lib/security/accessDeniedAudit'
+import { logConnectionTestRun } from '../../../../lib/security/ccUsageAudit'
 /**
  * @swagger
  * /api/tests/connectiontest/{destTypeId}/{destId}:
@@ -132,6 +133,51 @@ const getPasswordForTesting = async (
   }
 }
 
+/**
+ * Logs the ConnectionTestRun event for the usage alert (IGDD-4086). Reads the
+ * stored URL only when the tested one could differ from it. Never throws: a
+ * failed read is logged as <unknown> and the test result is returned as usual.
+ */
+const auditTestRun = async (input: {
+  destId?: string
+  destTypeId: number
+  destinationType?: string
+  userId?: string | null
+  testedUrl?: string
+  compareWithStored: boolean
+  testsRun?: number
+}) => {
+  try {
+    let urlChanged: boolean | undefined = false
+    if (input.compareWithStored) {
+      const dbClient = await DbClientFactory.getDbClient()
+      const stored = await dbClient
+        .getRepository()
+        .fetchDestination(input.destId, input.destTypeId)
+      urlChanged =
+        stored?.destUri && input.testedUrl
+          ? stored.destUri !== input.testedUrl
+          : undefined
+    }
+    logConnectionTestRun({
+      destId: input.destId,
+      destinationType: input.destinationType,
+      userId: input.userId,
+      testedUrl: input.testedUrl,
+      urlChanged,
+      testsRun: input.testsRun,
+    })
+  } catch {
+    logConnectionTestRun({
+      destId: input.destId,
+      destinationType: input.destinationType,
+      userId: input.userId,
+      testedUrl: input.testedUrl,
+      testsRun: input.testsRun,
+    })
+  }
+}
+
 const handler = async (
   req: NextApiRequest,
   res: NextApiResponse<APIResponse>
@@ -234,10 +280,24 @@ const handler = async (
       return
     }
 
-    const { connectionTestResult } = await connectionTest(fetchedDestination, {
-      name: session.user.name,
-      email: session.user.email,
-      id: session.user.id,
+    const { connectionTestResult, numberOfTests } = await connectionTest(
+      fetchedDestination,
+      {
+        name: session.user.name,
+        email: session.user.email,
+        id: session.user.id,
+      }
+    )
+    await auditTestRun({
+      destId: destId?.toString(),
+      destTypeId,
+      destinationType: destTypeValue,
+      userId: session?.user?.email,
+      testedUrl: fetchedDestination?.destUri,
+      // A draft test or a pending change request can carry a URL other than the
+      // stored one; a test of the stored configuration cannot.
+      compareWithStored: Boolean(values) || isDeployTest,
+      testsRun: numberOfTests,
     })
     res.status(200).json({
       destId: destId || 'unknown',
