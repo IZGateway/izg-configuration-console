@@ -10,6 +10,7 @@ import DbClientFactory from '../../../../lib/db/DbClientFactory'
 import { refreshHubForEnvironment } from '../../../../lib/utils/izghubdbrefresh'
 import { readChangeRequestStatus } from '../../../../lib/getChangeRequestStatus'
 import { approvedStatusName } from '../../../../lib/changeRequestApproval'
+import { logChangeRequestActivity } from '../../../../lib/security/ccUsageAudit'
 import {
   deployRequestFacts,
   logDeployRefused,
@@ -217,6 +218,19 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
       updateDestination = 0,
       createDestinationChangeRequestDeploymentAudit = 1,
       deleteDestinationChangeRequest = 2,
+    }
+    // The destination is changed once updateDestination succeeds, whatever
+    // happens to the audit or delete, so that is when the usage event is logged.
+    if (results[calls.updateDestination].status === 'fulfilled') {
+      logChangeRequestActivity({
+        stage: 'deployed',
+        destId: changeRequest.destId,
+        destinationType: changeRequest.destType?.type,
+        userId: session?.user?.email,
+        stored: currentDestination,
+        requested: changeRequest.requested,
+        passwordUpdated: changeRequest.isPasswordDifferent === true,
+      })
     }
     if (results.every((result) => result.status === 'fulfilled')) {
       logger.info(

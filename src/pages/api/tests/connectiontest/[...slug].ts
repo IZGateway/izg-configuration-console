@@ -1,4 +1,3 @@
- 
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { constants } from 'http2'
 import { APIResponse } from '../../../../lib/connectiontests/types/APIResponse'
@@ -12,6 +11,8 @@ import { Destination } from '../../../../lib/type/Destination'
 import { can } from '../../../../lib/security/policy'
 import { subjectOf } from '../../../../lib/security/authzsubject'
 import { logAccessDenied } from '../../../../lib/security/accessDeniedAudit'
+import { logConnectionTestRun } from '../../../../lib/security/ccUsageAudit'
+import { TestStatus } from '../../../../lib/connectiontests/TestStatus'
 /**
  * @swagger
  * /api/tests/connectiontest/{destTypeId}/{destId}:
@@ -132,6 +133,36 @@ const getPasswordForTesting = async (
   }
 }
 
+/**
+ * The stored URL, read for the ConnectionTestRun usage event (IGDD-4086). Never
+ * rejects: undefined means the stored URL is unknown, which the event logs as
+ * <unknown>. Started before the test runs, so it adds no wait to the response.
+ */
+const readStoredUrl = async (
+  destId: string,
+  destTypeId: number
+): Promise<string | undefined> => {
+  // Bounded, so a slow read cannot hold up the response: on timeout the
+  // comparison is logged as <unknown>.
+  const timeout = new Promise<undefined>((resolve) =>
+    setTimeout(() => resolve(undefined), STORED_URL_READ_TIMEOUT_MS).unref?.()
+  )
+  const read = (async () => {
+    try {
+      const dbClient = await DbClientFactory.getDbClient()
+      const stored = await dbClient
+        .getRepository()
+        .fetchDestination(destId, destTypeId)
+      return stored?.destUri || undefined
+    } catch {
+      return undefined
+    }
+  })()
+  return Promise.race([read, timeout])
+}
+
+const STORED_URL_READ_TIMEOUT_MS = 2000
+
 const handler = async (
   req: NextApiRequest,
   res: NextApiResponse<APIResponse>
@@ -174,13 +205,13 @@ const handler = async (
     const capability = values
       ? 'canRunDraftConnectionTest'
       : isDeployTest
-        ? 'canRunHealthCheck'
-        : 'canRunConnectionTest'
+      ? 'canRunHealthCheck'
+      : 'canRunConnectionTest'
     const decision = values
       ? can(subject, 'edit', 'canRunDraftConnectionTest', destId?.toString())
       : isDeployTest
-        ? can(subject, 'changerequest', 'canRunHealthCheck', destId?.toString())
-        : can(subject, 'test', 'canRunConnectionTest', destId?.toString())
+      ? can(subject, 'changerequest', 'canRunHealthCheck', destId?.toString())
+      : can(subject, 'test', 'canRunConnectionTest', destId?.toString())
     if (!decision.allowed) {
       logAccessDenied({
         reason: 'insufficient role for route access',
@@ -234,11 +265,44 @@ const handler = async (
       return
     }
 
-    const { connectionTestResult } = await connectionTest(fetchedDestination, {
-      name: session.user.name,
-      email: session.user.email,
-      id: session.user.id,
-    })
+    // A draft test or a pending change request can carry a URL other than the
+    // stored one; a test of the stored configuration cannot. The read runs
+    // while the test does (IGDD-4086).
+    const storedUrlRead =
+      Boolean(values) || isDeployTest
+        ? readStoredUrl(destId?.toString(), destTypeId)
+        : undefined
+    let testOutcome: Awaited<ReturnType<typeof connectionTest>> | undefined
+    try {
+      testOutcome = await connectionTest(fetchedDestination, {
+        name: session.user.name,
+        email: session.user.email,
+        id: session.user.id,
+      })
+    } finally {
+      // Logged even when the test throws: its requests may already have gone
+      // out to a URL the caller chose. Never throws itself.
+      const testedUrl = fetchedDestination?.destUri
+      const storedUrl = storedUrlRead ? await storedUrlRead : undefined
+      logConnectionTestRun({
+        destId: destId?.toString(),
+        destinationType: destTypeValue,
+        userId: session?.user?.email,
+        testedUrl,
+        urlChanged: storedUrlRead
+          ? storedUrl && testedUrl
+            ? storedUrl !== testedUrl
+            : undefined
+          : false,
+        // Tests that ran, not the suite length: skipped ones do not count.
+        testsRun: testOutcome
+          ? testOutcome.connectionTestResult.testResults.filter(
+              (result) => result.status && result.status !== TestStatus.SKIPPED
+            ).length
+          : null,
+      })
+    }
+    const { connectionTestResult } = testOutcome
     res.status(200).json({
       destId: destId || 'unknown',
       destUrl: fetchedDestination.dest_uri || 'unknown',

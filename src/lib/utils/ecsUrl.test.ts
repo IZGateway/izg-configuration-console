@@ -48,6 +48,27 @@ describe('toEcsUrl (IGDD-3541)', () => {
     }
   )
 
+  it.each([
+    [' ', 'https://', 'audit-user', ':', 'synthetic-secret', '@', 'hub/rest/x']
+      .join(''),
+    ['https:////', 'audit-user', ':', 'synthetic-secret', '@', 'hub/rest/x']
+      .join(''),
+  ])('removes parser-normalized credentials from %s', (url) => {
+    expect(toEcsUrl(url)?.full).toBe('https://hub/rest/x')
+  })
+
+  it('fails closed when a malformed authority may contain credentials', () => {
+    const url = [
+      'https:////',
+      'user',
+      ':',
+      'synthetic-secret',
+      '@',
+      'bad host/rest/x',
+    ].join('')
+    expect(toEcsUrl(url)?.path).toBe('<unknown>')
+  })
+
   it('reads a \\ as URL parsers do, keeping the host the request went to', () => {
     // new URL() reads host hub.example and path /@evil.com/x.
     expect(toEcsUrl('https://hub.example\\@evil.com/x')?.full).toBe(
@@ -61,6 +82,11 @@ describe('toEcsUrl (IGDD-3541)', () => {
     )
     expect(toEcsUrl('/api/users?email=a@b.org')).toEqual({
       path: '/api/users',
+      query: 'email=a@b.org',
+    })
+    expect(toEcsUrl('https://hub?email=a@b.org')).toEqual({
+      full: 'https://hub?email=a@b.org',
+      path: '/',
       query: 'email=a@b.org',
     })
   })
