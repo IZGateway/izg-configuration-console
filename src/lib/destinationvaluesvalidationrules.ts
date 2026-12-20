@@ -49,7 +49,7 @@ const validationRules = {
   },
   username: {
     regex: new RegExp(`^[A-Za-z0-9_\\-.]{0,${maxUsernameLength}}$`),
-    message: `Value must be between ${maxUsernameLength} characters and must contain only A-Z, a-z, 0-9, _, -, and space characters. It must not contain |^&~"/ characters`
+    message: `Value must be between ${maxUsernameLength} characters and must contain only A-Z, a-z, 0-9, _, -, and space characters. It must not contain |^&~"/ characters`,
   },
   // Deliberately only a shape check. The destination URL specification (https
   // only, approved TLD, no query string, no embedded credentials,
@@ -57,9 +57,14 @@ const validationRules = {
   // and checked on NEXT via /api/destinationuri/validate, so the rules are not
   // duplicated here: the allowlist must not drift between client and server,
   // and the DNS-dependent rules cannot be evaluated in the browser at all.
+  //
+  // A local URL, a path starting with /rest/ or /dev/, is legal too: the server
+  // resolves it against the Hub host for the destination type and judges the
+  // result, so the form must not refuse it.
   destUri: {
-    regex: /^(https?):\/\/[^\s$.?#].[^\s]*$/i,
-    message: 'Please enter a valid URL (must start with http:// or https://)',
+    regex: /^(?:(https?):\/\/[^\s$.?#].[^\s]*|\/(?:rest|dev)\/[^\s?#]*)$/i,
+    message:
+      'Please enter a valid URL (must start with http:// or https://, or be a local path starting with /rest/ or /dev/)',
   },
 }
 export default validationRules
