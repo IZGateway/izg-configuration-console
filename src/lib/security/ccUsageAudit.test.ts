@@ -149,6 +149,23 @@ describe('ConnectionTestRun', () => {
     })
   })
 
+  it.each([
+    [' ', 'https://', 'audit-user', ':', 'synthetic-secret', '@', 'example.org/ws']
+      .join(''),
+    [
+      'https:////',
+      'audit-user',
+      ':',
+      'synthetic-secret',
+      '@',
+      'example.org/ws',
+    ].join(''),
+  ])('redacts normalized credentials from the logged URL', (testedUrl) => {
+    logConnectionTestRun({ testedUrl })
+    expect(lastEvent().testedUrl).toBe('https://example.org/ws')
+    expect(JSON.stringify(lastEvent())).not.toContain('synthetic-secret')
+  })
+
   it('uses <unknown> for the flag and null for the count when they cannot be produced', () => {
     logConnectionTestRun({ destId: 'al' })
     expect(lastEvent()).toMatchObject({
