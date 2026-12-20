@@ -55,8 +55,15 @@ const cut = (value: string): string =>
 
 /** A URL safe to log: no embedded credentials, bounded length, or `<unknown>`. */
 export const loggableUrl = (value: unknown): string => {
-  const raw = text(value)
-  return raw ? cut(withoutCredentials(raw)) : UNKNOWN
+  const raw = text(value).trim()
+  if (!raw) return UNKNOWN
+  // Parsers accept extra slashes after the scheme (`https:////user:pw@host`),
+  // which the credential pattern does not see; read them as `//` first.
+  const normalized = raw.replace(/^((?:[a-z][a-z\d+.-]*:)?)[/\\]{2,}/i, '$1//')
+  const redacted = withoutCredentials(normalized)
+  // Fail closed: an @ still in the authority means redaction is uncertain.
+  if (/^(?:[a-z][a-z\d+.-]*:)?\/*[^/\\?#]*@/i.test(redacted)) return UNKNOWN
+  return cut(redacted)
 }
 
 const flag = (value: boolean | undefined): Flag =>

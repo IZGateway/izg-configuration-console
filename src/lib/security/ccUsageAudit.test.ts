@@ -32,7 +32,11 @@ describe('ChangeRequestActivity', () => {
       destinationType: 'prod',
       userId: 'u@example.org',
       stored,
-      requested: { ...stored, destUri: 'https://new.example.org/ws', MSH3: 'B' },
+      requested: {
+        ...stored,
+        destUri: 'https://new.example.org/ws',
+        MSH3: 'B',
+      },
       passwordUpdated: false,
     })
     expect(lastEvent()).toMatchObject({
@@ -92,7 +96,10 @@ describe('ChangeRequestActivity', () => {
     logChangeRequestActivity({
       stage: 'submitted',
       stored,
-      requested: { ...stored, destUri: 'https://bob:hunter2@new.example.org/ws' },
+      requested: {
+        ...stored,
+        destUri: 'https://bob:hunter2@new.example.org/ws',
+      },
     })
     const event = lastEvent()
     expect(event.requestedUrl).toBe('https://new.example.org/ws')
@@ -100,11 +107,24 @@ describe('ChangeRequestActivity', () => {
     expect(JSON.stringify(event)).not.toContain('hunter2')
   })
 
+  it('removes or withholds credentials in parser-normalized URLs', () => {
+    const secret = 'pw-'.concat('y'.repeat(10))
+    for (const url of [
+      ` https://audit-user:${secret}@example.org/ws`,
+      `https:////audit-user:${secret}@example.org/ws`,
+      `https:\\\\audit-user:${secret}@example.org/ws`,
+    ]) {
+      expect(loggableUrl(url)).not.toContain(secret)
+    }
+  })
+
   it('never throws, even when the logger does', () => {
     ;(logger.info as jest.Mock).mockImplementationOnce(() => {
       throw new Error('disk full')
     })
-    expect(() => logChangeRequestActivity({ stage: 'draft', stored })).not.toThrow()
+    expect(() =>
+      logChangeRequestActivity({ stage: 'draft', stored })
+    ).not.toThrow()
   })
 })
 
@@ -156,6 +176,8 @@ describe('helpers', () => {
   })
 
   it('loggableUrl bounds the length', () => {
-    expect(loggableUrl('https://a.example.org/' + 'x'.repeat(400)).length).toBe(256)
+    expect(loggableUrl('https://a.example.org/' + 'x'.repeat(400)).length).toBe(
+      256
+    )
   })
 })

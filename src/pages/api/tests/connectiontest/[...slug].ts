@@ -1,4 +1,3 @@
- 
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { constants } from 'http2'
 import { APIResponse } from '../../../../lib/connectiontests/types/APIResponse'
@@ -196,13 +195,13 @@ const handler = async (
     const capability = values
       ? 'canRunDraftConnectionTest'
       : isDeployTest
-        ? 'canRunHealthCheck'
-        : 'canRunConnectionTest'
+      ? 'canRunHealthCheck'
+      : 'canRunConnectionTest'
     const decision = values
       ? can(subject, 'edit', 'canRunDraftConnectionTest', destId?.toString())
       : isDeployTest
-        ? can(subject, 'changerequest', 'canRunHealthCheck', destId?.toString())
-        : can(subject, 'test', 'canRunConnectionTest', destId?.toString())
+      ? can(subject, 'changerequest', 'canRunHealthCheck', destId?.toString())
+      : can(subject, 'test', 'canRunConnectionTest', destId?.toString())
     if (!decision.allowed) {
       logAccessDenied({
         reason: 'insufficient role for route access',
@@ -288,7 +287,7 @@ const handler = async (
         // Tests that ran, not the suite length: skipped ones do not count.
         testsRun: testOutcome
           ? testOutcome.connectionTestResult.testResults.filter(
-              (result) => result.status !== TestStatus.SKIPPED
+              (result) => result.status && result.status !== TestStatus.SKIPPED
             ).length
           : null,
       })

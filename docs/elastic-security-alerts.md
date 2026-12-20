@@ -13,6 +13,17 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
   summary: Elasticsearch watcher document for invalid session and refused deploy alerts
 updated:
+  - date: '2026-12-20T17:03:13.770Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~a6a93c85-f613-4970-9371-238f53bf851f
+    summary: Add upgrade note for legacy watches (Copilot review)
   - date: '2026-12-20T16:43:07.473Z'
     user: boonek
     agent:
@@ -93,6 +104,8 @@ The watches are not created by the console and not by CI. An administrator of th
 | `cc-deploy-refused` | `DeployRefused` | `security-cc-deploy-refused@izgateway.jsmalerts.atlassian.net` | Change Request Deploys Refused |
 | `cc-url-changed` | `ChangeRequestActivity` at stage `draft` or `submitted` with `urlChanged` `true` or `<unknown>` | `security-cc-url-changed@izgateway.jsmalerts.atlassian.net` | Change Requests With URL Changes Detected |
 | `cc-test-used` | `ConnectionTestRun` with `urlChanged` `true` or `<unknown>` | `security-cc-test-used@izgateway.jsmalerts.atlassian.net` | Endpoint Test Used |
+
+**Upgrading:** each watch is now created per environment (`cc-...-<ENV_ID>`). If an installation still has an earlier, unsuffixed `cc-invalid-session` or `cc-deploy-refused` watch, deactivate or delete it once its replacements are active (`DELETE _watcher/watch/cc-invalid-session`), or both keep sending mail.
 
 ## Before you create a watch
 
