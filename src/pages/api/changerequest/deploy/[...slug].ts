@@ -219,6 +219,19 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
       createDestinationChangeRequestDeploymentAudit = 1,
       deleteDestinationChangeRequest = 2,
     }
+    // The destination is changed once updateDestination succeeds, whatever
+    // happens to the audit or delete, so that is when the usage event is logged.
+    if (results[calls.updateDestination].status === 'fulfilled') {
+      logChangeRequestActivity({
+        stage: 'deployed',
+        destId: changeRequest.destId,
+        destinationType: changeRequest.destType?.type,
+        userId: session?.user?.email,
+        stored: currentDestination,
+        requested: changeRequest.requested,
+        passwordUpdated: changeRequest.isPasswordDifferent === true,
+      })
+    }
     if (results.every((result) => result.status === 'fulfilled')) {
       logger.info(
         `Jira change request ${changeRequest.jiraId} deployed successfully`,
@@ -245,15 +258,6 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
           }
         )
       }
-      logChangeRequestActivity({
-        stage: 'deployed',
-        destId: changeRequest.destId,
-        destinationType: changeRequest.destType?.type,
-        userId: session?.user?.email ?? session?.user?.name,
-        stored: currentDestination,
-        requested: changeRequest.requested,
-        passwordUpdated: changeRequest.isPasswordDifferent === true,
-      })
       res.status(200).json('update successful')
       logger.info(
         'Changes for ' +

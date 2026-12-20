@@ -13,6 +13,7 @@ import { can } from '../../../../lib/security/policy'
 import { subjectOf } from '../../../../lib/security/authzsubject'
 import { logAccessDenied } from '../../../../lib/security/accessDeniedAudit'
 import { logConnectionTestRun } from '../../../../lib/security/ccUsageAudit'
+import { TestStatus } from '../../../../lib/connectiontests/TestStatus'
 /**
  * @swagger
  * /api/tests/connectiontest/{destTypeId}/{destId}:
@@ -134,47 +135,22 @@ const getPasswordForTesting = async (
 }
 
 /**
- * Logs the ConnectionTestRun event for the usage alert (IGDD-4086). Reads the
- * stored URL only when the tested one could differ from it. Never throws: a
- * failed read is logged as <unknown> and the test result is returned as usual.
+ * The stored URL, read for the ConnectionTestRun usage event (IGDD-4086). Never
+ * rejects: undefined means the stored URL is unknown, which the event logs as
+ * <unknown>. Started before the test runs, so it adds no wait to the response.
  */
-const auditTestRun = async (input: {
-  destId?: string
+const readStoredUrl = async (
+  destId: string,
   destTypeId: number
-  destinationType?: string
-  userId?: string | null
-  testedUrl?: string
-  compareWithStored: boolean
-  testsRun?: number
-}) => {
+): Promise<string | undefined> => {
   try {
-    let urlChanged: boolean | undefined = false
-    if (input.compareWithStored) {
-      const dbClient = await DbClientFactory.getDbClient()
-      const stored = await dbClient
-        .getRepository()
-        .fetchDestination(input.destId, input.destTypeId)
-      urlChanged =
-        stored?.destUri && input.testedUrl
-          ? stored.destUri !== input.testedUrl
-          : undefined
-    }
-    logConnectionTestRun({
-      destId: input.destId,
-      destinationType: input.destinationType,
-      userId: input.userId,
-      testedUrl: input.testedUrl,
-      urlChanged,
-      testsRun: input.testsRun,
-    })
+    const dbClient = await DbClientFactory.getDbClient()
+    const stored = await dbClient
+      .getRepository()
+      .fetchDestination(destId, destTypeId)
+    return stored?.destUri || undefined
   } catch {
-    logConnectionTestRun({
-      destId: input.destId,
-      destinationType: input.destinationType,
-      userId: input.userId,
-      testedUrl: input.testedUrl,
-      testsRun: input.testsRun,
-    })
+    return undefined
   }
 }
 
@@ -280,25 +256,44 @@ const handler = async (
       return
     }
 
-    const { connectionTestResult, numberOfTests } = await connectionTest(
-      fetchedDestination,
-      {
+    // A draft test or a pending change request can carry a URL other than the
+    // stored one; a test of the stored configuration cannot. The read runs
+    // while the test does (IGDD-4086).
+    const storedUrlRead =
+      Boolean(values) || isDeployTest
+        ? readStoredUrl(destId?.toString(), destTypeId)
+        : undefined
+    let testOutcome: Awaited<ReturnType<typeof connectionTest>> | undefined
+    try {
+      testOutcome = await connectionTest(fetchedDestination, {
         name: session.user.name,
         email: session.user.email,
         id: session.user.id,
-      }
-    )
-    await auditTestRun({
-      destId: destId?.toString(),
-      destTypeId,
-      destinationType: destTypeValue,
-      userId: session?.user?.email,
-      testedUrl: fetchedDestination?.destUri,
-      // A draft test or a pending change request can carry a URL other than the
-      // stored one; a test of the stored configuration cannot.
-      compareWithStored: Boolean(values) || isDeployTest,
-      testsRun: numberOfTests,
-    })
+      })
+    } finally {
+      // Logged even when the test throws: its requests may already have gone
+      // out to a URL the caller chose. Never throws itself.
+      const testedUrl = fetchedDestination?.destUri
+      const storedUrl = storedUrlRead ? await storedUrlRead : undefined
+      logConnectionTestRun({
+        destId: destId?.toString(),
+        destinationType: destTypeValue,
+        userId: session?.user?.email,
+        testedUrl,
+        urlChanged: storedUrlRead
+          ? storedUrl && testedUrl
+            ? storedUrl !== testedUrl
+            : undefined
+          : false,
+        // Tests that ran, not the suite length: skipped ones do not count.
+        testsRun: testOutcome
+          ? testOutcome.connectionTestResult.testResults.filter(
+              (result) => result.status !== TestStatus.SKIPPED
+            ).length
+          : null,
+      })
+    }
+    const { connectionTestResult } = testOutcome
     res.status(200).json({
       destId: destId || 'unknown',
       destUrl: fetchedDestination.dest_uri || 'unknown',

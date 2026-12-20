@@ -35,9 +35,8 @@ jest.mock('../../../../lib/db/DbClientFactory', () => ({
   __esModule: true,
   default: {
     getDbClient: jest.fn().mockResolvedValue({
-      fetchDestinationChangeRequestByDestIdAndDestType: (
-        ...args: unknown[]
-      ) => mockFetchChangeRequest(...args),
+      fetchDestinationChangeRequestByDestIdAndDestType: (...args: unknown[]) =>
+        mockFetchChangeRequest(...args),
       fetchDestinationPassword: jest.fn().mockResolvedValue('stored-password'),
       fetchChangeRequestPassword: jest.fn().mockResolvedValue('new-password'),
       getRepository: () => ({
@@ -97,7 +96,13 @@ describe('connection test usage event (IGDD-4086)', () => {
     })
     ;(getToken as jest.Mock).mockResolvedValue({ sub: '00uABC' })
     mockConnectionTest.mockResolvedValue({
-      connectionTestResult: { testResults: [] },
+      connectionTestResult: {
+        testResults: [
+          { status: 'PASS' },
+          { status: 'FAIL' },
+          { status: 'SKIPPED' },
+        ],
+      },
       numberOfTests: 7,
     })
     mockFetchStored.mockResolvedValue({ destUri: 'https://old.example.org/ws' })
@@ -117,7 +122,7 @@ describe('connection test usage event (IGDD-4086)', () => {
         userId: 'u@example.com',
         testedUrl: 'https://new.example.org/ws',
         urlChanged: 'true',
-        testsRun: 7,
+        testsRun: 2,
       },
     ])
   })
