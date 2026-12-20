@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
   summary: Elasticsearch watcher document for invalid session and refused deploy alerts
 updated:
-  - date: '2026-12-20T17:03:13.770Z'
+  - date: '2026-12-20T17:04:13.645Z'
     user: boonek
     agent:
       name: claude-code
@@ -23,7 +23,10 @@ updated:
       version: '5.5'
     prompt_uri: >-
       prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~a6a93c85-f613-4970-9371-238f53bf851f
-    summary: Add upgrade note for legacy watches (Copilot review)
+    summary: >-
+      Add upgrade note for legacy watches (Copilot review); Watch 4: global
+      100-row cap via multi_terms, hash grouping, truncation reported (Copilot
+      review)
   - date: '2026-12-20T16:43:07.473Z'
     user: boonek
     agent:
@@ -323,14 +326,16 @@ PUT _watcher/watch/cc-test-used-<ENV_ID>
             }
           },
           "aggs": {
-            "users": {
-              "terms": { "field": "userId.keyword", "size": 100 },
-              "aggs": {
-                "urls": {
-                  "terms": { "field": "testedUrl.keyword", "size": 20 },
-                  "aggs": { "tests": { "sum": { "field": "testsRun" } } }
-                }
-              }
+            "pairs": {
+              "multi_terms": {
+                "terms": [
+                  { "field": "userId.keyword" },
+                  { "field": "testedUrlHash.keyword" },
+                  { "field": "testedUrl.keyword" }
+                ],
+                "size": 100
+              },
+              "aggs": { "tests": { "sum": { "field": "testsRun" } } }
             }
           }
         }
@@ -341,7 +346,7 @@ PUT _watcher/watch/cc-test-used-<ENV_ID>
   "transform": {
     "script": {
       "lang": "painless",
-      "source": "String esc(String s) { return s.replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace(String.valueOf((char)34),'&quot;'); } String tbl(List head, List rows) { StringBuilder b = new StringBuilder('<table border=1 cellpadding=4 cellspacing=0><tr>'); for (def c : head) { b.append('<th align=left>').append(esc(c)).append('</th>'); } b.append('</tr>'); for (def r : rows) { b.append('<tr>'); for (def c : r) { b.append('<td>').append(esc(c)).append('</td>'); } b.append('</tr>'); } return b.append('</table>').toString(); } String txt(List head, List rows) { List lines = new ArrayList(); lines.add(String.join(' | ', head)); for (def r : rows) { lines.add(String.join(' | ', r)); } return String.join(String.valueOf((char)10), lines); } List head = ['userId','Tests run','URL']; List rows = new ArrayList(); for (def u : ctx.payload.aggregations.users.buckets) { for (def t : u.urls.buckets) { rows.add([u.key, String.valueOf(Math.round(t.tests.value)), t.key]); } } return ['total': ctx.payload.hits.total, 'shown': rows.size(), 'html': tbl(head, rows), 'table': txt(head, rows)];"
+      "source": "String esc(String s) { return s.replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace(String.valueOf((char)34),'&quot;'); } String tbl(List head, List rows) { StringBuilder b = new StringBuilder('<table border=1 cellpadding=4 cellspacing=0><tr>'); for (def c : head) { b.append('<th align=left>').append(esc(c)).append('</th>'); } b.append('</tr>'); for (def r : rows) { b.append('<tr>'); for (def c : r) { b.append('<td>').append(esc(c)).append('</td>'); } b.append('</tr>'); } return b.append('</table>').toString(); } String txt(List head, List rows) { List lines = new ArrayList(); lines.add(String.join(' | ', head)); for (def r : rows) { lines.add(String.join(' | ', r)); } return String.join(String.valueOf((char)10), lines); } List head = ['userId','Tests run','URL']; List rows = new ArrayList(); for (def t : ctx.payload.aggregations.pairs.buckets) { rows.add([t.key[0], String.valueOf(Math.round(t.tests.value)), t.key[2]]); } return ['total': ctx.payload.hits.total, 'shown': rows.size(), 'more': ctx.payload.aggregations.pairs.sum_other_doc_count, 'html': tbl(head, rows), 'table': txt(head, rows)];"
     }
   },
   "actions": {
@@ -350,8 +355,8 @@ PUT _watcher/watch/cc-test-used-<ENV_ID>
         "to": "{{ctx.metadata.email_to}}",
         "subject": "{{ctx.metadata.env_label}} Endpoint Test Used ({{ctx.payload.total}})",
         "body": {
-          "html": "<p>{{ctx.payload.total}} connection test run(s) used a changed URL in the last 5 minutes ({{ctx.payload.shown}} user and URL row(s) shown).</p>{{ctx.payload.html}}<p>The full events are in the logs.</p>",
-          "text": "{{ctx.payload.total}} connection test run(s) used a changed URL in the last 5 minutes ({{ctx.payload.shown}} user and URL row(s) shown).\n\n{{ctx.payload.table}}\n\nThe full events are in the logs."
+          "html": "<p>{{ctx.payload.total}} connection test run(s) used a changed URL in the last 5 minutes ({{ctx.payload.shown}} user and URL row(s) shown; {{ctx.payload.more}} more run(s) not shown).</p>{{ctx.payload.html}}<p>The full events are in the logs.</p>",
+          "text": "{{ctx.payload.total}} connection test run(s) used a changed URL in the last 5 minutes ({{ctx.payload.shown}} user and URL row(s) shown; {{ctx.payload.more}} more run(s) not shown).\n\n{{ctx.payload.table}}\n\nThe full events are in the logs."
         }
       }
     }
@@ -359,7 +364,7 @@ PUT _watcher/watch/cc-test-used-<ENV_ID>
 }
 ```
 
-The test watch shows up to 100 users with up to 20 URLs each. A run that has no `testsRun` value counts as 0 tests for its row.
+The test watch shows the 100 busiest user and URL pairs overall and reports how many runs fall outside them. Rows are grouped on a hash of the full URL as well, so two URLs that share their first 256 characters stay separate rows. A run that has no `testsRun` value counts as 0 tests for its row.
 
 ## Testing a watch
 
@@ -389,7 +394,7 @@ Every event is written by the console with a stable set of fields. A field that 
 | `DeployRefused` | `reason`, `changeRequestId`, `jiraId`, `jiraStatus`, `destId`, `destinationType`, `user`, `sourceIp`, `forwardedFor`, `userAgent`, `deniedAt` |
 | `DeployUnconfirmed` | the same fields as `DeployRefused` |
 | `ChangeRequestActivity` | `stage` (`draft`, `submitted`, `deployed`), `destId`, `destinationType`, `userId`, `requestedUrl`, `urlChanged` (`true`, `false`, `<unknown>`), `changedFields` (names of the fields that differ from the stored values), `changes` (each changed field's new value), `password` (`<UPDATED>`, `<UNCHANGED>`, `<unknown>`) |
-| `ConnectionTestRun` | `destId`, `destinationType`, `userId`, `testedUrl`, `urlChanged` (`true`, `false`, `<unknown>`), `testsRun` (a number, or `null` when it could not be produced) |
+| `ConnectionTestRun` | `destId`, `destinationType`, `userId`, `testedUrl`, `testedUrlHash` (SHA-256 of the full URL, used for grouping), `urlChanged` (`true`, `false`, `<unknown>`), `testsRun` (a number, or `null` when it could not be produced) |
 
 The flags are strings and `testsRun` is a number or `null` on purpose: the Elastic index drops a document whose field type disagrees with the type it already learned.
 

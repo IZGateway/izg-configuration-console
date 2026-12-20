@@ -142,16 +142,26 @@ const readStoredUrl = async (
   destId: string,
   destTypeId: number
 ): Promise<string | undefined> => {
-  try {
-    const dbClient = await DbClientFactory.getDbClient()
-    const stored = await dbClient
-      .getRepository()
-      .fetchDestination(destId, destTypeId)
-    return stored?.destUri || undefined
-  } catch {
-    return undefined
-  }
+  // Bounded, so a slow read cannot hold up the response: on timeout the
+  // comparison is logged as <unknown>.
+  const timeout = new Promise<undefined>((resolve) =>
+    setTimeout(() => resolve(undefined), STORED_URL_READ_TIMEOUT_MS).unref?.()
+  )
+  const read = (async () => {
+    try {
+      const dbClient = await DbClientFactory.getDbClient()
+      const stored = await dbClient
+        .getRepository()
+        .fetchDestination(destId, destTypeId)
+      return stored?.destUri || undefined
+    } catch {
+      return undefined
+    }
+  })()
+  return Promise.race([read, timeout])
 }
+
+const STORED_URL_READ_TIMEOUT_MS = 2000
 
 const handler = async (
   req: NextApiRequest,

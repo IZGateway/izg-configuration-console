@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~14b44111-9b5e-4a7a-9aad-3acc07130fed
   summary: Tasks for IGDD-4086 usage monitoring
 updated:
-  - date: '2026-12-20T16:55:42.967Z'
+  - date: '2026-12-20T17:05:28.977Z'
     user: boonek
     agent:
       name: claude-code
@@ -23,7 +23,9 @@ updated:
       version: '5.5'
     prompt_uri: >-
       prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~a6a93c85-f613-4970-9371-238f53bf851f
-    summary: Record review fixes and post-release watch verification task
+    summary: >-
+      Record review fixes and post-release watch verification task; Record
+      Copilot fixes and watch re-PUT task
   - date: '2026-12-20T16:25:58.716Z'
     user: boonek
     agent:
@@ -104,4 +106,6 @@ document_type:
 - [ ] 7.1 Confirm e-mail delivery to the four `jsmalerts` addresses (the watches themselves are created in 5.4 and 5.5)
 - [ ] 7.3 After release, simulate watches 3 and 4 against a real `ChangeRequestActivity` / `ConnectionTestRun` event in each stream, to confirm the `.keyword` subfields on `stage`, `urlChanged`, `userId` and `testedUrl` exist (they do for existing string fields in the prod and dev streams; the preprod stream could not be checked)
 - [x] 7.4 Review fixes: test event always logged (try/finally), `testsRun` counts executed tests, stored-URL read runs in parallel with the test, `deployed` logged once the destination update succeeds (before the hub refresh) with the session e-mail as user
+- [x] 7.5 Copilot review fixes: credentials redacted from normalized URLs (fail closed), null-status results not counted, legacy-watch upgrade note, test report capped globally with a URL hash for grouping and the overflow reported, one destination read per change request, stored-URL read for tests bounded to 2 seconds
+- [ ] 7.6 At release, re-PUT the three `cc-test-used-<ENV_ID>` watches from the updated doc (they group on `testedUrlHash`, which only exists once this code is deployed; do it with or after the release, not before)
 - [ ] 7.2 Update the Jira ticket and projects-in-progress at each gate

@@ -144,6 +144,7 @@ describe('ConnectionTestRun', () => {
       destinationType: 'prod',
       userId: 'u@example.org',
       testedUrl: 'https://new.example.org/ws',
+      testedUrlHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       urlChanged: 'true',
       testsRun: 7,
     })

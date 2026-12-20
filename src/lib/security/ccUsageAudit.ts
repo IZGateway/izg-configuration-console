@@ -1,3 +1,4 @@
+import { createHash } from 'crypto'
 import logger from '../../../logger'
 import { withoutCredentials } from '../utils/ecsUrl'
 import type { DestinationConnectionSettings } from '../type/DestinationConnectionSettings'
@@ -53,8 +54,8 @@ const text = (value: unknown): string =>
 const cut = (value: string): string =>
   value.length > MAX_VALUE_LENGTH ? value.slice(0, MAX_VALUE_LENGTH) : value
 
-/** A URL safe to log: no embedded credentials, bounded length, or `<unknown>`. */
-export const loggableUrl = (value: unknown): string => {
+/** The URL with credentials removed, uncut; `<unknown>` when missing or unsafe. */
+const sanitizedUrl = (value: unknown): string => {
   const raw = text(value).trim()
   if (!raw) return UNKNOWN
   // Parsers accept extra slashes after the scheme (`https:////user:pw@host`),
@@ -63,8 +64,11 @@ export const loggableUrl = (value: unknown): string => {
   const redacted = withoutCredentials(normalized)
   // Fail closed: an @ still in the authority means redaction is uncertain.
   if (/^(?:[a-z][a-z\d+.-]*:)?\/*[^/\\?#]*@/i.test(redacted)) return UNKNOWN
-  return cut(redacted)
+  return redacted
 }
+
+/** A URL safe to log: no embedded credentials, bounded length, or `<unknown>`. */
+export const loggableUrl = (value: unknown): string => cut(sanitizedUrl(value))
 
 const flag = (value: boolean | undefined): Flag =>
   value === undefined ? UNKNOWN : value ? 'true' : 'false'
@@ -157,6 +161,11 @@ export function logConnectionTestRun(input: ConnectionTestRunInput): void {
       destinationType: text(input.destinationType) || UNKNOWN,
       userId: userOf(input.userId),
       testedUrl: loggableUrl(input.testedUrl),
+      // The shown URL is cut; the hash of the whole one keeps the report from
+      // merging two URLs that share their first characters.
+      testedUrlHash: createHash('sha256')
+        .update(sanitizedUrl(input.testedUrl))
+        .digest('hex'),
       urlChanged: flag(input.urlChanged),
       testsRun: typeof input.testsRun === 'number' ? input.testsRun : null,
     })

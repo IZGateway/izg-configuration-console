@@ -121,6 +121,7 @@ describe('connection test usage event (IGDD-4086)', () => {
         destinationType: 'PROD',
         userId: 'u@example.com',
         testedUrl: 'https://new.example.org/ws',
+        testedUrlHash: expect.stringMatching(/^[0-9a-f]{64}$/),
         urlChanged: 'true',
         testsRun: 2,
       },
@@ -148,6 +149,7 @@ describe('connection test usage event (IGDD-4086)', () => {
     expect(res.status).toHaveBeenCalledWith(200)
     expect(testRun()[0]).toMatchObject({
       testedUrl: 'https://new.example.org/ws',
+      testedUrlHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       urlChanged: 'true',
     })
   })

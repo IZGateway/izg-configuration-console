@@ -100,14 +100,21 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
 
   // The stored destination, read once for the usage audit (IGDD-4086). A failed
   // read is null, which the audit logs as <unknown>; it never fails the request.
-  const readStoredSettings = async () => {
-    try {
-      return await dbClient
-        .getRepository()
-        .fetchDestination(requestBody?.destId, requestBody?.destType?.typeId)
-    } catch {
-      return null
-    }
+  // The URL check below uses the same read, so the destination is fetched once.
+  let storedSettings: Promise<Awaited<
+    ReturnType<ReturnType<typeof dbClient.getRepository>['fetchDestination']>
+  > | null>
+  const readStoredSettings = () => {
+    storedSettings ??= (async () => {
+      try {
+        return await dbClient
+          .getRepository()
+          .fetchDestination(requestBody?.destId, requestBody?.destType?.typeId)
+      } catch {
+        return null
+      }
+    })()
+    return storedSettings
   }
 
   // A destUri written here becomes the live destination address on deploy, so
@@ -125,11 +132,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     // Read from the base repository: only destUri is needed, so skip the
     // password decrypt, which could otherwise fail and reject the edit.
     const storedDestUri = requestedDestUri
-      ? await dbClient
-          .getRepository()
-          .fetchDestination(requestBody.destId, requestBody?.destType?.typeId)
-          .then((destination) => destination?.destUri)
-          .catch(() => undefined)
+      ? (await readStoredSettings())?.destUri
       : undefined
     if (requestedDestUri && requestedDestUri !== storedDestUri) {
       try {
@@ -369,7 +372,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
  */
 const SUBMISSION_ID = /^[A-Za-z0-9-]{16,64}$/
 const submissionIdOf = (body: { submissionId?: unknown }) =>
-  typeof body?.submissionId === 'string' && SUBMISSION_ID.test(body.submissionId)
+  typeof body?.submissionId === 'string' &&
+  SUBMISSION_ID.test(body.submissionId)
     ? body.submissionId
     : undefined
 
