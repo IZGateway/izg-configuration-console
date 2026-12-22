@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/de29ca20-5877-4e1c-9c3d-fc701308fe40/~fbfda3e3-d4d3-4e94-80c9-544b09808838
   summary: Draft proposal for IGDD-4087 destination domain allowlist
 updated:
-  - date: '2026-12-22T12:58:47.398Z'
+  - date: '2026-12-22T13:02:23.164Z'
     user: boonek
     agent:
       name: claude-code
@@ -27,7 +27,8 @@ updated:
       Rules move to a read-only parameter store, always on, no log mode, drafts
       saved but refused at test, submit and deploy, refusal message with the
       URL; Draft save warns with the same text as later refusals; Dependency
-      pre-approved, new release; Release is 1.22.0, no bump
+      pre-approved, new release; Release is 1.22.0, no bump; Remove
+      fixture-correction statement from the proposal
   - date: '2026-12-21T16:46:41.547Z'
     user: boonek
     agent:
@@ -122,7 +123,7 @@ As a console user who enters a URL that is not permitted, I want to keep my draf
 
 None.
 
-Resolved: program domains are pinned per destination, and test destinations are kept as fixtures pinned by destination ID. Correcting Production destination data is done by its owner and is outside this change.
+Resolved: program domains are pinned per destination, and test destinations are kept as fixtures pinned by destination ID.
 
 ## Jira
 

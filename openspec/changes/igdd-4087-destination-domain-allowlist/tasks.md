@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/de29ca20-5877-4e1c-9c3d-fc701308fe40/~fbfda3e3-d4d3-4e94-80c9-544b09808838
   summary: Draft tasks for IGDD-4087 destination domain allowlist
 updated:
-  - date: '2026-12-22T12:58:45.586Z'
+  - date: '2026-12-22T13:02:26.003Z'
     user: boonek
     agent:
       name: claude-code
@@ -27,7 +27,8 @@ updated:
       Tasks for parameter store rules, always on, draft warning, shared refusal
       text, APHL rollout; New release not patch, AWS SDK dependency
       pre-approved, same pin set in all environments; Version decided: rides in
-      unreleased 1.22.0, no bump
+      unreleased 1.22.0, no bump; Remove the fixture-correction task and
+      renumber group 6
   - date: '2026-12-21T16:46:39.033Z'
     user: boonek
     agent:
@@ -112,14 +113,13 @@ There are no open questions. The check is always on, so the parameters in task g
 
 ## 6. Rollout preparation
 
-- [ ] 6.1 The owner has corrected the Production destinations that use an absolute Hub URL for a fixture (design Decided section); this change does not edit destination data.
-- [ ] 6.2 Format the initial values as store keys and values (`url-rule/global`, `url-rule/pin/<destId>`, `url-rule/hub`, `url-rule/paths`), derived from the live destination tables. The values are the same in all six environments except `url-rule/hub`, which is each environment's own Hub name. Development adjusts them as needed afterwards, guided by the alert. Record them in the configuration comment on the ticket, never in the repository or in code defaults.
-- [ ] 6.3 Add a comment to [IGDD-4087](https://izgateway.atlassian.net/browse/IGDD-4087) with the final per-environment values and the new environment variable, and confirm the `configuration` label is set.
-- [ ] 6.4 For Dev, Test and Mock: create the parameters, add a read-only grant on the prefix to the console task role (infrastructure change, `terraform apply` is run by the developer), and set the prefix variable in the task definition.
-- [ ] 6.5 For Staging, Onboarding and Production: operations security staff submit a ticket to APHL with the keys, the values, the read-only policy for the console task role and the new environment variable.
-- [ ] 6.6 Rehearse in Dev: with the parameters in place, deploy and confirm a listed host passes a connection test, an unlisted host is refused with the message and logs `DestinationAllowlistViolation`, and a draft with an unlisted host saves with the warning.
-- [ ] 6.7 Roll to Test and Mock, then Staging, Onboarding and Production through APHL, testing a sample of destinations after each.
-- [ ] 6.8 Recommended: alert on parameter changes under the prefix in CloudTrail, so every rule change is visible.
+- [ ] 6.1 Format the initial values as store keys and values (`url-rule/global`, `url-rule/pin/<destId>`, `url-rule/hub`, `url-rule/paths`), derived from the live destination tables. The values are the same in all six environments except `url-rule/hub`, which is each environment's own Hub name. Development adjusts them as needed afterwards, guided by the alert. Record them in the configuration comment on the ticket, never in the repository or in code defaults.
+- [ ] 6.2 Add a comment to [IGDD-4087](https://izgateway.atlassian.net/browse/IGDD-4087) with the final per-environment values and the new environment variable, and confirm the `configuration` label is set.
+- [ ] 6.3 For Dev, Test and Mock: create the parameters, add a read-only grant on the prefix to the console task role (infrastructure change, `terraform apply` is run by the developer), and set the prefix variable in the task definition.
+- [ ] 6.4 For Staging, Onboarding and Production: operations security staff submit a ticket to APHL with the keys, the values, the read-only policy for the console task role and the new environment variable.
+- [ ] 6.5 Rehearse in Dev: with the parameters in place, deploy and confirm a listed host passes a connection test, an unlisted host is refused with the message and logs `DestinationAllowlistViolation`, and a draft with an unlisted host saves with the warning.
+- [ ] 6.6 Roll to Test and Mock, then Staging, Onboarding and Production through APHL, testing a sample of destinations after each.
+- [ ] 6.7 Recommended: alert on parameter changes under the prefix in CloudTrail, so every rule change is visible.
 
 ## 7. Verification
 

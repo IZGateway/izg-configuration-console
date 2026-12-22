@@ -13,7 +13,7 @@ created:
     prompt:/claude-code/de29ca20-5877-4e1c-9c3d-fc701308fe40/~fbfda3e3-d4d3-4e94-80c9-544b09808838
   summary: Draft design for IGDD-4087 destination domain allowlist
 updated:
-  - date: '2026-12-22T13:00:23.780Z'
+  - date: '2026-12-22T13:02:21.066Z'
     user: boonek
     agent:
       name: claude-code
@@ -27,7 +27,8 @@ updated:
       Parameter store rules, always on, no cache, draft save allowed, refusal
       message with URL, no new state, APHL and IZ Gateway ownership; Draft save
       warns with the same text that test, submit and deploy report; Same pin set
-      in all six environments; Remove incident wording from the public design
+      in all six environments; Remove incident wording from the public design;
+      Remove fixture-correction statements from the design
   - date: '2026-12-21T16:46:29.882Z'
     user: boonek
     agent:
@@ -227,14 +228,13 @@ A draft with a refused URL stays a draft. The user is warned at save and told ag
 ## Decided
 
 - **Vendor-hosted domains:** program domains are pinned per destination. Only the one domain shared by several destinations is global.
-- **Test destinations in Production:** they stay, as pinned fixtures (D11). A fixture that names another environment's Hub host, or the Hub host of the Production environment through an absolute URL, is corrected in the destination table by its owner before Production runs this code. Changing Production destination data is outside this change.
+- **Test destinations in Production:** they stay, as pinned fixtures (D11).
 - **Always on:** there is no `off` and no `log` mode.
 - **Rules store:** a parameter store read on each guarded operation, with no cache and no restart. One environment variable names the prefix. APHL manages Staging, Onboarding and Production, and IZ Gateway manages Dev, Test and Mock.
 - **Refusal message:** names the URL and tells the user to contact IZ Gateway support. It names no rule.
 - **Drafts:** saved with a refused URL and a warning, and refused at test, submission and deploy. All of them report the same text.
 - **UI:** the UI keeps its simple checks only. The detailed rules are backend-only (D12).
 - **Values:** recorded in the ticket's configuration comment and not in code (D13).
-- **Test fixtures:** their endpoints are corrected separately by their owner. No rule is added for them here.
 
 ## Open questions
 
