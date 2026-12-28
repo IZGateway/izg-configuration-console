@@ -45,6 +45,7 @@ const mockFetchDestinationPassword = jest.fn()
 const mockUpdateDestination = jest.fn()
 const mockCreateAudit = jest.fn()
 const mockDeleteChangeRequest = jest.fn()
+const mockFetchDestination = jest.fn().mockResolvedValue(null)
 jest.mock('../../../lib/db/DbClientFactory', () => ({
   __esModule: true,
   default: {
@@ -55,7 +56,7 @@ jest.mock('../../../lib/db/DbClientFactory', () => ({
         mockFetchChangeRequestPassword(...args),
       fetchDestinationPassword: (...args: unknown[]) =>
         mockFetchDestinationPassword(...args),
-      fetchDestination: jest.fn().mockResolvedValue(null),
+      fetchDestination: (...args: unknown[]) => mockFetchDestination(...args),
       updateDestination: (...args: unknown[]) => mockUpdateDestination(...args),
       createDestinationChangeRequestDeploymentAudit: (...args: unknown[]) =>
         mockCreateAudit(...args),
@@ -225,6 +226,31 @@ describe('POST /api/changerequest/deploy approval check (IGDD-4081)', () => {
       'Jira change request CCT-1 deployed successfully',
       { jiraId: 'CCT-1', jiraStatus: 'Approved' }
     )
+  })
+
+  it('logs a deployed change request event with the new URL and no password value (IGDD-4086)', async () => {
+    mockFetchDestination.mockResolvedValueOnce({
+      destUri: 'https://old.example/soap',
+      username: 'user1',
+    })
+    mockFetchDestinationChangeRequestById.mockResolvedValue({
+      ...passwordChange(),
+      isPasswordDifferent: false,
+    })
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+    expect(res.status).toHaveBeenCalledWith(200)
+    const event = mockLoggerInfo.mock.calls.find(
+      (c) => c[1]?.eventType === 'ChangeRequestActivity'
+    )?.[1]
+    expect(event).toMatchObject({
+      stage: 'deployed',
+      userId: 'ops@example.com',
+      requestedUrl: 'https://iis.example/soap',
+      urlChanged: 'true',
+      password: '<UNCHANGED>',
+    })
   })
 
   it('refuses a draft with no ticket, logs it, and changes nothing', async () => {

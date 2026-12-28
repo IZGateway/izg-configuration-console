@@ -14,6 +14,7 @@ import { assertSafeDestinationUri } from '../../../lib/security/assertSafeDestin
 import { UnsafeDestinationUriError } from '../../../lib/security/destinationUriGuard'
 import { can } from '../../../lib/security/policy'
 import { subjectOf } from '../../../lib/security/authzsubject'
+import { logChangeRequestActivity } from '../../../lib/security/ccUsageAudit'
 /**
  * @swagger
  * /api/changerequest:
@@ -97,6 +98,25 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   // (IGDD-3545/3548) closes.
   const { isDraft } = requestBody
 
+  // The stored destination, read once for the usage audit (IGDD-4086). A failed
+  // read is null, which the audit logs as <unknown>; it never fails the request.
+  // The URL check below uses the same read, so the destination is fetched once.
+  let storedSettings: Promise<Awaited<
+    ReturnType<ReturnType<typeof dbClient.getRepository>['fetchDestination']>
+  > | null>
+  const readStoredSettings = () => {
+    storedSettings ??= (async () => {
+      try {
+        return await dbClient
+          .getRepository()
+          .fetchDestination(requestBody?.destId, requestBody?.destType?.typeId)
+      } catch {
+        return null
+      }
+    })()
+    return storedSettings
+  }
+
   // A destUri written here becomes the live destination address on deploy, so
   // it must satisfy the destination URL specification before it can enter
   // change control at all. Checked ahead of the method branches so that no
@@ -112,11 +132,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     // Read from the base repository: only destUri is needed, so skip the
     // password decrypt, which could otherwise fail and reject the edit.
     const storedDestUri = requestedDestUri
-      ? await dbClient
-          .getRepository()
-          .fetchDestination(requestBody.destId, requestBody?.destType?.typeId)
-          .then((destination) => destination?.destUri)
-          .catch(() => undefined)
+      ? (await readStoredSettings())?.destUri
       : undefined
     if (requestedDestUri && requestedDestUri !== storedDestUri) {
       try {
@@ -170,6 +186,15 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
           userId: session?.user?.email,
           draftId: draft.id,
           operation: 'save_draft',
+        })
+        logChangeRequestActivity({
+          stage: 'draft',
+          destId: requestBody.destId,
+          destinationType: requestBody.destType?.type,
+          userId: session?.user?.email,
+          stored: await readStoredSettings(),
+          requested: requestBody.requested,
+          passwordUpdated: !_.isEmpty(requestBody.requested?.newPassword),
         })
         res.status(200)
         res.json(draft)
@@ -227,6 +252,15 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
             jiraTicketId: changeRequestTicketResponse?.key,
             userId: session?.user?.email,
             operation: 'create_change_request_ticket',
+          })
+          logChangeRequestActivity({
+            stage: 'submitted',
+            destId: requestBody.destId,
+            destinationType: requestBody.destType?.type,
+            userId: session?.user?.email,
+            stored: await readStoredSettings(),
+            requested: requestBody.requested,
+            passwordUpdated: requestBody.isPasswordDifferent === true,
           })
         }
         res.status(200).json('Change request ticket created successfully.')
@@ -338,7 +372,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
  */
 const SUBMISSION_ID = /^[A-Za-z0-9-]{16,64}$/
 const submissionIdOf = (body: { submissionId?: unknown }) =>
-  typeof body?.submissionId === 'string' && SUBMISSION_ID.test(body.submissionId)
+  typeof body?.submissionId === 'string' &&
+  SUBMISSION_ID.test(body.submissionId)
     ? body.submissionId
     : undefined
 
