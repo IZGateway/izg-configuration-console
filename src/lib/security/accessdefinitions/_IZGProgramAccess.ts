@@ -4,6 +4,7 @@ import {
   defaultApiDocPageAccessControl,
   defaultApiKeyManagementPageAccessControl,
   defaultConsolePageAccessControl,
+  defaultDestinationDetailsPageAccessControl,
   defaultManageConnectionsPageAccessControl,
   defaultOnboardingPageAccessControl,
   defaultTestPageAccessControl,
@@ -83,6 +84,14 @@ const IZGProgramAccess: RoleAccess = {
   // Target matrix: "Swagger API Doc" has no ✓ for IZG Program.
   'api-doc': {
     ...defaultApiDocPageAccessControl,
+  },
+  // IGDD-4136: PM page of IIS technical values. Granted to the four IZG-tier roles
+  // (Security, Operations, Support, Program). This page shows the facility id and
+  // MSH values that History's detail view withholds from this role; that is
+  // intended (PMs need them), and no credentials are shown.
+  destinationdetails: {
+    ...defaultDestinationDetailsPageAccessControl,
+    canViewDestinationDetails: true,
   },
 }
 
