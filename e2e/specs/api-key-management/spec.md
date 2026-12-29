@@ -19,8 +19,8 @@ and action tooltips (e.g. "Revoke key") can be selected with `getByLabel`.
 of the same name in the nightly workflow), to match a console that has the feature on.
 Any other value, unset included, skips them with a reason. `true` against a console that
 has the feature off fails at sign-in, naming the flag. Any other value against a console
-that has it on fails `apiKeyFlagMatchesConsole.spec.ts` (Chrome only, signs in with
-`OKTA_USERNAME`), so a wrong setting can't skip the API key specs unnoticed.
+that has it on fails `apiKeyFlagMatchesConsole.spec.ts` (every browser project, signs in
+with `OKTA_USERNAME`), so a wrong setting can't skip the API key specs unnoticed.
 
 ---
 

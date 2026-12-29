@@ -12,9 +12,10 @@
  * account: a run with the feature off needs none of those. The flag the
  * session reports is the console's own, whatever the account's roles.
  *
- * Chrome only: the flag doesn't depend on the browser, so one sign-in per run
- * is enough. Chrome and Edge both report `chromium` as the browser name, so
- * the project name is what tells them apart.
+ * It runs in every browser project. The flag doesn't depend on the browser,
+ * but a run can select a single project (the nightly's manual `project`
+ * input, or --project locally), and the guard has to run wherever the API key
+ * specs can skip.
  */
 import { expect, test } from '@playwright/test'
 import { loginToOkta } from '../helpers/oktaLogin'
@@ -38,10 +39,6 @@ test.skip(
 test('API key specs skip only when the console really has the feature off', async ({
   page,
 }) => {
-  test.skip(
-    test.info().project.name !== 'Chrome',
-    'The flag does not depend on the browser: checked on Chrome only'
-  )
   // Locally a missing account skips. In CI it fails: a skipped guard reports
   // green every night without ever checking.
   if (process.env.CI && missingEnv.length > 0) {
