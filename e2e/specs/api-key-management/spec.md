@@ -14,6 +14,14 @@ stat cards (`stat-card-total-keys`, `stat-card-active`, `stat-card-revoked`, eac
 labels are not linked to their inputs. Real `<label>`s (e.g. Revoke's "Reason (optional)")
 and action tooltips (e.g. "Revoke key") can be selected with `getByLabel`.
 
+**Feature flag:** every spec below runs only when the run sets
+`FEATURE_API_KEY_MANAGEMENT_ENABLED=true` (`.env.test` locally, the repository variable
+of the same name in the nightly workflow), to match a console that has the feature on.
+Any other value, unset included, skips them with a reason. `true` against a console that
+has the feature off fails at sign-in, naming the flag. Any other value against a console
+that has it on fails `apiKeyFlagMatchesConsole.spec.ts` (Chrome only, signs in with
+`OKTA_USERNAME`), so a wrong setting can't skip the API key specs unnoticed.
+
 ---
 
 ## Create Key: existing authorized domain
