@@ -48,7 +48,10 @@
  * session's roles prove who signed in.
  *
  * Also requires FEATURE_API_KEY_MANAGEMENT_ENABLED=true on the console under
- * test; without it /apikeys returns notFound.
+ * test; without it /apikeys returns notFound. The run's own
+ * FEATURE_API_KEY_MANAGEMENT_ENABLED says whether it is: anything but 'true'
+ * skips this spec, and 'true' against a console that has it off fails at
+ * sign-in (expectApiKeyManagementOn).
  */
 import { Browser, BrowserContext, Page, expect, test } from '@playwright/test'
 import { loginToOkta } from '../helpers/oktaLogin'
@@ -56,7 +59,10 @@ import { logout } from '../helpers/logout'
 import { callApi } from '../helpers/dpopFetch'
 import { apiKeyRow } from '../helpers/createApiKey'
 import {
+  API_KEY_MANAGEMENT_OFF_REASON,
   API_KEYS_VIEWPORT,
+  apiKeyManagementEnabled,
+  expectApiKeyManagementOn,
   openApiKeyManagement,
 } from '../helpers/apiKeyHelpers'
 import { ROLES } from '../rbac/roles'
@@ -72,8 +78,9 @@ const REQUIRED_ENV = [
 ]
 const missingEnv = REQUIRED_ENV.filter((name) => !process.env[name])
 // Locally a missing account skips. In CI it fails: a skipped security
-// regression reports green every night without ever running.
-if (process.env.CI && missingEnv.length > 0) {
+// regression reports green every night without ever running. With API key
+// management switched off there is nothing to probe, so no account is needed.
+if (apiKeyManagementEnabled() && process.env.CI && missingEnv.length > 0) {
   throw new Error(
     `RBAC scoping spec cannot run in CI: set ${missingEnv.join(
       ', '
@@ -265,12 +272,14 @@ const signIn = async (
   const context = await browser.newContext({ viewport: API_KEYS_VIEWPORT })
   const page = await context.newPage()
   await loginToOkta(page, username, password, fullName)
+  await expectApiKeyManagementOn(page)
   return { context, page }
 }
 
 test.describe.configure({ mode: 'serial', timeout: 180000 })
 
 test.describe('API key RBAC scoping', () => {
+  test.skip(!apiKeyManagementEnabled(), API_KEY_MANAGEMENT_OFF_REASON)
   test.skip(
     missingEnv.length > 0,
     `Set ${missingEnv.join(', ')} in .env.test to run the RBAC scoping spec`
