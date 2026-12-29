@@ -14,7 +14,9 @@ const AppFooter = () => {
       component="footer"
       square
       sx={{
-        bgcolor: palette.greyLight,
+        // Same grey as the page, but see-through so the background logo shows
+        // behind the footer too.
+        bgcolor: 'transparent',
         boxShadow: '0px -4px 8px rgba(0, 0, 0, 0.20)',
       }}
     >
