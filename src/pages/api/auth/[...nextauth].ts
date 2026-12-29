@@ -19,11 +19,20 @@ import {
   callOktaUserinfo,
   userinfoEndpoint,
 } from '../../../lib/security/oktaUserinfo'
+import { resolveNextAuthDebug } from '../../../lib/security/nextAuthDebug'
 
 const userInfoEndpoint = userinfoEndpoint()
-const isDebugging = process.env.NEXTAUTH_DEBUG === 'true'
+// IGDD-4142: production ignores NEXTAUTH_DEBUG=true unless
+// NEXTAUTH_DEBUG_ALLOW_IN_PRODUCTION=true is also set. Debug mode logs auth
+// cookie values and OAuth callback details.
+const nextAuthDebug = resolveNextAuthDebug()
+if (nextAuthDebug.suppressed) {
+  logger.warn(
+    'NEXTAUTH_DEBUG=true ignored in production; set NEXTAUTH_DEBUG_ALLOW_IN_PRODUCTION=true to override'
+  )
+}
 export const authOptions = {
-  debug: isDebugging,
+  debug: nextAuthDebug.debug,
   providers: [
     OktaProvider({
       clientId: process.env.OKTA_CLIENT_ID,
