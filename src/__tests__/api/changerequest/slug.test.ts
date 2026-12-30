@@ -217,6 +217,31 @@ describe('GET /api/changerequest/{destTypeId}/{destId}', () => {
     })
   })
 
+  // IGDD-4128: the pending password is never sent, to any role.
+  it.each([
+    ['Jurisdiction Operations', ['az']],
+    ['IZG Support', []],
+  ])('leaves the pending password out for %s', async (role, jurisdictions) => {
+    signIn([role], jurisdictions)
+    mockFetchDestinationChangeRequestByDestIdAndDestType.mockResolvedValue({
+      id: 5,
+      destId: 'az',
+      jiraId: 'FAKE-5',
+      isDraft: false,
+      isPasswordDifferent: true,
+      requested: { username: 'new-user', password: 'synthetic-secret' },
+      current: { username: 'old-user' },
+    })
+    const { req, res } = buildReqRes('GET', ['1', 'az'])
+
+    await loadHandler()(req, res)
+
+    const body = res.json.mock.calls[0][0]
+    expect(body.requested).toEqual({ username: 'new-user' })
+    expect(body.isPasswordDifferent).toBe(true)
+    expect(JSON.stringify(body)).not.toContain('synthetic-secret')
+  })
+
   it('a caller with no recognized role is refused', async () => {
     signIn([], ['az'])
     const { req, res } = buildReqRes('GET', ['1', 'az'])
