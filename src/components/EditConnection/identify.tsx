@@ -161,7 +161,12 @@ const Identify = (props: any) => {
   const newPasswordFields = () => {
     return (
       <div>
-        <Typography fontSize={'12px'} sx={{ marginTop: 2 }}>
+        <Typography
+          sx={{
+            fontSize: '12px',
+            marginTop: 2,
+          }}
+        >
           Passwords must have a length of 15 characters. Passwords must include
           at least 2 of each the following: Numbers (0 through 9), Lowercase
           letters (a through z), Uppercase letters (A through Z), and Special
@@ -190,20 +195,22 @@ const Identify = (props: any) => {
               sx={{ marginTop: 2 }}
               value={field.value}
               onChange={handleChange}
-              InputProps={
-                field.name === 'newPassword'
-                  ? getPasswordInputProps(
-                      showNewPassword,
-                      toggleNewPasswordVisibility
-                    )
-                  : getPasswordInputProps(
-                      showConfirmNewPassword,
-                      toggleConfirmNewPasswordVisibility
-                    )
-              }
               error={_.get(props.formErrors, field.name, null)}
               helperText={_.get(props.formErrors, field.name, null)}
-              FormHelperTextProps={{ id: `${field.id}-helper-text` }}
+              slotProps={{
+                input:
+                  field.name === 'newPassword'
+                    ? getPasswordInputProps(
+                        showNewPassword,
+                        toggleNewPasswordVisibility
+                      )
+                    : getPasswordInputProps(
+                        showConfirmNewPassword,
+                        toggleConfirmNewPasswordVisibility
+                      ),
+
+                formHelperText: { id: `${field.id}-helper-text` },
+              }}
             />
           ))}
       </div>
@@ -233,7 +240,14 @@ const Identify = (props: any) => {
               sensitive information, which can be detrimental to individuals or
               organizations
             </div>
-            <Box display="flex" flexDirection="column" gap="1rem" width="100%">
+            <Box
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '1rem',
+                width: '100%',
+              }}
+            >
               <TextField
                 id="destUri"
                 name="destUri"
@@ -244,22 +258,24 @@ const Identify = (props: any) => {
                 onChange={handleChange}
                 error={_.get(props.formErrors, 'destUri', null)}
                 helperText={_.get(props.formErrors, 'destUri', null)}
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="start">
-                      <Tooltip
-                        placement="top"
-                        arrow
-                        title={
-                          'A specific URL or URI  that represents a particular resource or functionality provided by an API'
-                        }
-                      >
-                        <InfoOutlinedIcon />
-                      </Tooltip>
-                    </InputAdornment>
-                  ),
-                }}
                 sx={{ marginTop: 1 }}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="start">
+                        <Tooltip
+                          placement="top"
+                          arrow
+                          title={
+                            'A specific URL or URI  that represents a particular resource or functionality provided by an API'
+                          }
+                        >
+                          <InfoOutlinedIcon />
+                        </Tooltip>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
               />
 
               <TextField
@@ -279,7 +295,11 @@ const Identify = (props: any) => {
                 newPasswordFields()
               ) : (
                 <div>
-                  <Typography fontSize={'12px'}>
+                  <Typography
+                    sx={{
+                      fontSize: '12px',
+                    }}
+                  >
                     To change password click on the change password button
                     below.
                   </Typography>
@@ -356,10 +376,12 @@ const Identify = (props: any) => {
                       }}
                       value={field.value}
                       onChange={handleChange}
-                      InputProps={getInputProps(field.title)}
                       error={_.get(props.formErrors, field.name, null)}
                       helperText={_.get(props.formErrors, field.name, null)}
-                      FormHelperTextProps={{ id: `${field.id}-helper-text` }}
+                      slotProps={{
+                        input: getInputProps(field.title),
+                        formHelperText: { id: `${field.id}-helper-text` },
+                      }}
                     />
                   ))}
               </Box>
@@ -386,10 +408,12 @@ const Identify = (props: any) => {
                       }}
                       value={field.value}
                       onChange={handleChange}
-                      InputProps={getInputProps(field.title)}
                       error={_.get(props.formErrors, field.name, null)}
                       helperText={_.get(props.formErrors, field.name, null)}
-                      FormHelperTextProps={{ id: `${field.id}-helper-text` }}
+                      slotProps={{
+                        input: getInputProps(field.title),
+                        formHelperText: { id: `${field.id}-helper-text` },
+                      }}
                     />
                   ))}
               </Box>
@@ -416,10 +440,12 @@ const Identify = (props: any) => {
                       }}
                       value={field.value}
                       onChange={handleChange}
-                      InputProps={getInputProps(field.title)}
                       error={_.get(props.formErrors, field.name, null)}
                       helperText={_.get(props.formErrors, field.name, null)}
-                      FormHelperTextProps={{ id: `${field.id}-helper-text` }}
+                      slotProps={{
+                        input: getInputProps(field.title),
+                        formHelperText: { id: `${field.id}-helper-text` },
+                      }}
                     />
                   ))}
               </Box>
@@ -444,10 +470,12 @@ const Identify = (props: any) => {
                       fullWidth
                       value={field.value}
                       onChange={handleChange}
-                      InputProps={getInputProps(field.title)}
                       error={_.get(props.formErrors, field.name, null)}
                       helperText={_.get(props.formErrors, field.name, null)}
-                      FormHelperTextProps={{ id: `${field.id}-helper-text` }}
+                      slotProps={{
+                        input: getInputProps(field.title),
+                        formHelperText: { id: `${field.id}-helper-text` },
+                      }}
                     />
                   ))}
               </Box>

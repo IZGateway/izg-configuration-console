@@ -34,7 +34,9 @@ const ConfirmActionDialog = ({
       onClose={onCancel}
       aria-labelledby="confirm-action-title"
       aria-describedby="confirm-action-description"
-      PaperProps={{ sx: { borderRadius: 2, p: 1, maxWidth: 480 } }}
+      slotProps={{
+        paper: { sx: { borderRadius: 2, p: 1, maxWidth: 480 } },
+      }}
     >
       <DialogTitle id="confirm-action-title" sx={{ fontWeight: 700 }}>
         {title}

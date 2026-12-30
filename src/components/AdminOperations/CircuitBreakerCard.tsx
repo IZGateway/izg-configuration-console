@@ -1,5 +1,12 @@
 import * as React from 'react'
-import { Box, Typography, Button, Card, CardContent, Divider } from '@mui/material'
+import {
+  Box,
+  Typography,
+  Button,
+  Card,
+  CardContent,
+  Divider,
+} from '@mui/material'
 import ResetCircuitBreakerDialog from './ResetCircuitBreakerDialog'
 import Loader from '../Loader'
 import type { HubEnvironment } from '../../lib/utils/izghubenvironments'
@@ -144,11 +151,21 @@ const CircuitBreakerCard = ({
         <Typography variant="h4" component="h2">
           Circuit Breaker Reset
         </Typography>
-        <Typography variant="h6" component="p" color="text.secondary">
+        <Typography
+          variant="h6"
+          component="p"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
           Recover connections and sync configurations instantly
         </Typography>
         <Divider sx={{ my: 2 }} />
-        <Typography paragraph>
+        <Typography
+          sx={{
+            marginBottom: '16px',
+          }}
+        >
           Reset circuit breakers to recover from connection failures. When a
           circuit breaker is thrown, the affected destination becomes
           unreachable until manually reset. Use the controls below to reset the
@@ -172,14 +189,23 @@ const CircuitBreakerCard = ({
             </Button>
           ))}
           {environments.length === 0 && (
-            <Typography color="text.secondary">
+            <Typography
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               No Hub environments are configured for circuit breaker reset.
             </Typography>
           )}
         </Box>
         {outcome && (
           <Box sx={{ mt: 3 }} data-testid="circuit-breaker-region-outcome">
-            <Typography variant="subtitle2" color="text.secondary">
+            <Typography
+              variant="subtitle2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               {outcome.label} — result by region
             </Typography>
             {Object.keys(outcome.regions).map((region) => (

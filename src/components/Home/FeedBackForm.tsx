@@ -54,11 +54,13 @@ const FeedbackForm = () => {
   return (
     <div>
       <Box
-        display={'flex'}
-        flexDirection={'column'}
-        alignItems={'center'}
-        justifyContent={'center'}
-        gap={2}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 2,
+        }}
       >
         <IconButton sx={actionButtonStyle} onClick={handleClickOpen}>
           <RateReviewOutlined color="primary" />
@@ -70,11 +72,13 @@ const FeedbackForm = () => {
         </Typography>
       </Box>
       <Dialog
-        PaperProps={{
-          style: customPaperStyles,
-        }}
         open={open}
         onClose={handleClose}
+        slotProps={{
+          paper: {
+            style: customPaperStyles,
+          },
+        }}
       >
         <DialogTitle>Feedback Form</DialogTitle>
         <DialogContent>

@@ -160,15 +160,19 @@ const MaintenanceDialog = (props: maintenanceDialogProps) => {
     <div>
       <Container>
         <Dialog
-          PaperProps={{
-            style: customPaperStyles,
-          }}
           open={props.open}
-          TransitionComponent={Transition}
           onClose={props.handleClose}
           keepMounted
           aria-describedby="maintenance-dialog-slide-description"
           sx={{ minWidth: 275, borderRadius: '0px 0px 30px 30px' }}
+          slots={{
+            transition: Transition,
+          }}
+          slotProps={{
+            paper: {
+              style: customPaperStyles,
+            },
+          }}
         >
           <DialogTitle
             id="maintenance-dialog-title"
@@ -202,7 +206,7 @@ const MaintenanceDialog = (props: maintenanceDialogProps) => {
                 onChange={handleStartDateChange}
                 value={startDateTime}
                 minDateTime={moment()}
-                closeOnSelect={false} 
+                closeOnSelect={false}
                 sx={{ width: '100%', marginBottom: '24px' }}
               />
               <DateTimePicker
@@ -210,7 +214,7 @@ const MaintenanceDialog = (props: maintenanceDialogProps) => {
                 disablePast
                 onChange={handleReinstateDateChange}
                 value={reinstatementDateTime}
-                closeOnSelect={false} 
+                closeOnSelect={false}
                 minDateTime={moment()}
                 slotProps={{
                   textField: {
@@ -243,9 +247,11 @@ const MaintenanceDialog = (props: maintenanceDialogProps) => {
                   data-testid="maintenance-option"
                 >
                   <Typography
-                    maxWidth={600}
-                    whiteSpace={'pre-wrap'}
-                    flexWrap={'wrap'}
+                    sx={{
+                      maxWidth: 600,
+                      whiteSpace: 'pre-wrap',
+                      flexWrap: 'wrap',
+                    }}
                   >
                     <strong>Maintenance : </strong> Endpoint and data sharing
                     will be temporarily disabled for server maintenance and
@@ -262,9 +268,11 @@ const MaintenanceDialog = (props: maintenanceDialogProps) => {
                   data-testid="troubleshooting-option"
                 >
                   <Typography
-                    maxWidth={600}
-                    whiteSpace={'pre-wrap'}
-                    flexWrap={'wrap'}
+                    sx={{
+                      maxWidth: 600,
+                      whiteSpace: 'pre-wrap',
+                      flexWrap: 'wrap',
+                    }}
                   >
                     <strong>Troubleshooting : </strong> Endpoint and data
                     sharing will be temporarily disabled for troubleshooting to

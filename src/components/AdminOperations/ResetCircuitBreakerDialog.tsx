@@ -31,17 +31,28 @@ const ResetCircuitBreakerDialog = ({
       onClose={onCancel}
       aria-labelledby="reset-circuit-breaker-title"
       aria-describedby="reset-circuit-breaker-description"
-      PaperProps={{ sx: { borderRadius: 2, p: 1, maxWidth: 480 } }}
+      slotProps={{
+        paper: { sx: { borderRadius: 2, p: 1, maxWidth: 480 } },
+      }}
     >
       <DialogTitle id="reset-circuit-breaker-title" sx={{ fontWeight: 700 }}>
         Reset Circuit Breaker
       </DialogTitle>
       <Divider />
       <DialogContent>
-        <Typography id="reset-circuit-breaker-description" paragraph>
+        <Typography
+          id="reset-circuit-breaker-description"
+          sx={{
+            marginBottom: '16px',
+          }}
+        >
           Are you sure you want to reset the circuit breaker for {target}?
         </Typography>
-        <Typography color="text.secondary">
+        <Typography
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
           This action will restore connectivity and log the reset.
         </Typography>
       </DialogContent>

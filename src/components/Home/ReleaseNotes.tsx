@@ -44,25 +44,34 @@ const ReleaseNotes = () => {
   return (
     <div>
       <Box
-        display={'flex'}
-        flexDirection={'column'}
-        alignItems={'center'}
-        justifyContent={'center'}
-        gap={2}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 2,
+        }}
       >
         <IconButton sx={actionButtonStyle} onClick={handleClickOpen}>
           <NotesOutlined color="primary" />
         </IconButton>
-        <Typography fontSize={{ xs: '0.8rem', md: '1rem' }} align="center">
+        <Typography
+          align="center"
+          sx={{
+            fontSize: { xs: '0.8rem', md: '1rem' },
+          }}
+        >
           Release <br /> Notes
         </Typography>
       </Box>
       <Dialog
-        PaperProps={{
-          style: customPaperStyles,
-        }}
         open={open}
         onClose={handleClose}
+        slotProps={{
+          paper: {
+            style: customPaperStyles,
+          },
+        }}
       >
         <DialogTitle>
           Release Notes

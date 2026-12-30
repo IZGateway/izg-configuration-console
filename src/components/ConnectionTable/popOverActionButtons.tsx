@@ -110,8 +110,7 @@ const PopOverActionButtons = (props: {
     setOpenMaintenance(false)
   }
 
-  const [openResetCircuitBreaker, setOpenResetCircuitBreaker] =
-    useState(false)
+  const [openResetCircuitBreaker, setOpenResetCircuitBreaker] = useState(false)
   const openResetCircuitBreakerDialog = () => {
     setOpenResetCircuitBreaker(true)
     setAnchorEl(null)
@@ -141,9 +140,6 @@ const PopOverActionButtons = (props: {
         anchorEl={anchorEl}
         open={open}
         onClose={handleClose}
-        MenuListProps={{
-          'aria-labelledby': 'basic-button',
-        }}
         anchorOrigin={{
           vertical: 'bottom',
           horizontal: 'right',
@@ -155,6 +151,10 @@ const PopOverActionButtons = (props: {
         sx={{ marginTop: '4px' }}
         slotProps={{
           root: { sx: { '.MuiList-root': { padding: '0px' } } },
+
+          list: {
+            'aria-labelledby': 'basic-button',
+          },
         }}
       >
         {accessLevels.canViewHistory && (
@@ -198,7 +198,9 @@ const PopOverActionButtons = (props: {
         )}
         {accessLevels.canResetCircuitBreaker && isCircuitBreakerTripped && (
           <MenuItem
-            id={'reset_circuit_breaker_' + props.destTypeId + '_' + props.destId}
+            id={
+              'reset_circuit_breaker_' + props.destTypeId + '_' + props.destId
+            }
             onClick={openResetCircuitBreakerDialog}
           >
             <ListItemIcon>
