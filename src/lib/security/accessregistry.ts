@@ -306,6 +306,7 @@ export const PAGE_ENTRY: { [K in PageKey]: keyof PageControls[K] } = {
   edit: 'canChangeCredentials',
   history: 'canViewConnectionInfo',
   changerequest: 'canViewDetails',
+  destinationdetails: 'canViewDestinationDetails',
 }
 
 /**

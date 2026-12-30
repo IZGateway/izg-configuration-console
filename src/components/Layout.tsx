@@ -3,6 +3,7 @@ import Box from '@mui/material/Box'
 import type { NextPage } from 'next'
 import Navigation from './Navigation'
 import AppFooter from './AppFooter'
+import BackgroundLogo from './BackgroundLogo'
 
 // A page opts in to the app footer by setting `Page.showFooter = true`. The
 // main pages (Home and the navigation pages) do; sub-pages such as edit,
@@ -45,6 +46,8 @@ interface DashboardLayoutProps {
 const Layout = ({ children, showFooter = false }: DashboardLayoutProps) => {
   return (
     <Box sx={container}>
+      {/* Faint turning IZG mark behind every page. */}
+      <BackgroundLogo />
       <Box sx={content}>
         <Navigation />
         <Box sx={pageColumn}>

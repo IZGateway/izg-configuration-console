@@ -14,21 +14,25 @@ const AppFooter = () => {
       component="footer"
       square
       sx={{
-        bgcolor: palette.greyLight,
+        // Same grey as the page, but see-through so the background logo shows
+        // behind the footer too.
+        bgcolor: 'transparent',
         boxShadow: '0px -4px 8px rgba(0, 0, 0, 0.20)',
       }}
     >
       <Container>
         <Box
-          display={'flex'}
-          justifyContent={'space-between'}
-          flexDirection={{ xs: 'column', md: 'row' }}
-          alignItems={'center'}
-          gap={2}
-          pt={1}
-          pb={1}
-          px={{ xs: 4, md: 1 }}
-          textAlign={{ xs: 'center', md: 'left' }}
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            // One row from md up; stacked below that.
+            flexDirection: { xs: 'column', md: 'row' },
+            alignItems: 'center',
+            gap: 2,
+            py: 1,
+            px: { xs: 4, md: 1 },
+            textAlign: { xs: 'center', md: 'left' },
+          }}
         >
           <Typography
             variant="caption"
@@ -39,11 +43,14 @@ const AppFooter = () => {
             {new Date().getFullYear()}
           </Typography>
           <Box
-            display={'flex'}
-            justifyContent={{ xs: 'center', md: 'space-between' }}
-            alignItems={'center'}
-            gap={1}
-            flexDirection={{ xs: 'column', sm: 'row' }}
+            sx={{
+              display: 'flex',
+              justifyContent: { xs: 'center', md: 'flex-end' },
+              alignItems: 'center',
+              gap: 1,
+              flexDirection: 'row',
+              flexWrap: { xs: 'wrap', md: 'nowrap' },
+            }}
           >
             <Typography
               variant="caption"

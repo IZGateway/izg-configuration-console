@@ -27,6 +27,7 @@ exports[`role matrix snapshot matches the committed matrix 1`] = `
 | changerequest | canViewDetails | YES | — | YES | YES | YES | YES | YES | — |
 | changerequest | canViewJiraTicket | YES | — | YES | YES | — | — | — | — |
 | console | canViewConsole | YES | — | YES | YES | YES | — | YES | — |
+| destinationdetails | canViewDestinationDetails | YES | YES | YES | YES | — | — | — | — |
 | edit | canApproveChangeRequest | — | — | YES | — | — | YES | — | — |
 | edit | canChangeCredentials | YES | — | YES | — | YES | YES | — | — |
 | edit | canCreateChangeRequest | YES | — | YES | — | YES | YES | — | — |
