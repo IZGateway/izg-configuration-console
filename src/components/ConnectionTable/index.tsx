@@ -16,6 +16,7 @@ import {
   GridRenderCellParams,
   GridToolbarProps,
   GridPanel,
+  GridRowSelectionModel,
 } from '@mui/x-data-grid'
 import {
   Box,
@@ -497,8 +498,18 @@ const ConnectionsTable = (props) => {
     })
   }, [endpointStatuses, debouncedSearchTerm])
 
-  const handleSelectionChange = (selection) => {
-    setSelectedRows(selection)
+  // DataGrid v9 reports the selection as { type, ids: Set }, not an array. With
+  // "select all" the type is 'exclude' and ids holds the rows left out, so
+  // turn either form back into the list of selected row ids that the footer
+  // count and the test-report cookie expect.
+  const handleSelectionChange = (selection: GridRowSelectionModel) => {
+    const ids =
+      selection.type === 'exclude'
+        ? endpointStatuses
+            .map((row) => row.destId + row.destTypeId)
+            .filter((id) => !selection.ids.has(id))
+        : Array.from(selection.ids)
+    setSelectedRows(ids)
   }
 
   const handleTestReportsClick = () => {

@@ -165,8 +165,10 @@ const MetricCard = ({
         slotProps={{
           title: {
             component: 'h2',
-            fontWeight: 600,
-            fontSize: '1.25rem',
+            sx: {
+              fontWeight: 600,
+              fontSize: '1.25rem',
+            },
           },
 
           subheader: {
