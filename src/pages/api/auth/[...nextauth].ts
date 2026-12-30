@@ -22,13 +22,15 @@ import {
 import { resolveNextAuthDebug } from '../../../lib/security/nextAuthDebug'
 
 const userInfoEndpoint = userinfoEndpoint()
-// IGDD-4142: production ignores NEXTAUTH_DEBUG=true unless
-// NEXTAUTH_DEBUG_ALLOW_IN_PRODUCTION=true is also set. Debug mode logs auth
-// cookie values and OAuth callback details.
+// IGDD-4142: anything other than NODE_ENV development/test ignores
+// NEXTAUTH_DEBUG=true unless NEXTAUTH_DEBUG_ALLOW_IN_PRODUCTION=true is also
+// set. Debug mode logs auth cookie values and OAuth callback details.
 const nextAuthDebug = resolveNextAuthDebug()
 if (nextAuthDebug.suppressed) {
   logger.warn(
-    'NEXTAUTH_DEBUG=true ignored in production; set NEXTAUTH_DEBUG_ALLOW_IN_PRODUCTION=true to override'
+    `NEXTAUTH_DEBUG=true ignored outside development/test (NODE_ENV=${
+      process.env.NODE_ENV ?? 'unset'
+    }); set NEXTAUTH_DEBUG_ALLOW_IN_PRODUCTION=true to override`
   )
 }
 export const authOptions = {
