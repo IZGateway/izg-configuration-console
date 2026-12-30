@@ -148,16 +148,15 @@ const blueThemeOptions: ThemeOptions = {
     },
     MuiAlert: {
       styleOverrides: {
-        filledSuccess: {
-          backgroundColor: '#82d9ff',
-          color: '#043054',
-        },
-        filledInfo: {
-          backgroundColor: '#0A3F7E',
-        },
-        filledWarning: {
-          backgroundColor: '#F2D0A7',
-          color: '#5C3607',
+        root: ({ ownerState }) => {
+          if (ownerState.variant !== 'filled') return {}
+          const severity = ownerState.color ?? ownerState.severity
+          if (severity === 'success')
+            return { backgroundColor: '#82d9ff', color: '#043054' }
+          if (severity === 'info') return { backgroundColor: '#0A3F7E' }
+          if (severity === 'warning')
+            return { backgroundColor: '#F2D0A7', color: '#5C3607' }
+          return {}
         },
       },
     },

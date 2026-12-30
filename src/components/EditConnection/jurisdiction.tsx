@@ -39,10 +39,12 @@ const Jurisdiction = (props: jurisdictionProps) => {
             fullWidth
             disabled
             defaultValue={props.jurisdictionName}
-            InputProps={{
-              readOnly: true,
-            }}
             sx={{ marginTop: 1 }}
+            slotProps={{
+              input: {
+                readOnly: true,
+              },
+            }}
           />
         </CardContent>
       </Card>
@@ -73,10 +75,12 @@ const Jurisdiction = (props: jurisdictionProps) => {
             fullWidth
             disabled
             defaultValue={props.destType}
-            InputProps={{
-              readOnly: true,
-            }}
             sx={{ marginTop: 1 }}
+            slotProps={{
+              input: {
+                readOnly: true,
+              },
+            }}
           />
         </CardContent>
       </Card>

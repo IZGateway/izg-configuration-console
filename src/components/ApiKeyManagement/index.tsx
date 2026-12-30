@@ -47,7 +47,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import FlagIcon from '@mui/icons-material/Flag'
 import ListAltIcon from '@mui/icons-material/ListAlt'
 import MoreVertIcon from '@mui/icons-material/MoreVert'
-import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline'
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutlineOutlined'
 import TuneIcon from '@mui/icons-material/Tune'
 import FilterListIcon from '@mui/icons-material/FilterList'
 import VisibilityIcon from '@mui/icons-material/Visibility'
@@ -546,6 +546,9 @@ const dataGridCustom = {
       zIndex: 1,
       paddingTop: '1em',
       border: 'none',
+      // v9 paints the grid root white. Keep it transparent so nothing shows
+      // behind the footer; the table body keeps its own white below.
+      backgroundColor: 'transparent',
     },
   '& .MuiDataGrid-main': {
     marginTop: '-8px',
@@ -596,10 +599,9 @@ const dataGridCustom = {
     alignItems: 'stretch',
     gap: 0,
   },
-  '& svg.MuiSvgIcon-root.MuiSvgIcon-fontSizeSmall.MuiDataGrid-sortIcon.css-ptiqhd-MuiSvgIcon-root':
-    {
-      color: palette.primary,
-    },
+  '& svg.MuiSvgIcon-root.MuiSvgIcon-fontSizeSmall.MuiDataGrid-sortIcon': {
+    color: palette.primary,
+  },
   '& .MuiDataGrid-footerContainer.MuiDataGrid-footerContainer': {
     width: '100%',
     float: 'none',
@@ -612,10 +614,9 @@ const dataGridCustom = {
     borderTop: 'none',
   },
   '& .MuiTablePagination-actions': { color: palette.primary },
-  '& .MuiTablePagination-selectIcon.MuiSelect-icon.MuiSelect-iconStandard.css-pqjvzy-MuiSvgIcon-root-MuiSelect-icon':
-    {
-      color: palette.primary,
-    },
+  '& .MuiTablePagination-selectIcon.MuiSelect-icon': {
+    color: palette.primary,
+  },
   '& .MuiDataGrid-virtualScroller': { overflow: 'hidden' },
   '& .MuiDataGrid-selectedRowCount': {
     visibility: 'hidden',
@@ -1420,7 +1421,9 @@ function CustomToolbar({
                   <Checkbox
                     checked={checked}
                     size="small"
-                    inputProps={{ 'aria-label': name }}
+                    slotProps={{
+                      input: { 'aria-label': name },
+                    }}
                   />
                   <ListItemText primary={name} />
                 </MenuItem>
@@ -2000,13 +2003,15 @@ function PolicyField({ label, value }: { label: string; value: string }) {
       value={value}
       fullWidth
       size="small"
-      InputProps={{ readOnly: true }}
       sx={{
         '& .MuiOutlinedInput-root': {
           borderRadius: '8px',
           backgroundColor: palette.greyLight,
         },
         '& .MuiInputBase-input': { color: palette.greyDarkTypography },
+      }}
+      slotProps={{
+        input: { readOnly: true },
       }}
     />
   )
@@ -2265,7 +2270,6 @@ function RenewDialog({
             value={domain}
             fullWidth
             size="small"
-            InputProps={{ readOnly: true }}
             helperText="Carried over from the existing key — cannot be changed on renewal"
             sx={{
               '& .MuiOutlinedInput-root': {
@@ -2273,6 +2277,9 @@ function RenewDialog({
                 backgroundColor: palette.greyLight,
               },
               '& .MuiInputBase-input': { color: palette.greyDarkTypography },
+            }}
+            slotProps={{
+              input: { readOnly: true },
             }}
           />
         </Box>
@@ -2521,7 +2528,6 @@ function ReissueDialog({
         value={domain}
         fullWidth
         size="small"
-        InputProps={{ readOnly: true }}
         helperText="Carried over from the expired key — cannot be changed"
         sx={{
           '& .MuiOutlinedInput-root': {
@@ -2529,6 +2535,9 @@ function ReissueDialog({
             backgroundColor: palette.greyLight,
           },
           '& .MuiInputBase-input': { color: palette.greyDarkTypography },
+        }}
+        slotProps={{
+          input: { readOnly: true },
         }}
       />
     </Box>
@@ -3592,20 +3601,22 @@ function KeyCreatedDialog({
               fullWidth
               size="small"
               value={token}
-              InputProps={{
-                readOnly: true,
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <Tooltip title={copied ? 'Copied!' : 'Copy'} arrow>
-                      <IconButton size="small" onClick={handleCopy}>
-                        <ContentCopyIcon sx={{ fontSize: 18 }} />
-                      </IconButton>
-                    </Tooltip>
-                  </InputAdornment>
-                ),
-                sx: { fontFamily: 'monospace', fontSize: '0.8rem' },
-              }}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
+              slotProps={{
+                input: {
+                  readOnly: true,
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <Tooltip title={copied ? 'Copied!' : 'Copy'} arrow>
+                        <IconButton size="small" onClick={handleCopy}>
+                          <ContentCopyIcon sx={{ fontSize: 18 }} />
+                        </IconButton>
+                      </Tooltip>
+                    </InputAdornment>
+                  ),
+                  sx: { fontFamily: 'monospace', fontSize: '0.8rem' },
+                },
+              }}
             />
           </Box>
         </Box>
@@ -4471,6 +4482,7 @@ export default function ApiKeyManagement() {
         />
       ) : (
         <DataGrid
+          showToolbar
           sx={{
             ...dataGridCustom,
             '& .MuiDataGrid-row.row-validation': {

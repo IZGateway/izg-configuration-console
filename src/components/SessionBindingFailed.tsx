@@ -40,14 +40,17 @@ type Props = { reason: BindFailure }
 const SessionBindingFailed = ({ reason }: Props) => {
   const signInFixes = SIGN_IN_FIXES[reason]
   return (
-    <Box justifyContent="center" paddingLeft={10} paddingTop={10} data-reason={reason}>
+    <Box
+      sx={{ justifyContent: 'center', paddingLeft: 10, paddingTop: 10 }}
+      data-reason={reason}
+    >
       <Typography
         variant="h1"
-        display="flex"
-        flexGrow={1}
-        fontWeight={'700'}
-        lineHeight={'auto'}
         sx={{
+          display: 'flex',
+          flexGrow: 1,
+          fontWeight: '700',
+          lineHeight: 'auto',
           width: { xs: '6em', sm: '8em', md: '8em', lg: '10em', xl: '12em' },
           fontSize: { xs: '2rem', sm: '3rem', md: '4rem', lg: '4rem', xl: '4rem' },
         }}
@@ -55,13 +58,15 @@ const SessionBindingFailed = ({ reason }: Props) => {
         We could not secure your session.
       </Typography>
       <Typography
-        paddingTop={2}
         variant="h2"
-        flexGrow={1}
-        display="flex"
-        fontWeight={'400'}
-        fontSize={'24px'}
-        lineHeight={'28px'}
+        sx={{
+          paddingTop: 2,
+          flexGrow: 1,
+          display: 'flex',
+          fontWeight: '400',
+          fontSize: '24px',
+          lineHeight: '28px',
+        }}
       >
         {DETAIL[reason]}
       </Typography>

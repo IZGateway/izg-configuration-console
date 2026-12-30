@@ -21,16 +21,23 @@ const RequestSupport = () => {
   return (
     <div>
       <Box
-        display={'flex'}
-        flexDirection={'column'}
-        alignItems={'center'}
-        justifyContent={'center'}
-        gap={2}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 2,
+        }}
       >
         <IconButton sx={actionButtonStyle} href={linkToJira} target="_blank">
           <ContactSupportOutlinedIcon color="primary" />
         </IconButton>
-        <Typography fontSize={{ xs: '0.8rem', md: '1rem' }} align="center">
+        <Typography
+          align="center"
+          sx={{
+            fontSize: { xs: '0.8rem', md: '1rem' },
+          }}
+        >
           Request <br /> Support
         </Typography>
       </Box>

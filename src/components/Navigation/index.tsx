@@ -259,7 +259,7 @@ const MiniDrawer = () => {
               color: palette.primaryDark,
             },
 
-            'span.MuiTypography-root.MuiTypography-body1.MuiListItemText-primary.css-8dlta7-MuiTypography-root':
+            'span.MuiTypography-root.MuiTypography-body1.MuiListItemText-primary':
               {
                 fontWeight: 700,
               },

@@ -50,11 +50,13 @@ const Faq = () => {
         Get Answers
       </Button>
       <Dialog
-        PaperProps={{
-          style: customPaperStyles,
-        }}
         open={open}
         onClose={handleClose}
+        slotProps={{
+          paper: {
+            style: customPaperStyles,
+          },
+        }}
       >
         <DialogTitle>
           Frequently Asked Questions{' '}
@@ -221,8 +223,7 @@ const Faq = () => {
                   <Typography gutterBottom variant="body2">
                     <strong>API Key Management:</strong> Allows sender
                     organizations to request, view, renew, re-issue, and revoke
-                    API Keys used to authenticate submissions to the IZ
-                    Gateway.
+                    API Keys used to authenticate submissions to the IZ Gateway.
                   </Typography>
                 </ListItem>
               </List>
@@ -344,8 +345,7 @@ const Faq = () => {
                 An API Key is a credential that authenticates your
                 organization&apos;s submissions to the IZ Gateway. Sender
                 organizations (e.g., provider or public health system
-                integrations) use API Keys to securely submit immunization
-                data.
+                integrations) use API Keys to securely submit immunization data.
               </Typography>
             </AccordionDetails>
           </Accordion>
@@ -365,8 +365,8 @@ const Faq = () => {
             <AccordionDetails>
               <Typography gutterBottom>
                 Users with Jurisdiction Security access can open{' '}
-                <strong>API Key Management</strong> from the navigation menu
-                and click <strong>Create Key</strong>, providing:
+                <strong>API Key Management</strong> from the navigation menu and
+                click <strong>Create Key</strong>, providing:
               </Typography>
               <List>
                 <ListItem>
@@ -384,15 +384,15 @@ const Faq = () => {
                 </ListItem>
                 <ListItem>
                   <Typography gutterBottom variant="body2">
-                    <strong>Use Types:</strong> The categories of data
-                    exchange (Patient, Provider, or Public Health) your
-                    organization is registered for.
+                    <strong>Use Types:</strong> The categories of data exchange
+                    (Patient, Provider, or Public Health) your organization is
+                    registered for.
                   </Typography>
                 </ListItem>
                 <ListItem>
                   <Typography gutterBottom variant="body2">
-                    <strong>DNS Name:</strong> An existing verified domain, or
-                    a new domain to verify.
+                    <strong>DNS Name:</strong> An existing verified domain, or a
+                    new domain to verify.
                   </Typography>
                 </ListItem>
               </List>
@@ -420,11 +420,11 @@ const Faq = () => {
             </AccordionSummary>
             <AccordionDetails>
               <Typography>
-                The Configuration Console will provide a DNS TXT record for
-                you to add at your DNS provider. Once added, return to the
-                Configuration Console and click <strong>Validate</strong>.
-                DNS changes may take up to 48 hours to propagate, so it may
-                take some time for verification to succeed.
+                The Configuration Console will provide a DNS TXT record for you
+                to add at your DNS provider. Once added, return to the
+                Configuration Console and click <strong>Validate</strong>. DNS
+                changes may take up to 48 hours to propagate, so it may take
+                some time for verification to succeed.
               </Typography>
             </AccordionDetails>
           </Accordion>
@@ -449,8 +449,7 @@ const Faq = () => {
                 An API Key is valid for <strong>1 year</strong> from issuance.
                 You can renew an active key at any time; the old key remains
                 valid for a <strong>10 business day</strong> grace period so
-                your integration keeps working while you switch to the new
-                key.
+                your integration keeps working while you switch to the new key.
               </Typography>
               <Typography>
                 If a key expires before it is renewed, use the{' '}
@@ -475,12 +474,11 @@ const Faq = () => {
             </AccordionSummary>
             <AccordionDetails>
               <Typography>
-                Yes. An active key can be revoked at any time, which
-                immediately stops it from working — this cannot be undone. A
-                key request that hasn&apos;t been activated yet (e.g., still
-                awaiting domain validation) can instead be cancelled. Both
-                actions are available from API Key Management and are
-                recorded in the audit log.
+                Yes. An active key can be revoked at any time, which immediately
+                stops it from working — this cannot be undone. A key request
+                that hasn&apos;t been activated yet (e.g., still awaiting domain
+                validation) can instead be cancelled. Both actions are available
+                from API Key Management and are recorded in the audit log.
               </Typography>
             </AccordionDetails>
           </Accordion>

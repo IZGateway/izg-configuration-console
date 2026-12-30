@@ -135,11 +135,13 @@ const MessagesWidgetContent = ({
                   },
                 }}
                 MenuProps={{
-                  PaperProps: {
-                    sx: {
-                      maxHeight: 300,
-                      right: 64,
-                      maxWidth: 300,
+                  slotProps: {
+                    paper: {
+                      sx: {
+                        maxHeight: 300,
+                        right: 64,
+                        maxWidth: 300,
+                      },
                     },
                   },
                 }}

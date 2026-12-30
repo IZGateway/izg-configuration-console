@@ -53,7 +53,10 @@ const PasswordEncryptionCard = ({
       })
       const data = await res.json()
       if (res.ok) {
-        onResult({ level: 'success', message: 'Passwords encrypted successfully' })
+        onResult({
+          level: 'success',
+          message: 'Passwords encrypted successfully',
+        })
         setIsEncrypted(true)
       } else {
         onResult({ level: 'error', message: data.error || 'Unknown error' })
@@ -96,14 +99,24 @@ const PasswordEncryptionCard = ({
         <Typography variant="h4" component="h2">
           Password Encryption
         </Typography>
-        <Typography variant="h6" component="p" color="text.secondary">
+        <Typography
+          variant="h6"
+          component="p"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
           Security Management Console
         </Typography>
         <Divider sx={{ my: 2 }} />
-        <Typography paragraph>
-          Transform all plaintext passwords in your database using FIPS-compliant
-          encryption. This operation ensures maximum security without requiring
-          customer password resets.
+        <Typography
+          sx={{
+            marginBottom: '16px',
+          }}
+        >
+          Transform all plaintext passwords in your database using
+          FIPS-compliant encryption. This operation ensures maximum security
+          without requiring customer password resets.
         </Typography>
         <Box
           sx={{

@@ -149,7 +149,12 @@ const AccessGroups: React.FC<AccessGroupsProps> = ({
             p: 3,
           }}
         >
-          <Typography variant="body1" color="text.secondary">
+          <Typography
+            variant="body1"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             <Loader open={true} />
           </Typography>
         </Box>
@@ -274,8 +279,11 @@ const AccessGroups: React.FC<AccessGroupsProps> = ({
                 {/* Description */}
                 <Typography
                   variant="body2"
-                  color="text.secondary"
-                  sx={{ mb: 2, lineHeight: 1.4 }}
+                  sx={{
+                    color: 'text.secondary',
+                    mb: 2,
+                    lineHeight: 1.4,
+                  }}
                 >
                   {group.description}
                 </Typography>

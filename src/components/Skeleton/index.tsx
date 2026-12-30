@@ -3,7 +3,13 @@ import { Skeleton, Box, Card, CardContent, Divider } from '@mui/material'
 const TestSkeleton = () => {
   return (
     <>
-      <Box display="flex" flexDirection="column" alignItems="center">
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+        }}
+      >
         <Skeleton
           sx={{ marginBottom: 1 }}
           variant="rectangular"
@@ -46,13 +52,21 @@ const TestSkeleton = () => {
             height={16}
           />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -60,13 +74,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -74,13 +96,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -88,13 +118,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -102,13 +140,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -116,13 +162,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -130,13 +184,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -144,13 +206,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -158,13 +228,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -172,13 +250,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -186,13 +272,21 @@ const TestSkeleton = () => {
           </Box>
           <Divider />
           <Box
-            mb={2}
-            mt={2}
-            justifyContent="space-between"
-            display="flex"
-            gap={2}
+            sx={{
+              mb: 2,
+              mt: 2,
+              justifyContent: 'space-between',
+              display: 'flex',
+              gap: 2,
+            }}
           >
-            <Box display="flex" width="100%" gap={2}>
+            <Box
+              sx={{
+                display: 'flex',
+                width: '100%',
+                gap: 2,
+              }}
+            >
               <Skeleton variant="circular" height="24px" width="24px" />
               <Skeleton variant="rectangular" width="40%" height={24} />
             </Box>
@@ -201,7 +295,13 @@ const TestSkeleton = () => {
           <Divider />
         </CardContent>
       </Card>
-      <Box display="flex" flexDirection="column" alignItems="center">
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+        }}
+      >
         <Skeleton
           sx={{ marginTop: 6, borderRadius: '24px' }}
           variant="rectangular"
