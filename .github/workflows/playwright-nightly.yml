@@ -42,6 +42,13 @@ jobs:
       JIRA_API_URL: ${{ secrets.JIRA_API_URL }}
       JIRA_API_AUTH_BASE64: ${{ secrets.JIRA_API_AUTH_BASE64 }}
       DNS_VERIFY_BYPASS_AVAILABLE: ${{ vars.DNS_VERIFY_BYPASS_AVAILABLE }}
+      # Set the repository variable to match the dev console's own
+      # FEATURE_API_KEY_MANAGEMENT_ENABLED. Anything but 'true' (unset too)
+      # skips the API key specs; 'true' against a console that has the feature
+      # off fails them at sign-in. A skip against a console that has it on
+      # fails apiKeyFlagMatchesConsole.spec.ts. The RBAC matrix reads the flag
+      # from the console's session instead, so it needs no variable.
+      FEATURE_API_KEY_MANAGEMENT_ENABLED: ${{ vars.FEATURE_API_KEY_MANAGEMENT_ENABLED }}
       E2E_RBAC_JURIS_OPS_USERNAME: ${{ secrets.E2E_RBAC_JURIS_OPS_USERNAME }}
       E2E_RBAC_JURIS_OPS_PASSWORD: ${{ secrets.E2E_RBAC_JURIS_OPS_PASSWORD }}
       E2E_RBAC_JURIS_OPS_FULLNAME: ${{ secrets.E2E_RBAC_JURIS_OPS_FULLNAME }}

@@ -23,7 +23,7 @@ const DeployConfirmation = (props: DestinationChangeRequest) => {
     const jurisdiction = props.jurisdiction.description
     const destType = props.destType.type
     const response = await fetch(`/api/changerequest/deploy/${props.id}`, {
-      method: 'GET',
+      method: 'POST',
     })
     if (response.ok) {
       setAlert({

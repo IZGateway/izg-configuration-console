@@ -49,4 +49,4 @@ rules:
     - Include lint + type-check + tests (`npm run code-quality-check` and `npm
       run test`) as verification steps.
 githubCopilot:
-  cloudAgent: true
+  cloudAgent: false

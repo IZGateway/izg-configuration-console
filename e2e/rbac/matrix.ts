@@ -455,9 +455,11 @@ export const MATRIX: readonly MatrixRow[] = [
     id: 'changerequest.deploy',
     feature: 'Change Request — deploy change',
     allow: [IZG_SEC, IZG_OPS],
-    // GET is the deploy. PATCH is decided by the method-agnostic gate, then
-    // the handler throws for the unsupported method.
-    api: [{ method: 'PATCH', path: '/api/changerequest/deploy/0', refusal: 403 }],
+    // POST is the deploy (IGDD-4081; it was a GET). Change request 0 does not
+    // exist, so a role the gate lets through gets a 404 and nothing is deployed.
+    // That 404 is logged as a refused deploy, so each run raises one help desk
+    // alert per allowed role on a monitored environment.
+    api: [{ method: 'POST', path: '/api/changerequest/deploy/0', refusal: 403 }],
   },
   {
     id: 'console.statusreport',

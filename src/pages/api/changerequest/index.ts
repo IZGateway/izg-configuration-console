@@ -14,6 +14,7 @@ import { assertSafeDestinationUri } from '../../../lib/security/assertSafeDestin
 import { UnsafeDestinationUriError } from '../../../lib/security/destinationUriGuard'
 import { can } from '../../../lib/security/policy'
 import { subjectOf } from '../../../lib/security/authzsubject'
+import { logChangeRequestActivity } from '../../../lib/security/ccUsageAudit'
 /**
  * @swagger
  * /api/changerequest:
@@ -97,6 +98,25 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   // (IGDD-3545/3548) closes.
   const { isDraft } = requestBody
 
+  // The stored destination, read once for the usage audit (IGDD-4086). A failed
+  // read is null, which the audit logs as <unknown>; it never fails the request.
+  // The URL check below uses the same read, so the destination is fetched once.
+  let storedSettings: Promise<Awaited<
+    ReturnType<ReturnType<typeof dbClient.getRepository>['fetchDestination']>
+  > | null>
+  const readStoredSettings = () => {
+    storedSettings ??= (async () => {
+      try {
+        return await dbClient
+          .getRepository()
+          .fetchDestination(requestBody?.destId, requestBody?.destType?.typeId)
+      } catch {
+        return null
+      }
+    })()
+    return storedSettings
+  }
+
   // A destUri written here becomes the live destination address on deploy, so
   // it must satisfy the destination URL specification before it can enter
   // change control at all. Checked ahead of the method branches so that no
@@ -112,11 +132,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     // Read from the base repository: only destUri is needed, so skip the
     // password decrypt, which could otherwise fail and reject the edit.
     const storedDestUri = requestedDestUri
-      ? await dbClient
-          .getRepository()
-          .fetchDestination(requestBody.destId, requestBody?.destType?.typeId)
-          .then((destination) => destination?.destUri)
-          .catch(() => undefined)
+      ? (await readStoredSettings())?.destUri
       : undefined
     if (requestedDestUri && requestedDestUri !== storedDestUri) {
       try {
@@ -158,13 +174,27 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
         res.status(403).json({ error: 'forbidden' })
         return
       }
-      const draft = await upsertChangeRequest(requestBody)
+      // A draft has no ticket. The body's jiraId is dropped: deploy trusts the
+      // stored jiraId as proof of approval, so a caller must not be able to
+      // attach someone else's approved ticket to content of their choosing
+      // (IGDD-4081). A real ticket is only ever set below, from the ticket this
+      // route creates itself.
+      const draft = await upsertChangeRequest({ ...requestBody, jiraId: null })
       if (draft) {
         logger.info('Change request draft saved successfully', {
           destId: requestBody.destId,
           userId: session?.user?.email,
           draftId: draft.id,
           operation: 'save_draft',
+        })
+        logChangeRequestActivity({
+          stage: 'draft',
+          destId: requestBody.destId,
+          destinationType: requestBody.destType?.type,
+          userId: session?.user?.email,
+          stored: await readStoredSettings(),
+          requested: requestBody.requested,
+          passwordUpdated: !_.isEmpty(requestBody.requested?.newPassword),
         })
         res.status(200)
         res.json(draft)
@@ -222,6 +252,15 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
             jiraTicketId: changeRequestTicketResponse?.key,
             userId: session?.user?.email,
             operation: 'create_change_request_ticket',
+          })
+          logChangeRequestActivity({
+            stage: 'submitted',
+            destId: requestBody.destId,
+            destinationType: requestBody.destType?.type,
+            userId: session?.user?.email,
+            stored: await readStoredSettings(),
+            requested: requestBody.requested,
+            passwordUpdated: requestBody.isPasswordDifferent === true,
           })
         }
         res.status(200).json('Change request ticket created successfully.')
@@ -308,22 +347,16 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
         res.status(500).json({ error: 'Unable to update Change request' })
       }
     } else {
-      try {
-        // id is never trusted from the body — see the comment on
-        // upsertChangeRequest below; dynamo.ts derives it from destId+destType,
-        // which the route's `scope` extractor has already checked reach for.
-        // A plain PUT saves a draft, which carries no submission id.
-        const { id: _ignoredId, submissionId: _ignoredSubmissionId, ...rest } =
-          requestBody
-        await dbClient.upsertDestinationChangeRequest(rest)
-        logger.info(
-          `Change Request with Jira ticket id ${requestBody.jiraId} was updated.`
-        )
-        res.status(200).json('Change Request is updated')
-      } catch (error) {
-        logger.debug(error)
-        res.status(500).json({ error: 'Unable to update Change request' })
-      }
+      // PUT without `scheduleupdate` used to rewrite the whole record from the
+      // body, including `jiraId` and the requested values, with no new approval.
+      // Deploy takes the stored `jiraId` as proof the content was approved, so
+      // that let a caller point a record at an approved ticket, or change an
+      // approved request's values, and deploy it (IGDD-4081). Nothing in the
+      // console calls it; a change is submitted with POST, which creates its own
+      // ticket.
+      res.status(400).json({
+        error: 'Only the schedule of a change request can be updated with PUT.',
+      })
     }
   } else {
     throw new Error(
@@ -339,7 +372,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
  */
 const SUBMISSION_ID = /^[A-Za-z0-9-]{16,64}$/
 const submissionIdOf = (body: { submissionId?: unknown }) =>
-  typeof body?.submissionId === 'string' && SUBMISSION_ID.test(body.submissionId)
+  typeof body?.submissionId === 'string' &&
+  SUBMISSION_ID.test(body.submissionId)
     ? body.submissionId
     : undefined
 

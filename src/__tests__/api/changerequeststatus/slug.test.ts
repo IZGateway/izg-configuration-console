@@ -85,7 +85,10 @@ describe('GET /api/changerequeststatus/{destTypeId}/{destId}', () => {
 
     expect(mockFetchDestinationChangeRequestByDestIdAndDestType).toHaveBeenCalledWith('az', 1)
     expect(mockGetChangeRequestStatus).toHaveBeenCalledWith('FAKE-1')
-    expect(res.json).toHaveBeenCalledWith({ status: 'Approved' })
+    expect(res.json).toHaveBeenCalledWith({
+      status: 'Approved',
+      approvedStatus: 'Approved',
+    })
   })
 
   it('refuses a jurisdiction role for another jurisdiction', async () => {

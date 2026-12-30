@@ -89,9 +89,11 @@ export default withAuth(async function middleware(req: NextRequestWithAuth) {
   if (!req.nextUrl.pathname.startsWith('/api/')) return NextResponse.next()
 
   // `boundPublicKey` is set by bind-session after the browser generates its key pair.
-  // If it is absent (e.g. the session predates this deployment), pass the request
-  // through — DPoP enforcement is contingent on the key being bound. Sessions that
-  // were established before bind-session ran will re-bind on the next page load.
+  // If it is absent, pass the request through to Node: this Edge code cannot
+  // write the structured log event a rejection needs, so `withMiddleware`
+  // (buildRequestContext, IGDD-4081) rejects an unbound session on every
+  // non-public API route and logs it as an invalid-session event. Bind-session
+  // and the other exempt paths never reach it, so a session can still be bound.
   // `req.nextauth.token` is populated by `withAuth` — no second decode needed.
   const boundPublicKey = req.nextauth?.token?.boundPublicKey as JsonWebKey | undefined
   if (!boundPublicKey) return NextResponse.next()

@@ -1,3 +1,36 @@
+---
+schema_version: '1.0'
+updated:
+  - date: '2026-12-19T04:19:19.065Z'
+    user: boonek
+    agent:
+      name: claude-code
+      version: unknown
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~6a9268ae-1ac1-4278-833e-a86bf45d8e89
+    summary: Remove recheck setting and text
+  - date: '2026-12-19T01:05:13.763Z'
+    user: boonek
+    agent:
+      name: Claude Code
+      version: '2'
+    llm:
+      name: claude-sonnet-5-5
+      version: '5.5'
+    prompt_uri: >-
+      prompt:/claude-code/170e4f74-f0cc-44f2-abe1-e87b1ac79c78/~f21200bb-81a0-4164-9181-693b2656d504
+    summary: >-
+      Document new session settings and sign-in records; Document deploy
+      approval settings and behavior
+ticket: IGDD-4081
+change_request: igdd-4081-okta-session-validation
+created:
+  date: '2023-10-10T18:36:33.000Z'
+  user: akanuri9
+---
 # Configurable Environment variables for Configuration Console
 
 | KEY                             | DESCRIPTION                                                                                                                                             | DEFAULT VALUE | REQUIRED |
@@ -26,3 +59,19 @@
 | LOG_LEVEL                       | Logging level, eg : error,warn,info,http,verbose,debug,silly                                                                                            |     info      |  false   |
 | JIRA_HEALTHCHECK_URL            | The healthcheck endpoint url for Jira connection                                                                                                        |   undefined   |   true   |
 | IZG_HEALTHCHECK_URL             | The healthcheck endpoint url for IZ Gateway                                                                                                             |   undefined   |   true   |
+| SESSION_RECORD_IDLE_MINUTES     | Minutes without a request after which the server forgets a sign-in record (the user signs in again).                                                    |      30       |  false   |
+| OKTA_VERIFY_TIMEOUT_MS          | Timeout for each Okta userinfo call, in milliseconds.                                                                                                   |     2000      |  false   |
+| OKTA_VERIFY_RETRIES             | Retries after a network error, timeout, 5xx, or 429 from Okta.                                                                                          |       2       |  false   |
+| JIRA_API_ISSUE_DEPLOY_STATE     | The Jira status a change request must have before it can be deployed. Checked on the server on every deploy.                                            |   Approved    |  false   |
+| JIRA_VERIFY_TIMEOUT_MS          | Timeout for each Jira status read made before a deploy, in milliseconds.                                                                                |     2000      |  false   |
+| JIRA_VERIFY_RETRIES             | Retries after a network error, timeout, 5xx, or 429 from Jira on a status read.                                                                         |       2       |  false   |
+| JIRA_VERIFY_RETRY_DELAY_MS      | Pause between Jira status read retries, in milliseconds.                                                                                                |      200      |  false   |
+| OKTA_VERIFY_RETRY_DELAY_MS      | Pause between Okta retries, in milliseconds.                                                                                                            |      200      |  false   |
+
+## Sessions
+
+The console keeps a record, in server memory only, of every Okta sign-in it performed. A request is admitted only if its session matches a record, so a session cookie the server did not create is refused (IGDD-4081). Records are discarded when the server restarts, so everyone signs in again once after a deployment or restart. Okta is called once, at sign-in; if Okta cannot confirm the user then, the sign-in is refused. Invalid sessions are logged as `InvalidSession` events, which raise an alert (see `docs/elastic-security-alerts.md`).
+
+## Deploying a change request
+
+`POST /api/changerequest/deploy/{id}` deploys a change request only if it has a Jira ticket and Jira reports that ticket in the approved status (`JIRA_API_ISSUE_DEPLOY_STATE`, default `Approved`). The status is read from Jira on every deploy and is never taken from the request. A change request with no ticket, a ticket that is not approved, or a ticket Jira does not have is refused with 403 and nothing is changed; a missing change request gets 404; if Jira cannot be read the deploy is refused with 503. Refusals are logged as `DeployRefused` events, which raise an alert (see `docs/elastic-security-alerts.md`). Any method other than POST is answered 405.
