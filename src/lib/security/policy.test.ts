@@ -772,3 +772,19 @@ describe('IGDD-3472 PAGE_ENTRY', () => {
     expect(Object.keys(PAGE_ENTRY).sort()).toEqual(matrixPages)
   })
 })
+
+describe('policy: Destination Details page (IGDD-4136)', () => {
+  const HOLDERS: CcRole[] = [
+    'IZG Security',
+    'IZG Operations',
+    'IZG Support',
+    'IZG Program',
+  ]
+
+  it.each(ROLE_PRECEDENCE)('%s holds canViewDestinationDetails only if IZG-tier', (role) => {
+    expect(
+      mergePageAccess(subject([role], ['az']), 'destinationdetails')
+        .canViewDestinationDetails
+    ).toBe(HOLDERS.includes(role))
+  })
+})

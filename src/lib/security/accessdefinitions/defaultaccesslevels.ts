@@ -4,6 +4,7 @@ import {
   ApiDocPageAccessControl,
   ApiKeyManagementPageAccessControl,
   ConsolePageAccessControl,
+  DestinationDetailsPageAccessControl,
   EditPageAccessControl,
   ManageConnectionsPageAccessControl,
   OnboardingPageAccessControl,
@@ -90,6 +91,11 @@ const defaultApiDocPageAccessControl: ApiDocPageAccessControl = {
   canViewApiDoc: false,
 }
 
+const defaultDestinationDetailsPageAccessControl: DestinationDetailsPageAccessControl =
+  {
+    canViewDestinationDetails: false,
+  }
+
 export {
   defaultAccessControlPageAccessControl,
   defaultAdminOperationsPageAccessControl,
@@ -97,6 +103,7 @@ export {
   defaultApiKeyManagementPageAccessControl,
   defaultChangeRequestPageAccessControl,
   defaultConsolePageAccessControl,
+  defaultDestinationDetailsPageAccessControl,
   defaultEditPageAccessControl,
   defaultHistoryPageAccessControl,
   defaultManageConnectionsPageAccessControl,

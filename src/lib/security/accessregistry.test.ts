@@ -161,8 +161,8 @@ describe('page coverage: an ungated page is a test failure', () => {
     (f) => !f.startsWith(API + path.sep)
   )
 
-  it('accounts for all 17 pages, so a new page cannot appear unnoticed', () => {
-    expect(pageFiles.length).toBe(17)
+  it('accounts for all 18 pages, so a new page cannot appear unnoticed', () => {
+    expect(pageFiles.length).toBe(18)
   })
 
   it.each(pageFiles.map((f) => [relPosix(f), f]))(
@@ -206,7 +206,7 @@ describe('page coverage: an ungated page is a test failure', () => {
     }
   })
 
-  it('gates exactly the twelve pages this change is responsible for', () => {
+  it('gates exactly the thirteen pages this change is responsible for', () => {
     // manageconnections and apikeys already checked the right capability
     // before this change; what they did on failure was a silent redirect, so
     // they were migrated to the shared gate for the outcome, not the check.
@@ -224,6 +224,7 @@ describe('page coverage: an ungated page is a test failure', () => {
       'apikeys',
       'changerequest',
       'console',
+      'destinationdetails',
       'edit',
       'history',
       'manageconnections',

@@ -13,6 +13,7 @@ import {
   defaultApiDocPageAccessControl,
   defaultApiKeyManagementPageAccessControl,
   defaultConsolePageAccessControl,
+  defaultDestinationDetailsPageAccessControl,
   defaultManageConnectionsPageAccessControl,
   defaultOnboardingPageAccessControl,
   defaultTestPageAccessControl,
@@ -132,6 +133,13 @@ const IZGOperationsAccess: RoleAccess = {
   // not IZG Operations (IGDD-3853).
   'api-doc': {
     ...defaultApiDocPageAccessControl,
+  },
+  // IGDD-4136: PM page of IIS technical values. Granted to the four IZG-tier roles
+  // (Security, Operations, Support, Program); jurisdiction and sender roles are
+  // denied.
+  destinationdetails: {
+    ...defaultDestinationDetailsPageAccessControl,
+    canViewDestinationDetails: true,
   },
 }
 

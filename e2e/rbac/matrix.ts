@@ -669,6 +669,15 @@ export const MATRIX: readonly MatrixRow[] = [
     api: [{ method: 'GET', path: '/api/allowedusers/bydestination', refusal: 403 }],
   },
   {
+    id: 'destinationdetails.view',
+    feature: 'Destination Details — view IIS technical values (canViewDestinationDetails)',
+    allow: [IZG_SEC, IZG_OPS, IZG_SUP, IZG_PRG],
+    // IGDD-4136. The page reads the database on the server and has no API
+    // route of its own, so the nav link and the page are the whole surface.
+    nav: ['/destinationdetails'],
+    pages: ['/destinationdetails'],
+  },
+  {
     id: 'apidoc.view',
     feature: 'Swagger API Doc',
     allow: [IZG_SEC],

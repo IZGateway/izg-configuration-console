@@ -5,6 +5,7 @@ import GroupIcon from '@mui/icons-material/Group'
 import AddIcon from '@mui/icons-material/Add'
 import AutoAwesomeMosaicIcon from '@mui/icons-material/AutoAwesomeMosaic'
 import VpnKeyIcon from '@mui/icons-material/VpnKey'
+import DnsIcon from '@mui/icons-material/Dns'
 import React from 'react'
 import { canEnterPage } from '../../lib/security/accessregistry'
 
@@ -46,6 +47,12 @@ export const menuItems: MenuItem[] = [
     icon: <AddIcon sx={iconSx} />,
     path: '/onboarding',
     isVisible: (roles) => canEnterPage('onboarding', roles),
+  },
+  {
+    label: 'Destination Details',
+    icon: <DnsIcon sx={iconSx} />,
+    path: '/destinationdetails',
+    isVisible: (roles) => canEnterPage('destinationdetails', roles),
   },
   {
     label: 'Console',
