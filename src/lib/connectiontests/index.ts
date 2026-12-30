@@ -27,7 +27,21 @@ type UserContext = {
   id?: string
 }
 
-const connectionTest = async (destination: Destination, user: UserContext) => {
+type ConnectionTestOptions = {
+  /**
+   * False when the URL under test was supplied by the caller (a draft test of
+   * a changed URL): the console's client certificate is then not presented,
+   * even to a host the allowlist approves (IGDD-4087).
+   */
+  presentClientCertificate?: boolean
+}
+
+const connectionTest = async (
+  destination: Destination,
+  user: UserContext,
+  options: ConnectionTestOptions = {}
+) => {
+  const presentClientCertificate = options.presentClientCertificate !== false
   enum TestSuite {
     'dns',
     'tcp',
@@ -128,11 +142,21 @@ const connectionTest = async (destination: Destination, user: UserContext) => {
 
     // SSRF guard: destUri can come from the request body, so the outbound
     // target must be validated before any socket is opened.
+    let fixtureLiteral = false
     try {
       // Judge the raw URI first: setHostnameIfNull rewrites schemes with an
       // empty authority (file://, data:) into an https URL, hiding them.
       assertSafeRawDestinationUri(destination?.destUri)
-      await assertSafeDestinationUrl(destIdURL)
+      // The allowlist (IGDD-4087) applies to every test, a draft test included:
+      // a test is what sends the stored credentials to the host.
+      const guardResult = await assertSafeDestinationUrl(destIdURL, {
+        destId: destination.destId,
+        userId: user.email,
+        operation: 'connection_test',
+        relative: !hasHostname(destination?.destUri),
+        rawUri: destination?.destUri,
+      })
+      fixtureLiteral = guardResult?.fixtureLiteral === true
     } catch (error) {
       if (!(error instanceof UnsafeDestinationUriError)) {
         throw error
@@ -180,6 +204,10 @@ const connectionTest = async (destination: Destination, user: UserContext) => {
       certPath: IZG_ENDPOINT_CRT_PATH,
       keyPath: IZG_ENDPOINT_KEY_PATH,
       passphrase: IZG_ENDPOINT_PASSCODE,
+      // The guard approved this target. A pinned loopback or documentation
+      // fixture is not an external destination and gets no certificate, and
+      // neither does a URL the caller typed into a draft test.
+      clientCertificateApproved: presentClientCertificate && !fixtureLiteral,
       destinationData: destination,
     }
 
@@ -277,8 +305,11 @@ const connectionTest = async (destination: Destination, user: UserContext) => {
         // Re-check the address the later tests will actually dial: the guard's
         // lookup and this one are separate resolutions, so a rebinding answer
         // could otherwise slip a private address through.
+        // A pinned loopback or documentation-address fixture is exempt by
+        // design: the allowlist pinned it to this destination ID only.
         if (
           result[0]?.status === TestStatus.PASS &&
+          !fixtureLiteral &&
           isBlockedAddress(resolvedIp)
         ) {
           logger.warn('Rejected unsafe resolved address for connection test', {

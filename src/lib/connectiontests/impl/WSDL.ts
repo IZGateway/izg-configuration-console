@@ -1,11 +1,16 @@
 import ConnectionTest from '../ConnectionTest'
 import { ConnectionTestResult } from '../types/ConnectionTestResult'
 import { TestStatus } from '../TestStatus'
-import { https } from 'follow-redirects'
+import { clientCertificateOptions } from '../clientCredentials'
+import { boundRemoteText } from '../remoteContent'
+// Node's https, which never follows redirects. This step used follow-redirects,
+// which went to each redirect target without the destination URL guard or the
+// allowlist checking it, so an allowed host could send the console to internal
+// or metadata addresses (December 2026 incident, IGDD-4087). Every other step
+// already uses Node's https.
+import https from 'https'
 import { createPinnedLookup } from '../../security/pinnedLookup'
 import { TestResponseMessages } from '../TestResponseMessages'
-import path from 'path'
-import fs from 'fs'
 import { DOMParser } from '@xmldom/xmldom'
 
 const CONNECTION_TEST_TIMEOUT = process.env.CONNECTION_TEST_TIMEOUT
@@ -42,15 +47,8 @@ export default class WSDL extends ConnectionTest {
     }
 
     const httpsAgentOptions = {
-      cert: fs.readFileSync(
-        path.resolve(this.connectionTestRequest.certPath),
-        `utf-8`
-      ),
-      key: fs.readFileSync(
-        path.resolve(this.connectionTestRequest.keyPath),
-        'utf-8'
-      ),
-      passphrase: this.connectionTestRequest.passphrase,
+      // Only for a target the guard and the allowlist approved.
+      ...clientCertificateOptions(this.connectionTestRequest),
       rejectUnauthorized: false,
       keepAlive: true,
     }
@@ -68,6 +66,25 @@ export default class WSDL extends ConnectionTest {
     return new Promise((resolve) => {
       const req = https.request(options, (res) => {
         let data = ''
+        if (res.statusCode >= 300 && res.statusCode < 400) {
+          // Not followed. The Location value is not echoed: it comes from the
+          // remote host and may name an internal address. A WARNING, like any
+          // other WSDL that cannot be read, so the later steps still run
+          // against the approved URL.
+          res.resume()
+          resolve([
+            {
+              ...wsdlConnectionTestResult,
+              detail: `HTTP ${res.statusCode}`,
+              message: TestResponseMessages.WSDL_REDIRECT_NOT_FOLLOWED(
+                options.hostname,
+                res.statusCode
+              ),
+              status: TestStatus.WARNING,
+            },
+          ])
+          return
+        }
         if (res.statusCode === 200) {
           res.on('data', (chunk) => {
             data = data + chunk.toString()
@@ -90,13 +107,15 @@ export default class WSDL extends ConnectionTest {
                   },
                 ])
               } else {
+                // The namespace is remote text: bounded (IGDD-4087).
+                const namespace = boundRemoteText(
+                  resXmlDoc.documentElement.namespaceURI
+                )
                 resolve([
                   {
                     ...wsdlConnectionTestResult,
-                    detail: resXmlDoc.documentElement.namespaceURI,
-                    message: TestResponseMessages.WSDL_NOT_SUPPORTED(
-                      resXmlDoc.documentElement.namespaceURI
-                    ),
+                    detail: namespace,
+                    message: TestResponseMessages.WSDL_NOT_SUPPORTED(namespace),
                     status: TestStatus.FAIL,
                   },
                 ])
@@ -105,7 +124,7 @@ export default class WSDL extends ConnectionTest {
               resolve([
                 {
                   ...wsdlConnectionTestResult,
-                  detail: e,
+                  detail: null,
                   message: TestResponseMessages.UNKNOWN_ERROR(options.hostname),
                   status: TestStatus.FAIL,
                 },
@@ -113,6 +132,7 @@ export default class WSDL extends ConnectionTest {
             }
           })
         } else {
+          res.resume()
           resolve([
             {
               ...wsdlConnectionTestResult,

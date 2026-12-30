@@ -26,6 +26,12 @@ export class TestResponseMessages {
   public static readonly WSDL_NOT_ACCESSED = (location: string) =>
     `The WSDL for ${location} endpoint could not be accessed.`
 
+  public static readonly WSDL_REDIRECT_NOT_FOLLOWED = (
+    hostname: string,
+    statusCode: number
+  ) =>
+    `The WSDL request to ${hostname} was redirected (HTTP ${statusCode}). Redirects are not followed; the destination URL must point at the WSDL itself.`
+
   public static readonly CONNECTIVITY_ECHOBACK_NOT_EXPECTED =
     'The echoback response did not contain the expected content.'
 

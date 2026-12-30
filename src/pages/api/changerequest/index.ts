@@ -101,6 +101,13 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   // it must satisfy the destination URL specification before it can enter
   // change control at all. Checked ahead of the method branches so that no
   // Jira ticket is raised and no draft is stored for a URI we would refuse.
+  //
+  // The destination allowlist (IGDD-4087) is the one exception for a draft: a
+  // draft is stored and never fetched, so a URL that fails only the allowlist
+  // is saved and the response carries `warning` with the refusal text. A
+  // submission is refused with that text before any ticket is created, and the
+  // stored draft is left as it was.
+  let allowlistWarning: string | undefined
   if (req.method === 'POST' || req.method === 'PUT') {
     const requestedDestUri = requestBody?.requested?.destUri
     // The form always sends the full field set, so an unchanged destUri
@@ -120,10 +127,17 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
       : undefined
     if (requestedDestUri && requestedDestUri !== storedDestUri) {
       try {
-        await assertSafeDestinationUri(
+        const guardResult = await assertSafeDestinationUri(
           requestedDestUri,
-          requestBody?.destType?.typeId
+          requestBody?.destType?.typeId,
+          {
+            destId: requestBody.destId,
+            userId: session?.user?.email,
+            operation: 'change_request',
+            skipAllowlist: req.method === 'POST' && isDraft === true,
+          }
         )
+        allowlistWarning = guardResult?.warning
       } catch (error) {
         if (!(error instanceof UnsafeDestinationUriError)) {
           throw error
@@ -172,7 +186,9 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
           operation: 'save_draft',
         })
         res.status(200)
-        res.json(draft)
+        res.json(
+          allowlistWarning ? { ...draft, warning: allowlistWarning } : draft
+        )
       } else {
         res.status(500)
         res.json('Error saving draft.')
@@ -338,7 +354,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
  */
 const SUBMISSION_ID = /^[A-Za-z0-9-]{16,64}$/
 const submissionIdOf = (body: { submissionId?: unknown }) =>
-  typeof body?.submissionId === 'string' && SUBMISSION_ID.test(body.submissionId)
+  typeof body?.submissionId === 'string' &&
+  SUBMISSION_ID.test(body.submissionId)
     ? body.submissionId
     : undefined
 

@@ -15,6 +15,8 @@ import {
   logDeployRefused,
   logDeployUnconfirmed,
 } from '../../../../lib/security/deployRefusalAudit'
+import { assertSafeDestinationUri } from '../../../../lib/security/assertSafeDestinationUri'
+import { UnsafeDestinationUriError } from '../../../../lib/security/destinationUriGuard'
 /**
  * @swagger
  * /api/changerequest/deploy/{id}:
@@ -38,6 +40,8 @@ import {
  *           application/json:
  *       403:
  *         description: Refused. The change request has no Jira ticket, or the ticket is not approved, or Jira has no such ticket.
+ *       400:
+ *         description: Refused. The destination URL is not permitted; nothing was changed.
  *       404:
  *         description: No change request has this ID.
  *       405:
@@ -115,6 +119,42 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     })
   }
 
+  // Fetch current destination from database to get complete record
+  const currentDestination: Destination | null =
+    await dbClient.fetchDestination(
+      changeRequest.destId,
+      changeRequest.destType.typeId
+    )
+
+  // Re-check the URL that is about to go live (IGDD-4087). A change request
+  // stored before the allowlist existed, or a draft saved with a refused URL,
+  // can carry a host the rules do not permit. An unchanged URL is not
+  // re-checked, as at submission, so an edit to a destination whose URL
+  // predates the rules is not blocked.
+  const requestedDestUri = changeRequest.requested?.destUri
+  if (requestedDestUri && requestedDestUri !== currentDestination?.destUri) {
+    try {
+      await assertSafeDestinationUri(
+        requestedDestUri,
+        changeRequest.destType.typeId,
+        {
+          destId: changeRequest.destId,
+          userId: session?.user?.email,
+          operation: 'deploy',
+        }
+      )
+    } catch (error) {
+      if (!(error instanceof UnsafeDestinationUriError)) {
+        throw error
+      }
+      logDeployRefused('destination_not_permitted', eventFacts(jiraStatus))
+      return res.status(400).json({
+        error: 'destination_not_permitted',
+        message: error.message,
+      })
+    }
+  }
+
   if (changeRequest.isPasswordDifferent) {
     changeRequestPassword = await dbClient.fetchChangeRequestPassword(
       changeRequestId
@@ -158,13 +198,6 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
         .json(`Change request id ${changeRequestId} password not found`)
     }
   }
-
-  // Fetch current destination from database to get complete record
-  const currentDestination: Destination | null =
-    await dbClient.fetchDestination(
-      changeRequest.destId,
-      changeRequest.destType.typeId
-    )
 
   const updatedDestination: Destination = {
     destId: changeRequest.destId,

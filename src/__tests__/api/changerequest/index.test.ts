@@ -18,6 +18,14 @@ jest.mock('../../../lib/createchangerequestticket', () => ({
   default: (...args: unknown[]) => mockCreateChangeRequestTicket(...args),
 }))
 
+jest.mock('dns', () => {
+  class Resolver {
+    resolve4 = jest.fn().mockResolvedValue(['93.184.216.34'])
+    resolve6 = jest.fn().mockResolvedValue([])
+  }
+  return { promises: { Resolver } }
+})
+
 const mockLoggerError = jest.fn()
 jest.mock('../../../../logger', () => ({
   __esModule: true,
@@ -70,6 +78,7 @@ import { getToken } from 'next-auth/jwt'
 import hasAccessToDestId from '../../../lib/accesshelper'
 import handler from '../../../pages/api/changerequest/index'
 import { ChangeRequestTicketError } from '../../../lib/createchangerequestticket'
+import { setRulesReaderForTests } from '../../../lib/security/destinationAllowlist'
 
 const buildReqRes = (
   body: Record<string, unknown>,
@@ -383,7 +392,7 @@ describe('PUT/POST /api/changerequest id is never trusted from the body (IGDD-35
     expect(res.status).toHaveBeenCalledWith(200)
   })
 
-  it('PUT scheduleupdate computes id from destId+destType and uses the STORED jiraId, not the body\'s', async () => {
+  it("PUT scheduleupdate computes id from destId+destType and uses the STORED jiraId, not the body's", async () => {
     const { req, res } = buildReqRes(
       {
         destId: 'dest1',
@@ -704,5 +713,111 @@ describe('POST /api/changerequest stores the browser submission id with the tick
 
     const [written] = mockUpsertDestinationChangeRequest.mock.calls[0]
     expect(written.submissionId).toBeUndefined()
+  })
+})
+
+/**
+ * IGDD-4087: a draft may be saved with a URL the destination allowlist
+ * refuses (stored, never fetched, `warning` returned). A submission with that
+ * URL is refused with the same text before any Jira ticket is created.
+ */
+describe('POST /api/changerequest destination allowlist (IGDD-4087)', () => {
+  const PREFIX = '/example/console/test'
+  const NOT_PERMITTED =
+    'This URL (https://capture.example.com/soap) is not permitted. Contact IZ Gateway support for approval.'
+  let readCalls = 0
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    readCalls = 0
+    process.env.CONFIG_PARAMETER_PREFIX = PREFIX
+    setRulesReaderForTests(async () => {
+      readCalls += 1
+      return { [`${PREFIX}/url-rule/global`]: '*.gov' }
+    })
+    ;(getServerSession as jest.Mock).mockResolvedValue({
+      user: { email: 'editor@example.com', roles: ['IZG Operations'] },
+    })
+    ;(getToken as jest.Mock).mockResolvedValue({ sub: 'user-sub' })
+    ;(hasAccessToDestId as jest.Mock).mockReturnValue(true)
+    mockFetchDestination.mockResolvedValue({
+      destUri: 'https://live.example.gov/soap',
+    })
+    mockUpsertDestinationChangeRequest.mockResolvedValue({ id: 7 })
+    mockCreateChangeRequestTicket.mockResolvedValue({ key: 'CCT-9' })
+  })
+
+  afterAll(() => {
+    setRulesReaderForTests()
+    delete process.env.CONFIG_PARAMETER_PREFIX
+  })
+
+  const body = (destUri: string, isDraft: boolean) => ({
+    destId: 'dest1',
+    destType: { typeId: 1, type: 'PROD' },
+    isDraft,
+    requested: { destUri, username: 'user' },
+  })
+
+  it('saves a draft with an unlisted URL and returns the refusal text as a warning', async () => {
+    const { req, res } = buildReqRes(
+      body('https://capture.example.com/soap', true)
+    )
+    await handler(req, res)
+
+    expect(mockUpsertDestinationChangeRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requested: expect.objectContaining({
+          destUri: 'https://capture.example.com/soap',
+        }),
+      })
+    )
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(res.json).toHaveBeenCalledWith({ id: 7, warning: NOT_PERMITTED })
+    // The warning is not stored on the draft.
+    const [written] = mockUpsertDestinationChangeRequest.mock.calls[0]
+    expect(written.warning).toBeUndefined()
+  })
+
+  it('saves a draft with a listed URL and no warning', async () => {
+    const { req, res } = buildReqRes(
+      body('https://service.example.gov/soap', true)
+    )
+    await handler(req, res)
+    expect(res.json).toHaveBeenCalledWith({ id: 7 })
+  })
+
+  it('still refuses a draft with an http URL', async () => {
+    const { req, res } = buildReqRes(
+      body('http://service.example.gov/soap', true)
+    )
+    await handler(req, res)
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(mockUpsertDestinationChangeRequest).not.toHaveBeenCalled()
+  })
+
+  it('refuses a submission with an unlisted URL, raises no ticket and leaves the draft alone', async () => {
+    const { req, res } = buildReqRes(
+      body('https://capture.example.com/soap', false)
+    )
+    await handler(req, res)
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(res.json).toHaveBeenCalledWith({ error: NOT_PERMITTED })
+    expect(mockCreateChangeRequestTicket).not.toHaveBeenCalled()
+    expect(mockUpsertDestinationChangeRequest).not.toHaveBeenCalled()
+  })
+
+  it('does not re-check an unchanged URL at submission', async () => {
+    mockFetchDestination.mockResolvedValue({
+      destUri: 'https://capture.example.com/soap',
+    })
+    const { req, res } = buildReqRes(
+      body('https://capture.example.com/soap', false)
+    )
+    await handler(req, res)
+
+    expect(readCalls).toBe(0)
+    expect(mockCreateChangeRequestTicket).toHaveBeenCalled()
   })
 })

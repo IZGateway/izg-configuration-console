@@ -1,12 +1,12 @@
 import ConnectionTest from '../ConnectionTest'
 import { ConnectionTestResult } from '../types/ConnectionTestResult'
 import { TestStatus } from '../TestStatus'
+import { clientCertificateOptions } from '../clientCredentials'
+import { describeResponseBody } from '../remoteContent'
 import https from 'https'
 import { createPinnedLookup } from '../../security/pinnedLookup'
 import { TestResponseMessages } from '../TestResponseMessages'
-import * as fs from 'fs'
 import { v4 as uuidv4 } from 'uuid'
-import path from 'path'
 import { DOMParser, Document } from '@xmldom/xmldom'
 import { lookupDestinationVersion } from '../../utils/lookupDestinationVersion'
 
@@ -86,15 +86,8 @@ export default class CONNECTIVITY extends ConnectionTest {
     }
 
     const httpsAgentOptions = {
-      cert: fs.readFileSync(
-        path.resolve(this.connectionTestRequest.certPath),
-        `utf-8`
-      ),
-      key: fs.readFileSync(
-        path.resolve(this.connectionTestRequest.keyPath),
-        'utf-8'
-      ),
-      passphrase: this.connectionTestRequest.passphrase,
+      // Only for a target the guard and the allowlist approved.
+      ...clientCertificateOptions(this.connectionTestRequest),
       rejectUnauthorized: false,
       keepAlive: true,
     }
@@ -133,7 +126,7 @@ export default class CONNECTIVITY extends ConnectionTest {
               resolve([
                 {
                   ...connectivityTestResult,
-                  detail: data,
+                  detail: describeResponseBody(data),
                   message: TestResponseMessages.CONNECTIVITY_NO_BODY,
                   status: TestStatus.WARNING,
                 },
@@ -143,8 +136,8 @@ export default class CONNECTIVITY extends ConnectionTest {
             resolve([
               {
                 ...connectivityTestResult,
-                detail: data,
-                message: `Error parsing response: ${err}`,
+                detail: describeResponseBody(data),
+                message: 'The response could not be parsed.',
                 status: TestStatus.WARNING,
               },
             ])
@@ -230,14 +223,19 @@ function processBody(
         'Body'
       )[0] as unknown as Element
     ).textContent.trim()
+    // The response echoback is remote text, so it is never shown: the result
+    // says only whether it carried the expected phrase (IGDD-4087).
+    const shownEchoback = responseEchoback
+      ? `(${responseEchoback.length} characters, not shown)`
+      : '(empty)'
 
     // If it includes "an Audacious Hello", it is good enough"
     if (responseEchoback?.includes('an Audacious Hello')) {
       resolve([
         {
           ...connectivityTestResult,
-          detail: `Request Echoback: ${requestEchoback} | Response Echoback ${responseEchoback}`,
-          message: `Request Echoback: ${requestEchoback} | Response Echoback ${responseEchoback}`,
+          detail: `Request Echoback: ${requestEchoback} | The response echoed the expected message.`,
+          message: `Request Echoback: ${requestEchoback} | The response echoed the expected message.`,
           status: TestStatus.PASS,
         },
       ])
@@ -246,10 +244,10 @@ function processBody(
       resolve([
         {
           ...connectivityTestResult,
-          detail: `Request Echoback: ${requestEchoback} | Response Echoback ${responseEchoback}`,
+          detail: `Request Echoback: ${requestEchoback} | Response Echoback ${shownEchoback}`,
           message: TestResponseMessages.CONNECTIVITY_WARNING(
             requestEchoback,
-            responseEchoback
+            shownEchoback
           ),
           status: TestStatus.WARNING,
         },
@@ -259,8 +257,8 @@ function processBody(
       resolve([
         {
           ...connectivityTestResult,
-          detail: `Request Echoback: ${requestEchoback} | Response Echoback ${responseEchoback}`,
-          message: `Request Echoback: ${requestEchoback} | Response Echoback ${responseEchoback}`,
+          detail: `Request Echoback: ${requestEchoback} | Response Echoback ${shownEchoback}`,
+          message: `Request Echoback: ${requestEchoback} | Response Echoback ${shownEchoback}`,
           status: TestStatus.WARNING,
         },
       ])
@@ -269,7 +267,7 @@ function processBody(
     resolve([
       {
         ...connectivityTestResult,
-        detail: err,
+        detail: null,
         message: TestResponseMessages.CONNECTIVITY_ECHOBACK_NOT_EXPECTED,
         status: TestStatus.WARNING,
       },

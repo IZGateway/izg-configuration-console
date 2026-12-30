@@ -1,11 +1,10 @@
 import ConnectionTest from '../ConnectionTest'
 import { ConnectionTestResult } from '../types/ConnectionTestResult'
 import { TestStatus } from '../TestStatus'
+import { clientCertificateOptions } from '../clientCredentials'
 import https from 'https'
 import { createPinnedLookup } from '../../security/pinnedLookup'
 import { TestResponseMessages } from '../TestResponseMessages'
-import path from 'path'
-import fs from 'fs'
 const CONNECTION_TEST_TIMEOUT = process.env.CONNECTION_TEST_TIMEOUT
   ? parseInt(process.env.CONNECTION_TEST_TIMEOUT, 10)
   : 5000
@@ -42,15 +41,8 @@ export default class TLS extends ConnectionTest {
     }
 
     const httpsAgentOptions = {
-      cert: fs.readFileSync(
-        path.resolve(this.connectionTestRequest.certPath),
-        `utf-8`
-      ),
-      key: fs.readFileSync(
-        path.resolve(this.connectionTestRequest.keyPath),
-        'utf-8'
-      ),
-      passphrase: this.connectionTestRequest.passphrase,
+      // Only for a target the guard and the allowlist approved.
+      ...clientCertificateOptions(this.connectionTestRequest),
       rejectUnauthorized: false,
       keepAlive: true,
     }

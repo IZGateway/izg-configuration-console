@@ -2,6 +2,8 @@ import IZGHubStatusHistoryEndpoint from '../IZGHubStatusHistoryEndpoint'
 import {
   assertSafeDestinationUrl,
   assertSafeRawDestinationUri,
+  DestinationGuardContext,
+  DestinationGuardResult,
   UnsafeDestinationUriError,
 } from './destinationUriGuard'
 
@@ -24,14 +26,14 @@ import {
 const resolveDestinationUrl = (
   rawDestUri: string,
   destTypeId: number | string
-): URL => {
+): { url: URL; relative: boolean } => {
   const raw = rawDestUri.trim()
 
   // Already absolute with an authority: judge it as-is.
   try {
     const parsed = new URL(raw)
     if (parsed.hostname) {
-      return parsed
+      return { url: parsed, relative: false }
     }
   } catch {
     // relative path - resolved against the hub host below
@@ -48,7 +50,12 @@ const resolveDestinationUrl = (
 
   try {
     const host = new URL(raw, base).host
-    return new URL(`https://${host}${raw}`)
+    // Only a path on the Hub host itself counts as relative: anything that
+    // resolves elsewhere gets the full domain check.
+    return {
+      url: new URL(`https://${host}${raw}`),
+      relative: host === base.host,
+    }
   } catch {
     throw new UnsafeDestinationUriError(
       `Destination URL "${raw}" is malformed and cannot be validated.`
@@ -56,14 +63,25 @@ const resolveDestinationUrl = (
   }
 }
 
+/**
+ * `context` carries the destination ID (for its allowlist pin), the user and
+ * the operation (for the violation log), and `skipAllowlist` for a draft save
+ * (IGDD-4087). Returns the draft-save warning, if any.
+ */
 export const assertSafeDestinationUri = async (
   rawDestUri: string,
-  destTypeId: number | string
-): Promise<void> => {
+  destTypeId: number | string,
+  context: Omit<DestinationGuardContext, 'relative' | 'rawUri'> = {}
+): Promise<DestinationGuardResult> => {
   // Raw string first: parsing normalises away evidence such as the single
   // slash in `https:/evil.com` - see assertSafeRawDestinationUri.
   assertSafeRawDestinationUri(rawDestUri)
-  await assertSafeDestinationUrl(resolveDestinationUrl(rawDestUri, destTypeId))
+  const { url, relative } = resolveDestinationUrl(rawDestUri, destTypeId)
+  return assertSafeDestinationUrl(url, {
+    ...context,
+    relative,
+    rawUri: rawDestUri,
+  })
 }
 
 export default assertSafeDestinationUri

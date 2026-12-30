@@ -67,6 +67,7 @@ created:
 | JIRA_VERIFY_RETRIES             | Retries after a network error, timeout, 5xx, or 429 from Jira on a status read.                                                                         |       2       |  false   |
 | JIRA_VERIFY_RETRY_DELAY_MS      | Pause between Jira status read retries, in milliseconds.                                                                                                |      200      |  false   |
 | OKTA_VERIFY_RETRY_DELAY_MS      | Pause between Okta retries, in milliseconds.                                                                                                            |      200      |  false   |
+| CONFIG_PARAMETER_PREFIX         | Parameter store path prefix holding the destination allowlist rules (`<prefix>/url-rule/...`). Unset means every external destination URL is refused.  |   undefined   |   true   |
 
 ## Sessions
 
@@ -75,3 +76,22 @@ The console keeps a record, in server memory only, of every Okta sign-in it perf
 ## Deploying a change request
 
 `POST /api/changerequest/deploy/{id}` deploys a change request only if it has a Jira ticket and Jira reports that ticket in the approved status (`JIRA_API_ISSUE_DEPLOY_STATE`, default `Approved`). The status is read from Jira on every deploy and is never taken from the request. A change request with no ticket, a ticket that is not approved, or a ticket Jira does not have is refused with 403 and nothing is changed; a missing change request gets 404; if Jira cannot be read the deploy is refused with 503. Refusals are logged as `DeployRefused` events, which raise an alert (see `docs/elastic-security-alerts.md`). Any method other than POST is answered 405.
+
+## Destination allowlist
+
+Connection tests, `POST /api/destinationuri/validate`, change-request submission and deploy accept a destination URL only if its host is on the destination allowlist (IGDD-4087). The rules are plain `String` parameters in a parameter store under `CONFIG_PARAMETER_PREFIX`. They are read on every guarded operation, with no cache, so a change applies to the next operation without a restart. The console only reads the store; its task role needs read access to the prefix and nothing more. The check is always on: if the store cannot be read, or a value read for the check is malformed, the URL is refused.
+
+| Key | Value | If the key is missing |
+|---|---|---|
+| `<prefix>/url-rule/global` | Comma-separated patterns, for example `*.gov,*.state.??.us,shared-vendor.example`. A leading `*.` matches one or more labels, `??` matches two letters, and a bare domain matches itself and its subdomains. | Empty list |
+| `<prefix>/url-rule/pin/<destId>` | Comma-separated entries: a domain (`program.example`), `exact:<hostname>`, or `hub`. A pinned destination must match its pin and ignores the global list. | Unpinned |
+| `<prefix>/url-rule/hub` | This environment's own Hub hostname, used by `hub` pins. | `hub` pins refuse |
+| `<prefix>/url-rule/paths` | Path patterns for relative Hub paths and fixture pins; a trailing `*` matches any suffix. | `/dev*,/rest/*` |
+
+- A domain entry needs at least two labels (`*.gov` is the only exception). Shared-cloud hosts are pinned with `exact:`.
+- `exact:localhost` (port 443 only, or the one port named as `exact:localhost:<port>`; path on the path list) and `exact:192.0.2.0` are test fixtures. They skip the approved-TLD and public-address rules for the pinned destination only.
+- A relative destination URI (`/dev/...`) is not checked against the domains, but its path must be on the path list, and `..` is refused.
+- Hosts under `.invalid` are always allowed; they never resolve.
+- The destination ID is used in a key only if it matches `^[A-Za-z0-9_.-]{1,64}$`.
+- A refused URL is reported as "This URL (`<url>`) is not permitted. Contact IZ Gateway support for approval." A draft may still be saved with such a URL; the save returns that text as `warning`. Refusals are logged as `DestinationAllowlistViolation` events (see `docs/elastic-security-alerts.md`).
+- The real values are not kept in this repository.

@@ -71,7 +71,11 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 
   try {
-    await assertSafeDestinationUri(destUri, destTypeId)
+    await assertSafeDestinationUri(destUri, destTypeId, {
+      destId,
+      userId: session?.user?.email,
+      operation: 'validate',
+    })
   } catch (error) {
     if (!(error instanceof UnsafeDestinationUriError)) {
       throw error

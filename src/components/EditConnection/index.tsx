@@ -750,11 +750,24 @@ const EditConnection = (props: editConnectionProps) => {
         }),
       })
       if (response.ok) {
+        // A draft whose URL the destination allowlist refuses is still saved;
+        // the server returns the refusal text as `warning` (IGDD-4087). It is
+        // shown as text only: no rule is evaluated in the browser.
+        const saved = await response.json().catch(() => null)
+        const warning =
+          typeof saved?.warning === 'string' ? saved.warning : undefined
         await mutate()
-        setAlert({
-          level: 'success',
-          message: `Your draft was saved. Note: Passwords are not saved as part of a draft`,
-        })
+        setAlert(
+          warning
+            ? {
+                level: 'warning',
+                message: `Your draft was saved. ${warning} Note: Passwords are not saved as part of a draft`,
+              }
+            : {
+                level: 'success',
+                message: `Your draft was saved. Note: Passwords are not saved as part of a draft`,
+              }
+        )
       } else {
         setAlert({
           level: 'error',

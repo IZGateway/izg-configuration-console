@@ -14,6 +14,7 @@ export type DeployRefusalReason =
   | 'not_approved'
   | 'ticket_not_found'
   | 'change_request_not_found'
+  | 'destination_not_permitted'
 
 export interface DeployFacts {
   changeRequestId: number | null

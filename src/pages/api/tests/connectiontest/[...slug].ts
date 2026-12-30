@@ -1,4 +1,3 @@
- 
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { constants } from 'http2'
 import { APIResponse } from '../../../../lib/connectiontests/types/APIResponse'
@@ -62,7 +61,10 @@ const getFetchedDestination = async (
   let data
   if (values) {
     values.password = await getPasswordForTesting(values, destId, destTypeId)
-    fetchedDestination = { ...values, configuration: 'edit' }
+    // The caller was authorized for the slug's destination ID, so the test
+    // runs as that destination: a body `destId` must not choose another
+    // destination's allowlist pin (IGDD-4087).
+    fetchedDestination = { ...values, destId, configuration: 'edit' }
     destTypeValue = values.destinationType.type
     jurisdictionDescriptionValue = values.jurisdiction.description
   } else if (configuration === 'deploy') {
@@ -132,6 +134,21 @@ const getPasswordForTesting = async (
   }
 }
 
+const draftUsesStoredUrl = async (
+  destId: string,
+  destTypeId: number,
+  values: any
+): Promise<boolean> => {
+  try {
+    const dbClient = await DbClientFactory.getDbClient()
+    const stored = await dbClient.fetchDestination(destId, destTypeId)
+    const storedUri = stored?.destUri?.trim()
+    return !!storedUri && storedUri === values?.destUri?.trim()
+  } catch {
+    return false
+  }
+}
+
 const handler = async (
   req: NextApiRequest,
   res: NextApiResponse<APIResponse>
@@ -174,13 +191,13 @@ const handler = async (
     const capability = values
       ? 'canRunDraftConnectionTest'
       : isDeployTest
-        ? 'canRunHealthCheck'
-        : 'canRunConnectionTest'
+      ? 'canRunHealthCheck'
+      : 'canRunConnectionTest'
     const decision = values
       ? can(subject, 'edit', 'canRunDraftConnectionTest', destId?.toString())
       : isDeployTest
-        ? can(subject, 'changerequest', 'canRunHealthCheck', destId?.toString())
-        : can(subject, 'test', 'canRunConnectionTest', destId?.toString())
+      ? can(subject, 'changerequest', 'canRunHealthCheck', destId?.toString())
+      : can(subject, 'test', 'canRunConnectionTest', destId?.toString())
     if (!decision.allowed) {
       logAccessDenied({
         reason: 'insufficient role for route access',
@@ -234,11 +251,21 @@ const handler = async (
       return
     }
 
-    const { connectionTestResult } = await connectionTest(fetchedDestination, {
-      name: session.user.name,
-      email: session.user.email,
-      id: session.user.id,
-    })
+    // A draft test may name any host the allowlist approves. The console's
+    // client certificate goes only to the URL already stored for this
+    // destination, never to a host the caller typed (IGDD-4087).
+    const presentClientCertificate = values
+      ? await draftUsesStoredUrl(destId?.toString(), destTypeId, values)
+      : true
+    const { connectionTestResult } = await connectionTest(
+      fetchedDestination,
+      {
+        name: session.user.name,
+        email: session.user.email,
+        id: session.user.id,
+      },
+      { presentClientCertificate }
+    )
     res.status(200).json({
       destId: destId || 'unknown',
       destUrl: fetchedDestination.dest_uri || 'unknown',

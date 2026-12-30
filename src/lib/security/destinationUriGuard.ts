@@ -1,5 +1,15 @@
 import { isIP } from 'net'
 import { promises as dnsPromises } from 'dns'
+import {
+  AllowlistOperation,
+  checkDestinationAllowlist,
+  isInvalidTldHost,
+  LOOPBACK_FIXTURE_HOST,
+  logAllowlistViolation,
+  notPermittedMessage,
+  RULES_UNAVAILABLE_MESSAGE,
+  UNREACHABLE_FIXTURE_HOST,
+} from './destinationAllowlist'
 
 /**
  * SSRF guard for outbound connection-test targets.
@@ -15,7 +25,9 @@ import { promises as dnsPromises } from 'dns'
  *  2. no query string (no '?' anywhere in the raw URI)
  *  3. hostname must be an FQDN under an approved TLD
  *  4. no embedded credentials
- *  5. every resolved address must be publicly routable (blocks pivoting into
+ *  5. the host must be on the destination allowlist (destinationAllowlist.ts,
+ *     IGDD-4087), checked before any DNS lookup
+ *  6. every resolved address must be publicly routable (blocks pivoting into
  *     the VPC and the 169.254.169.254 instance metadata service)
  *
  * Any port is accepted: because rule 5 refuses every non-public address,
@@ -65,6 +77,48 @@ export class UnsafeDestinationUriError extends Error {
     super(message)
     this.name = 'UnsafeDestinationUriError'
   }
+}
+
+/**
+ * The URL is well formed but its host is not on the destination allowlist. Its
+ * message is the support text (notPermittedMessage), the same at every call
+ * site. A subclass, so existing `instanceof UnsafeDestinationUriError` checks
+ * still catch it.
+ */
+export class DestinationNotPermittedError extends UnsafeDestinationUriError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'DestinationNotPermittedError'
+  }
+}
+
+/** What the caller knows about the destination being checked (IGDD-4087). */
+export interface DestinationGuardContext {
+  /** Selects the destination's pin. Without it only the global list applies. */
+  destId?: string
+  /** For the violation log. */
+  userId?: string
+  operation?: AllowlistOperation
+  /**
+   * A draft save only: an allowlist refusal is returned as `warning` instead of
+   * thrown. Every other rule still throws.
+   */
+  skipAllowlist?: boolean
+  /** The stored URI was a relative Hub path (domain check skipped, path list applies). */
+  relative?: boolean
+  /** The URI as entered, for the path traversal check. */
+  rawUri?: string
+}
+
+export interface DestinationGuardResult {
+  /** Set only when `skipAllowlist` turned a refusal into a warning. */
+  warning?: string
+  /**
+   * The host is a pinned loopback or unreachable-address fixture. The public
+   * address rule was not applied, so callers must not re-apply it to the
+   * resolved address.
+   */
+  fixtureLiteral?: boolean
 }
 
 const ipv4ToLong = (ip: string): number =>
@@ -167,6 +221,14 @@ export const assertSafeRawDestinationUri = (rawDestUri?: string): void => {
   }
 
   if (!isAbsolute) {
+    // `//host/path` (or `\\host`) is not a Hub path: resolved against the Hub
+    // URL it names another host, while the connection test would append it
+    // to the Hub host. Refused so both read it the same way (IGDD-4087).
+    if (/^[\\/]{2}/.test(raw) || raw.includes('\\')) {
+      throw new UnsafeDestinationUriError(
+        'Destination URLs must be absolute (https://...) or a path that starts with a single "/".'
+      )
+    }
     if (raw.includes('?')) {
       throw new UnsafeDestinationUriError(
         'Destination URLs must not contain a query string.'
@@ -195,7 +257,10 @@ export const assertSafeRawDestinationUri = (rawDestUri?: string): void => {
  * A hostname that does not resolve is allowed through: nothing can be
  * connected to, and the DNS test reports the failure to the user as usual.
  */
-export const assertSafeDestinationUrl = async (url: URL): Promise<void> => {
+export const assertSafeDestinationUrl = async (
+  url: URL,
+  context: DestinationGuardContext = {}
+): Promise<DestinationGuardResult> => {
   if (url.protocol !== REQUIRED_SCHEME) {
     throw new UnsafeDestinationUriError(
       `Protocol "${url.protocol}" is not permitted. Destinations must use https.`
@@ -222,10 +287,67 @@ export const assertSafeDestinationUrl = async (url: URL): Promise<void> => {
   // Bracketed IPv6 literals arrive from URL as "[::1]"
   const bareHost = hostname.replace(/^\[|\]$/g, '')
 
-  if (!APPROVED_HOSTNAME_PATTERN.test(bareHost)) {
-    throw new UnsafeDestinationUriError(
+  const unapprovedHost = () =>
+    new UnsafeDestinationUriError(
       `Destination host "${bareHost}" is not an approved destination hostname. It must be a fully qualified domain name ending in an approved top-level domain.`
     )
+
+  // A `.invalid` host can never resolve, so it is allowed for any destination
+  // without the TLD rule or the store (IGDD-4087).
+  const invalidHost = isInvalidTldHost(bareHost)
+  // The two fixture literals may pass only through a pin for this destination.
+  const lowerHost = bareHost.toLowerCase().replace(/\.$/, '')
+  const fixtureCandidate =
+    lowerHost === LOOPBACK_FIXTURE_HOST ||
+    lowerHost === UNREACHABLE_FIXTURE_HOST
+
+  if (
+    !invalidHost &&
+    !fixtureCandidate &&
+    !APPROVED_HOSTNAME_PATTERN.test(bareHost)
+  ) {
+    throw unapprovedHost()
+  }
+
+  const result: DestinationGuardResult = {}
+  if (!invalidHost) {
+    const decision = await checkDestinationAllowlist({
+      url,
+      relative: context.relative,
+      rawUri: context.rawUri,
+      destId: context.destId,
+    })
+    if (decision.allowed === false) {
+      const warnOnly = context.skipAllowlist === true
+      logAllowlistViolation({
+        destId: context.destId,
+        hostname: bareHost,
+        userId: context.userId,
+        operation: context.operation,
+        reason: decision.reason,
+        detail: decision.detail,
+        warnedOnly: warnOnly,
+      })
+      if (fixtureCandidate) {
+        throw unapprovedHost() // never stored without its pin, draft or not
+      }
+      const message =
+        decision.reason === 'not_allowed'
+          ? notPermittedMessage(url)
+          : RULES_UNAVAILABLE_MESSAGE
+      if (!warnOnly) {
+        throw decision.reason === 'not_allowed'
+          ? new DestinationNotPermittedError(message)
+          : new UnsafeDestinationUriError(message)
+      }
+      result.warning = message
+    } else if (decision.fixtureLiteral) {
+      // Pinned loopback or documentation-address fixture: the public-address
+      // rule would refuse it by design, so it stops here.
+      return { ...result, fixtureLiteral: true }
+    } else if (fixtureCandidate) {
+      throw unapprovedHost()
+    }
   }
 
   // The hostname pattern rejects IP literals outright, so anything reaching
@@ -242,7 +364,7 @@ export const assertSafeDestinationUrl = async (url: URL): Promise<void> => {
   }
 
   if (!addresses.length) {
-    return // unresolvable: nothing to connect to, let the DNS test report it
+    return result // unresolvable: nothing to connect to, let the DNS test report it
   }
 
   const blocked = addresses.filter((address) => isBlockedAddress(address))
@@ -251,4 +373,5 @@ export const assertSafeDestinationUrl = async (url: URL): Promise<void> => {
       `Destination ${bareHost} resolves to a reserved or private address (${blocked[0]}) and cannot be tested.`
     )
   }
+  return result
 }

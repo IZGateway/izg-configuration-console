@@ -1,14 +1,13 @@
 import ConnectionTest from '../ConnectionTest'
 import { ConnectionTestResult } from '../types/ConnectionTestResult'
 import { TestStatus } from '../TestStatus'
+import { clientCertificateOptions } from '../clientCredentials'
+import { describeErrorResponse } from '../remoteContent'
 import https from 'https'
 import { createPinnedLookup } from '../../security/pinnedLookup'
 import { TestResponseMessages } from '../TestResponseMessages'
-import * as fs from 'fs'
-import path from 'path'
 import moment from 'moment'
 import { v4 as uuidv4 } from 'uuid'
-import * as xml2js from 'xml2js'
 import { DOMParser } from '@xmldom/xmldom'
 import DbClientFactory from '../../db/DbClientFactory'
 import { lookupDestinationVersion } from '../../utils/lookupDestinationVersion'
@@ -26,7 +25,6 @@ function escapeXml(unsafe: string): string {
   })
 }
 const randomUUID = uuidv4()
-let hl7Message: string
 const CONNECTION_TEST_TIMEOUT = process.env.CONNECTION_TEST_TIMEOUT
   ? parseInt(process.env.CONNECTION_TEST_TIMEOUT, 10)
   : 5000
@@ -153,15 +151,8 @@ RCP|I|10^RD&amp;Records&amp;HL70126`
          </soap:Envelope>`
 
     const httpsAgentOptions = {
-      cert: fs.readFileSync(
-        path.resolve(this.connectionTestRequest.certPath),
-        `utf-8`
-      ),
-      key: fs.readFileSync(
-        path.resolve(this.connectionTestRequest.keyPath),
-        'utf-8'
-      ),
-      passphrase: this.connectionTestRequest.passphrase,
+      // Only for a target the guard and the allowlist approved.
+      ...clientCertificateOptions(this.connectionTestRequest),
       rejectUnauthorized: false,
       keepAlive: true,
     }
@@ -213,7 +204,7 @@ RCP|I|10^RD&amp;Records&amp;HL70126`
                 {
                   ...hl7QueryTestResult,
                   detail: `No message received for facility ${destination?.facilityId}`,
-                  message: `${data}`,
+                  message: describeErrorResponse(res.statusCode, data), // not the body (IGDD-4087)
                   status: TestStatus.FAIL,
                 },
               ])
@@ -232,7 +223,7 @@ RCP|I|10^RD&amp;Records&amp;HL70126`
                   resolve([
                     {
                       ...hl7QueryTestResult,
-                      detail: hl7Message,
+                      detail: null,
                       message: TestResponseMessages.HL7MESSAGE_CANNOT_PARSE,
                       status: TestStatus.FAIL,
                     },
@@ -265,27 +256,16 @@ RCP|I|10^RD&amp;Records&amp;HL70126`
             data = data + chunk.toString()
           })
           res.on('end', function () {
-            xml2js.parseString(data, (_err, result) => {
-              if (!_err && result) {
-                resolve([
-                  {
-                    ...hl7QueryTestResult,
-                    detail: `${new xml2js.Builder().buildObject(result)}`,
-                    message: `Server responded with HTTP status code ${res.statusCode}.`,
-                    status: TestStatus.FAIL,
-                  },
-                ])
-              } else {
-                resolve([
-                  {
-                    ...hl7QueryTestResult,
-                    detail: data || 'No data received',
-                    message: `Server responded with HTTP status code ${res.statusCode}. Error parsing the XML: ${_err?.message}.`,
-                    status: TestStatus.FAIL,
-                  },
-                ])
-              }
-            })
+            // The status, the body size and a short SOAP fault reason only;
+            // the body itself is remote content (IGDD-4087).
+            resolve([
+              {
+                ...hl7QueryTestResult,
+                detail: describeErrorResponse(res.statusCode, data),
+                message: `Server responded with HTTP status code ${res.statusCode}.`,
+                status: TestStatus.FAIL,
+              },
+            ])
           })
         }
       })

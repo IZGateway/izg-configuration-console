@@ -36,17 +36,18 @@ jest.mock('../../../../lib/connectiontests', () => ({
 const mockFetchDestinationChangeRequestByDestIdAndDestType = jest.fn()
 const mockFetchDestinationPassword = jest.fn()
 const mockFetchChangeRequestPassword = jest.fn()
+const mockFetchDestination = jest.fn()
 jest.mock('../../../../lib/db/DbClientFactory', () => ({
   __esModule: true,
   default: {
     getDbClient: jest.fn().mockResolvedValue({
-      fetchDestinationChangeRequestByDestIdAndDestType: (
-        ...args: unknown[]
-      ) => mockFetchDestinationChangeRequestByDestIdAndDestType(...args),
+      fetchDestinationChangeRequestByDestIdAndDestType: (...args: unknown[]) =>
+        mockFetchDestinationChangeRequestByDestIdAndDestType(...args),
       fetchDestinationPassword: (...args: unknown[]) =>
         mockFetchDestinationPassword(...args),
       fetchChangeRequestPassword: (...args: unknown[]) =>
         mockFetchChangeRequestPassword(...args),
+      fetchDestination: (...args: unknown[]) => mockFetchDestination(...args),
     }),
   },
 }))
@@ -92,6 +93,7 @@ describe('POST /api/tests/connectiontest/{destTypeId}/{destId}', () => {
       connectionTestResult: { testResults: [] },
     })
     mockFetchDestinationPassword.mockResolvedValue('stored-password')
+    mockFetchDestination.mockResolvedValue({ destUri: 'https://example.org' })
   })
 
   it('tests configured/live settings for a view-tier role (no values in the body)', async () => {
@@ -117,7 +119,9 @@ describe('POST /api/tests/connectiontest/{destTypeId}/{destId}', () => {
 
     await loadHandler()(req, res)
 
-    expect(mockFetchDestinationChangeRequestByDestIdAndDestType).not.toHaveBeenCalled()
+    expect(
+      mockFetchDestinationChangeRequestByDestIdAndDestType
+    ).not.toHaveBeenCalled()
     expect(mockConnectionTest).not.toHaveBeenCalled()
     expect(res.status).toHaveBeenCalledWith(403)
   })
@@ -125,7 +129,9 @@ describe('POST /api/tests/connectiontest/{destTypeId}/{destId}', () => {
   it('answers 404 and tests nothing when the destination has no change request', async () => {
     signIn(['IZG Support'])
     mockFetchDestinationChangeRequestByDestIdAndDestType.mockResolvedValue(null)
-    const { req, res } = buildReqRes('1', 'rbac-probe-nonexistent', { configuration: 'deploy' })
+    const { req, res } = buildReqRes('1', 'rbac-probe-nonexistent', {
+      configuration: 'deploy',
+    })
 
     await loadHandler()(req, res)
 
@@ -195,5 +201,67 @@ describe('POST /api/tests/connectiontest/{destTypeId}/{destId}', () => {
 
     expect(mockConnectionTest).not.toHaveBeenCalled()
     expect(res.status).toHaveBeenCalledWith(403)
+  })
+
+  describe('IGDD-4087: draft test target', () => {
+    const draft = (overrides: Record<string, unknown> = {}) => ({
+      values: {
+        destinationType: { type: 'PROD' },
+        jurisdiction: { description: 'Arizona' },
+        destUri: 'https://example.org',
+        newPassword: 'x',
+        confirmPassword: 'x',
+        ...overrides,
+      },
+    })
+
+    it("tests as the slug's destination, not a destId from the body", async () => {
+      signIn(['IZG Operations'])
+      const { req, res } = buildReqRes('1', 'az', draft({ destId: 'reject' }))
+
+      await loadHandler()(req, res)
+
+      const [tested] = mockConnectionTest.mock.calls[0]
+      expect(tested.destId).toBe('az')
+    })
+
+    it('presents the client certificate when the draft URL is the stored URL', async () => {
+      signIn(['IZG Operations'])
+      const { req, res } = buildReqRes('1', 'az', draft())
+
+      await loadHandler()(req, res)
+
+      expect(mockFetchDestination).toHaveBeenCalledWith('az', 1)
+      expect(mockConnectionTest.mock.calls[0][2]).toEqual({
+        presentClientCertificate: true,
+      })
+    })
+
+    it('withholds the client certificate when the draft URL was changed', async () => {
+      signIn(['IZG Operations'])
+      const { req, res } = buildReqRes(
+        '1',
+        'az',
+        draft({ destUri: 'https://typed.example.gov/dev' })
+      )
+
+      await loadHandler()(req, res)
+
+      expect(mockConnectionTest.mock.calls[0][2]).toEqual({
+        presentClientCertificate: false,
+      })
+    })
+
+    it('withholds the client certificate when the stored destination cannot be read', async () => {
+      signIn(['IZG Operations'])
+      mockFetchDestination.mockRejectedValue(new Error('not found'))
+      const { req, res } = buildReqRes('1', 'az', draft())
+
+      await loadHandler()(req, res)
+
+      expect(mockConnectionTest.mock.calls[0][2]).toEqual({
+        presentClientCertificate: false,
+      })
+    })
   })
 })

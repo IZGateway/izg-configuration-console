@@ -92,7 +92,7 @@ All decisions below are proposed and await review. Each is numbered so it can be
 - `src/lib/security/assertSafeDestinationUri.ts` wraps both for a raw URI and a destination type ID. It resolves a relative URI against the configured Hub endpoint.
 - Call sites: `src/lib/connectiontests/index.ts` (connection tests), `src/pages/api/destinationuri/validate.ts`, and `src/pages/api/changerequest/index.ts` (only when the URL changed). `src/pages/api/changerequest/deploy/[...slug].ts` does not call the guard today.
 - `changerequest/index.ts` already separates a draft save (`isDraft`, no Jira ticket) from a submission (creates the ticket). The guard runs for both today, ahead of the method branches.
-- Connection tests follow no HTTP redirects in `src/lib/connectiontests/`, so there is no redirect path to guard today.
+- Correction (2026-12-28): the WSDL step followed HTTP redirects (`impl/WSDL.ts` used `follow-redirects`), and a redirect target was not re-checked by the guard. The incident analysis shows this was used to reach internal addresses. D16 closes it in this change.
 - `@aws-sdk/client-dynamodb` and `@aws-sdk/client-secrets-manager` are dependencies. The Systems Manager client is not.
 
 ## Decisions
@@ -156,7 +156,7 @@ A destination URI that starts with `/` resolves to the configured Hub host (`res
 A small closed set of destinations are test fixtures, identified by destination ID, never by jurisdiction (anyone who can edit a destination can change its jurisdiction). They are listed as pins:
 
 - `hub`: the host must equal the `url-rule/hub` value, the Hub name of this environment only. Each environment's store holds its own single value, so a Production console never allows a Development name and the reverse. The path must match the path list.
-- `exact:localhost`: loopback, any port, path limited to the path list. On the console, loopback is the console's own container, so a pin to it is restricted to named fixture IDs. It is never a global rule.
+- `exact:localhost`: loopback on port 443 only, path limited to the path list. `exact:localhost:<port>` names one other port instead (review, 2026-12-30: any port reached every service in the container). On the console, loopback is the console's own container, so a pin to it is restricted to named fixture IDs. It is never a global rule.
 - `exact:192.0.2.0`: the documentation-range address. Nothing listens on it, which reproduces an unreachable host.
 - Hosts under `.invalid` can never resolve, so they are allowed for any destination and need no pin.
 
@@ -212,6 +212,17 @@ A draft with a refused URL stays a draft. The user is warned at save and told ag
 2. Grant the console task role read access to its prefix, and set the one environment variable in the same task definition revision that deploys the code.
 3. Dev first, with a sample of destinations tested afterwards (a listed host passes and an unlisted host is refused with the message). Then Test and Mock, then Staging, Onboarding and Production through APHL.
 4. There is no dry-run mode, so Dev is the rehearsal. Existing live destinations are not affected until someone tests, edits or deploys them.
+
+### D16. No redirects, no response bodies, certificate only to approved targets (new, 2026-12-28)
+
+From the incident analysis comment on IGDD-4087:
+
+- **Redirects:** no connection-test step follows a redirect. The WSDL step uses Node's `https` (as every other step already did), and a 3xx is reported as a WARNING without echoing the `Location` value, like any other WSDL that cannot be read, so the later steps still run against the approved URL. The direct `follow-redirects` dependency is removed. It stays in the lockfile only as a dependency of `axios`, which the connection tests do not use.
+- **Response bodies:** a result no longer carries the target's response body. Steps report the HTTP status and the body size, plus at most a SOAP fault reason, read only from `Envelope/Body/Fault` (`faultstring`, or `Reason/Text` in SOAP 1.2) and bounded to one printable line of 200 characters (`src/lib/connectiontests/remoteContent.ts`). The CONNECTIVITY echoback is not shown: the result says whether it carried the expected phrase, and its length otherwise.
+- **Client certificate:** the TLS, WSDL, CONNECTIVITY and QBP steps get the certificate and key only from `clientCertificateOptions`, which returns them only when `connectionTest()` has set `clientCertificateApproved` after the guard and the allowlist passed. A pinned loopback or documentation-address fixture gets none, and neither does a draft test whose URL differs from the URL stored for the destination: a host the caller typed never receives the certificate, even when the allowlist approves it. A draft test also runs as the destination in the route (its slug), so a `destId` in the body cannot select another destination's pin.
+- **Host-naming relative URIs:** a raw URI that starts with `//` or contains a backslash is refused, and a relative URI counts as a Hub path only when it resolves to the Hub host, so `//other.example/...` cannot skip the domain check.
+
+Making the test use the stored destination address instead of a caller-supplied one stays in IGDD-4137.
 
 ## Risks
 

@@ -226,13 +226,19 @@ The system SHALL NOT apply the domain allowlist to a destination URI that is a r
 
 ### Requirement: Fixture destinations
 
-The system SHALL support test fixture destinations, identified only by destination ID through a pin, never by jurisdiction. A pin value `exact:localhost` SHALL allow the host `localhost` on any port, and `exact:192.0.2.0` SHALL allow that address. For these two literals only, the approved-TLD and public-address rules of the existing guard SHALL NOT apply, and only for the pinned destination. For `localhost` the path MUST match the path list. No other pin value skips those rules, and neither literal is accepted in the global list.
+The system SHALL support test fixture destinations, identified only by destination ID through a pin, never by jurisdiction. A pin value `exact:localhost` SHALL allow the host `localhost` on port 443 only, and `exact:localhost:<port>` on that port only, and `exact:192.0.2.0` SHALL allow that address. For these two literals only, the approved-TLD and public-address rules of the existing guard SHALL NOT apply, and only for the pinned destination. For `localhost` the path MUST match the path list. No other pin value skips those rules, and neither literal is accepted in the global list.
 
 #### Scenario: Pinned loopback fixture
 
 - **GIVEN** the pin `f1=exact:localhost` and the default path list
-- **WHEN** destination `f1` has the URI `https://localhost:12345/dev/service`
+- **WHEN** destination `f1` has the URI `https://localhost/dev/service`
 - **THEN** the URL passes the allowlist check
+
+#### Scenario: Loopback on another port
+
+- **GIVEN** the pin `f1=exact:localhost`
+- **WHEN** destination `f1` has the URI `https://localhost:3000/dev/service`
+- **THEN** the URL is rejected
 
 #### Scenario: Loopback on a destination without the pin
 
@@ -387,6 +393,43 @@ The system SHALL apply the allowlist to connection tests (including a test run o
 - **GIVEN** a stored change request whose destination URL equals the destination's live URL
 - **WHEN** the change request is deployed
 - **THEN** the allowlist check is not run for the URL
+
+### Requirement: Connection tests do not follow redirects
+
+The system SHALL NOT follow an HTTP redirect in any connection-test step. A redirect response SHALL be reported as a warning for the step, and its `Location` value SHALL NOT be reported.
+
+#### Scenario: Allowed host redirects to an internal address
+
+- **GIVEN** a destination on an allowed host
+- **WHEN** the host answers a test request with a redirect to the instance metadata address or another internal address
+- **THEN** the step does not pass
+- **AND** no request is made to the redirect target
+
+### Requirement: Connection test results do not carry response bodies
+
+The system SHALL NOT return the target's response body in a connection test result. A result MAY report the HTTP status, the body size and a SOAP fault reason read only from the SOAP envelope's Body/Fault and bounded to one line of at most 200 printable characters. Remote text such as the connectivity echoback SHALL NOT be returned.
+
+#### Scenario: Error response with a body
+
+- **WHEN** a target answers a test request with an error response and a body
+- **THEN** the result reports the status and the body size or fault reason
+- **AND** the body itself is not in the result
+
+### Requirement: Client certificate only for approved targets
+
+The system SHALL present the console's client certificate in a connection test only to a target that the destination URL guard and the allowlist approved for that test, and never to a pinned loopback or documentation-address fixture. A draft test whose URL differs from the URL stored for the destination SHALL NOT present the certificate.
+
+#### Scenario: Unapproved target
+
+- **WHEN** a test step runs for a target that was not approved
+- **THEN** no client certificate is presented
+
+#### Scenario: Draft test of a changed URL
+
+- **GIVEN** a destination whose stored URL is on an allowed host
+- **WHEN** a user runs a draft test with a different URL on an allowed host
+- **THEN** the test runs
+- **AND** no client certificate is presented
 
 ### Requirement: Refusal message
 

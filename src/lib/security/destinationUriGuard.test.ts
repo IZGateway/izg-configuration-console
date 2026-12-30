@@ -7,6 +7,7 @@ import {
   isBlockedAddress,
   UnsafeDestinationUriError,
 } from './destinationUriGuard'
+import { setRulesReaderForTests } from './destinationAllowlist'
 
 jest.mock('dns', () => {
   const resolve4 = jest.fn()
@@ -24,6 +25,34 @@ jest.mock('dns', () => {
 })
 
 const dnsMock = require('dns')
+
+// The destination allowlist (IGDD-4087) runs inside the guard. These suites
+// test the other rules, so the fake store allows every host they expect to pass.
+const ALLOWLIST_PREFIX = '/example/console/test'
+let allowlistStore: Record<string, string> = {}
+const allowlistReads: string[][] = []
+beforeAll(() => {
+  process.env.CONFIG_PARAMETER_PREFIX = ALLOWLIST_PREFIX
+  setRulesReaderForTests(async (names) => {
+    allowlistReads.push(names)
+    const values: Record<string, string> = {}
+    for (const name of names) {
+      const key = name.slice(ALLOWLIST_PREFIX.length + 1)
+      if (key in allowlistStore) values[name] = allowlistStore[key]
+    }
+    return values
+  })
+})
+beforeEach(() => {
+  allowlistStore = { 'url-rule/global': GLOBAL_RULES }
+  allowlistReads.length = 0
+})
+afterAll(() => {
+  setRulesReaderForTests()
+  delete process.env.CONFIG_PARAMETER_PREFIX
+})
+const GLOBAL_RULES =
+  '*.gov,example.com,immunization.health,a.us,x.pr,y.gu,evil.com,rebind.com'
 
 const expectRejected = async (url: string) => {
   await expect(assertSafeDestinationUrl(new URL(url))).rejects.toBeInstanceOf(
@@ -51,12 +80,15 @@ describe('isBlockedAddress', () => {
     expect(isBlockedAddress(ip)).toBe(true)
   })
 
-  it.each(['8.8.8.8', '1.1.1.1', '172.32.0.1', '9.255.255.255', '2606:4700::1'])(
-    'allows %s',
-    (ip) => {
-      expect(isBlockedAddress(ip)).toBe(false)
-    }
-  )
+  it.each([
+    '8.8.8.8',
+    '1.1.1.1',
+    '172.32.0.1',
+    '9.255.255.255',
+    '2606:4700::1',
+  ])('allows %s', (ip) => {
+    expect(isBlockedAddress(ip)).toBe(false)
+  })
 
   it('fails closed for non-IP input', () => {
     expect(isBlockedAddress('not-an-ip')).toBe(true)
@@ -123,9 +155,7 @@ describe('assertSafeDestinationUrl', () => {
     'https://x.pr/',
     'https://y.gu/',
   ])('allows the approved destination %s', async (url) => {
-    await expect(
-      assertSafeDestinationUrl(new URL(url))
-    ).resolves.toBeUndefined()
+    await expect(assertSafeDestinationUrl(new URL(url))).resolves.toEqual({})
   })
 
   it('rejects http even though the raw check runs first', async () => {
@@ -143,9 +173,7 @@ describe('assertSafeDestinationUrl', () => {
   it.each(['https://example.com:8443/hub', 'https://example.com:22/'])(
     'allows any port on a public host: %s',
     async (url) => {
-      await expect(
-        assertSafeDestinationUrl(new URL(url))
-      ).resolves.toBeUndefined()
+      await expect(assertSafeDestinationUrl(new URL(url))).resolves.toEqual({})
     }
   )
 
@@ -184,6 +212,6 @@ describe('assertSafeDestinationUrl', () => {
     dnsMock.__resolve4.mockRejectedValue(new Error('ENOTFOUND'))
     await expect(
       assertSafeDestinationUrl(new URL('https://nope.example.com/'))
-    ).resolves.toBeUndefined()
+    ).resolves.toEqual({})
   })
 })

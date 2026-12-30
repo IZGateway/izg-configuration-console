@@ -62,7 +62,7 @@ The watches are not created by the console and not by CI. An administrator of th
 - **Placeholders.** The log index pattern and the email account name differ per environment and this repository is public, so both are placeholders in the requests below:
   - `<LOG_INDEX_PATTERN>`: the index (or data stream) pattern the console's logs are shipped to.
   - `<EMAIL_ACCOUNT>`: the name of an email account configured in the cluster's `elasticsearch.yml` (`xpack.notification.email.account.*`). Watcher cannot send email until one is configured, and the account must be allowed to send to support@izgateway.org.
-- **Delivery path.** Both watches send to support@izgateway.org. Confirm with the monitoring owners that this is the approved path (or substitute another approved connection) before relying on it.
+- **Delivery path.** All watches send to support@izgateway.org. Confirm with the monitoring owners that this is the approved path (or substitute another approved connection) before relying on it.
 - **Plain text.** Email bodies are plain text, so a hostile value in a logged field is never rendered as markup. Subjects carry only the event's subtype or reason and the document `_id`, both set by the console, never a value from the request.
 - **One email per event.** Each watch sends one email for every matching event. It does not aggregate or debounce. Deduplication, debouncing, and routing are done by Elasticsearch or the help desk system (JSM).
 - **Window.** Each watch runs every minute and looks back 70 seconds, so an event that arrives a few seconds late is still inside the next run's window. An event near a window edge can be emailed twice; JSM is expected to deduplicate.
@@ -120,7 +120,7 @@ The email body names the event's key fields and points to the document `_id` in 
 
 ## Watch 2: refused deploy
 
-**Event matched:** `eventType: DeployRefused`, logged at error level when the deploy route refuses to deploy a change request. The `reason` field says why: `no_ticket` (no Jira ticket on the change request), `not_approved` (the ticket is not in the approved status), `ticket_not_found` (Jira has no such ticket), or `change_request_not_found` (no such change request, which can be someone probing the route).
+**Event matched:** `eventType: DeployRefused`, logged at error level when the deploy route refuses to deploy a change request. The `reason` field says why: `no_ticket` (no Jira ticket on the change request), `not_approved` (the ticket is not in the approved status), `ticket_not_found` (Jira has no such ticket), `change_request_not_found` (no such change request, which can be someone probing the route), or `destination_not_permitted` (the URL the change request would deploy is refused by the destination allowlist; a `DestinationAllowlistViolation` event is logged with it).
 
 **Not matched:** `eventType: DeployUnconfirmed`. That event is a warning, logged when the approval status could not be read from Jira. It means the deploy was refused because approval could not be confirmed, which is a Jira or credential problem rather than a bypass attempt.
 
@@ -168,6 +168,54 @@ PUT _watcher/watch/cc-deploy-refused
 
 The subject names the kind of event and its reason so JSM can route on it, for example treating `change_request_not_found` differently from `no_ticket`.
 
+## Watch 3: destination allowlist violation
+
+**Event matched:** `eventType: DestinationAllowlistViolation`, logged at warn level whenever the destination allowlist refuses a URL (IGDD-4087). `operation` says where (`connection_test`, `validate`, `change_request`, `deploy`) and `reason` says why: `not_allowed` (the host is not on the allowlist), `rules_unavailable` (the parameter store could not be read, or `CONFIG_PARAMETER_PREFIX` is not set), or `rules_malformed` (a value read for the check is malformed; `detail` names the key and entry). `warnedOnly` is `true` for a draft save, where the URL was stored with a warning rather than refused.
+
+This is the first place an attempt to use an unapproved endpoint is seen, so every event is emailed. A `not_allowed` event from a legitimate user usually means a rule is missing; Development adjusts the rules from these alerts.
+
+```json
+PUT _watcher/watch/cc-destination-allowlist-violation
+{
+  "metadata": { "email_to": "support@izgateway.org" },
+  "trigger": { "schedule": { "interval": "1m" } },
+  "input": {
+    "search": {
+      "request": {
+        "indices": ["<LOG_INDEX_PATTERN>"],
+        "body": {
+          "size": 100,
+          "sort": [{ "@timestamp": "asc" }],
+          "query": {
+            "bool": {
+              "filter": [
+                { "match_phrase": { "eventType": "DestinationAllowlistViolation" } },
+                { "range": { "@timestamp": { "gte": "now-70s" } } }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "condition": { "compare": { "ctx.payload.hits.total": { "gt": 0 } } },
+  "actions": {
+    "email_each_event": {
+      "foreach": "ctx.payload.hits.hits",
+      "max_iterations": 100,
+      "email": {
+        "account": "<EMAIL_ACCOUNT>",
+        "to": "{{ctx.metadata.email_to}}",
+        "subject": "Destination allowlist: {{ctx.payload._source.reason}} on {{ctx.payload._source.operation}} ({{ctx.payload._id}})",
+        "body": {
+          "text": "The Configuration Console refused a destination URL.\n\nReason: {{ctx.payload._source.reason}}\nOperation: {{ctx.payload._source.operation}}\nWarned only (draft save): {{ctx.payload._source.warnedOnly}}\nTime: {{ctx.payload._source.@timestamp}}\nDestination: {{ctx.payload._source.destId}}\nHostname: {{ctx.payload._source.hostname}}\nUser: {{ctx.payload._source.userId}}\n\nThe full event is in the logs under document id {{ctx.payload._id}}."
+        }
+      }
+    }
+  }
+}
+```
+
 ## Testing a watch
 
 Run the watch against recent data without sending mail by simulating its actions:
@@ -181,18 +229,19 @@ POST _watcher/watch/cc-invalid-session/_execute
 }
 ```
 
-The response shows the search hits and the email each action would have sent. Use `cc-deploy-refused` in place of `cc-invalid-session` for the second watch. To see a real email, set `"action_modes": { "_all": "force_execute" }`; that sends one email per matching event in the last 70 seconds, so run it against a quiet window or with a test address in `metadata.email_to`.
+The response shows the search hits and the email each action would have sent. Use `cc-deploy-refused` or `cc-destination-allowlist-violation` in place of `cc-invalid-session` for the other watches. To see a real email, set `"action_modes": { "_all": "force_execute" }`; that sends one email per matching event in the last 70 seconds, so run it against a quiet window or with a test address in `metadata.email_to`.
 
-To produce a real event on a development environment, request an API route with a correctly signed session cookie that the server did not create (for the first watch), or call the deploy route for a change request that has no Jira ticket (for the second), then wait up to two minutes.
+To produce a real event on a development environment, request an API route with a correctly signed session cookie that the server did not create (for the first watch), call the deploy route for a change request that has no Jira ticket (for the second), or run a connection test on a draft whose URL is on an unlisted host (for the third), then wait up to two minutes.
 
 ## Event fields
 
-Both events are written by the console with a stable set of fields. A field that does not apply is an explicit `null`, never omitted. The `url` field is an ECS object (`url.path`, and `url.query` when there is one), because a plain string `url` is rejected by the Elastic index.
+These events are written by the console with a stable set of fields. A field that does not apply is an explicit `null`, never omitted. The `url` field is an ECS object (`url.path`, and `url.query` when there is one), because a plain string `url` is rejected by the Elastic index.
 
 | Event | Fields |
 |---|---|
 | `InvalidSession` | `subtype`, `failedChecks`, `url`, `method`, `deniedAt` (`api` or `page`), `sourceIp`, `forwardedFor`, `userAgent`, `boundKey` (`present` or `absent`), `serverStartedAt`, `claimedSession` (name, email, sub, sessionId, jti, authTime, `truncated`) |
 | `DeployRefused` | `reason`, `changeRequestId`, `jiraId`, `jiraStatus`, `destId`, `destinationType`, `user`, `sourceIp`, `forwardedFor`, `userAgent`, `deniedAt` |
 | `DeployUnconfirmed` | the same fields as `DeployRefused` |
+| `DestinationAllowlistViolation` | `event`, `destId`, `hostname` (never the full URL), `userId`, `operation`, `reason`, `detail`, `warnedOnly` |
 
 The raw session cookie or token is never logged.

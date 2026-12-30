@@ -15,6 +15,13 @@ jest.mock('../../../lib/accesshelper', () => ({
   __esModule: true,
   default: jest.fn(),
 }))
+jest.mock('dns', () => {
+  class Resolver {
+    resolve4 = jest.fn().mockResolvedValue(['93.184.216.34'])
+    resolve6 = jest.fn().mockResolvedValue([])
+  }
+  return { promises: { Resolver } }
+})
 jest.mock('../../../lib/utils/izghubdbrefresh', () => ({
   refreshHubForEnvironment: jest.fn().mockResolvedValue({}),
 }))
@@ -45,6 +52,9 @@ const mockFetchDestinationPassword = jest.fn()
 const mockUpdateDestination = jest.fn()
 const mockCreateAudit = jest.fn()
 const mockDeleteChangeRequest = jest.fn()
+let mockCurrentDestination: { destUri?: string } | null = {
+  destUri: 'https://iis.example/soap',
+}
 jest.mock('../../../lib/db/DbClientFactory', () => ({
   __esModule: true,
   default: {
@@ -55,7 +65,9 @@ jest.mock('../../../lib/db/DbClientFactory', () => ({
         mockFetchChangeRequestPassword(...args),
       fetchDestinationPassword: (...args: unknown[]) =>
         mockFetchDestinationPassword(...args),
-      fetchDestination: jest.fn().mockResolvedValue(null),
+      // The live destination. Its destUri decides whether deploy re-checks
+      // the change request's URL against the allowlist (IGDD-4087).
+      fetchDestination: async () => mockCurrentDestination,
       updateDestination: (...args: unknown[]) => mockUpdateDestination(...args),
       createDestinationChangeRequestDeploymentAudit: (...args: unknown[]) =>
         mockCreateAudit(...args),
@@ -70,6 +82,7 @@ import { refreshHubForEnvironment } from '../../../lib/utils/izghubdbrefresh'
 import { getToken } from 'next-auth/jwt'
 import hasAccessToDestId from '../../../lib/accesshelper'
 import handler from '../../../pages/api/changerequest/deploy/[...slug]'
+import { setRulesReaderForTests } from '../../../lib/security/destinationAllowlist'
 
 const buildReqRes = (method = 'POST') => {
   const req: any = {
@@ -350,4 +363,106 @@ describe('POST /api/changerequest/deploy approval check (IGDD-4081)', () => {
       nothingChanged()
     }
   )
+})
+
+describe('POST /api/changerequest/deploy destination allowlist (IGDD-4087)', () => {
+  const PREFIX = '/example/console/test'
+  let readCalls = 0
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    readCalls = 0
+    process.env.CONFIG_PARAMETER_PREFIX = PREFIX
+    setRulesReaderForTests(async () => {
+      readCalls += 1
+      return { [`${PREFIX}/url-rule/global`]: '*.gov,listed.example.org' }
+    })
+    ;(getServerSession as jest.Mock).mockResolvedValue({
+      user: {
+        name: 'Deployer',
+        email: 'deployer@example.com',
+        roles: ['IZG Operations'],
+      },
+    })
+    ;(getToken as jest.Mock).mockResolvedValue({ sub: 'user-sub' })
+    ;(hasAccessToDestId as jest.Mock).mockReturnValue(true)
+    mockReadStatus.mockResolvedValue({ kind: 'ok', statusName: 'Approved' })
+    mockFetchDestinationPassword.mockResolvedValue('current-password')
+    mockUpdateDestination.mockResolvedValue({})
+    mockCreateAudit.mockResolvedValue({})
+    mockDeleteChangeRequest.mockResolvedValue({})
+    mockCurrentDestination = { destUri: 'https://live.example.gov/soap' }
+  })
+
+  afterAll(() => {
+    setRulesReaderForTests()
+    delete process.env.CONFIG_PARAMETER_PREFIX
+    mockCurrentDestination = { destUri: 'https://iis.example/soap' }
+  })
+
+  const changeTo = (destUri: string) => ({
+    ...passwordChange(),
+    isPasswordDifferent: false,
+    requested: { destUri, username: 'user1' },
+  })
+
+  it('refuses a changed URL on an unlisted host with the support text and writes nothing', async () => {
+    mockFetchDestinationChangeRequestById.mockResolvedValue(
+      changeTo('https://capture.example.com/soap')
+    )
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'destination_not_permitted',
+      message:
+        'This URL (https://capture.example.com/soap) is not permitted. Contact IZ Gateway support for approval.',
+    })
+    expect(mockUpdateDestination).not.toHaveBeenCalled()
+    expect(mockCreateAudit).not.toHaveBeenCalled()
+    expect(mockDeleteChangeRequest).not.toHaveBeenCalled()
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      'Deploy refused: destination_not_permitted',
+      expect.objectContaining({ eventType: 'DeployRefused' })
+    )
+    expect(mockLoggerWarn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        event: 'DestinationAllowlistViolation',
+        operation: 'deploy',
+        hostname: 'capture.example.com',
+      })
+    )
+  })
+
+  it('deploys a changed URL on a listed host', async () => {
+    mockFetchDestinationChangeRequestById.mockResolvedValue(
+      changeTo('https://www.listed.example.org/soap')
+    )
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+
+    expect(mockUpdateDestination).toHaveBeenCalledWith(
+      expect.objectContaining({
+        destUri: 'https://www.listed.example.org/soap',
+      })
+    )
+    expect(res.status).toHaveBeenCalledWith(200)
+  })
+
+  it('does not re-check a URL equal to the live one', async () => {
+    mockCurrentDestination = { destUri: 'https://capture.example.com/soap' }
+    mockFetchDestinationChangeRequestById.mockResolvedValue(
+      changeTo('https://capture.example.com/soap')
+    )
+    const { req, res } = buildReqRes()
+    await handler(req, res)
+    await flush()
+
+    expect(readCalls).toBe(0)
+    expect(mockUpdateDestination).toHaveBeenCalled()
+  })
 })
