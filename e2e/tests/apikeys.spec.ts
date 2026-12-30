@@ -10,9 +10,10 @@ import {
 // Use Types filter, the use-type search match, the column chooser and the card
 // layout.
 //
-// The page is gated by FEATURE_API_KEY_MANAGEMENT_ENABLED. Where the flag is
-// off, the page redirects and every test here fails on the beforeAll guard with
-// a message that names the flag rather than a selector timeout.
+// The page is gated by FEATURE_API_KEY_MANAGEMENT_ENABLED. When the run sets it
+// to anything but 'true', requireApiKeyAdmin skips this file. When the run says
+// 'true' but the console has the flag off, the beforeAll sign-in fails with a
+// message that names the flag rather than a selector timeout.
 //
 // These tests run against a shared dev environment whose data changes without
 // notice. None of them looks for a row of a given shape. Each one reads what is

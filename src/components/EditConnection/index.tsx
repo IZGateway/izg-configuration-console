@@ -910,10 +910,12 @@ const EditConnection = (props: editConnectionProps) => {
           <Typography
             align="center"
             variant="h1"
-            fontWeight={700}
-            fontSize="32px"
             id="add-connecton"
-            paddingBottom={2}
+            sx={{
+              fontWeight: 700,
+              fontSize: '32px',
+              paddingBottom: 2,
+            }}
           >
             Create Change Request
           </Typography>
@@ -1081,12 +1083,19 @@ const EditConnection = (props: editConnectionProps) => {
             gutterBottom
             align="center"
             variant="body1"
-            paddingTop={2}
+            sx={{
+              paddingTop: 2,
+            }}
           >
             Use the stepper to edit & manage sections of your connection
           </Typography>
         </Box>
-        <Box mt={4} mb={4}>
+        <Box
+          sx={{
+            mt: 4,
+            mb: 4,
+          }}
+        >
           <StepperComponent activeStep={activeStep} steps={steps} />
         </Box>
 

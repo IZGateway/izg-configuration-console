@@ -353,14 +353,16 @@ const DestinationCards = ({
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           data-testid="destination-filter"
-          inputProps={{ 'aria-label': 'Filter destinations' }}
           inputRef={inputRef}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon color="action" />
-              </InputAdornment>
-            ),
+          slotProps={{
+            htmlInput: { 'aria-label': 'Filter destinations' },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon color="action" />
+                </InputAdornment>
+              ),
+            },
           }}
           sx={{
             '& .MuiOutlinedInput-root': {

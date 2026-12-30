@@ -169,13 +169,23 @@ const OrganizationCertificateSelector: React.FC<
           >
             {isLoadingOrganizations ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   Loading organizations...
                 </Typography>
               </MenuItem>
             ) : organizations.length === 0 ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   No organizations available
                 </Typography>
               </MenuItem>
@@ -230,13 +240,23 @@ const OrganizationCertificateSelector: React.FC<
           >
             {!selectedOrganization ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   Select an organization first
                 </Typography>
               </MenuItem>
             ) : selectedOrganization.principalNames.length === 0 ? (
               <MenuItem disabled>
-                <Typography variant="body2" color="text.secondary">
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   No principals available for this organization
                 </Typography>
               </MenuItem>

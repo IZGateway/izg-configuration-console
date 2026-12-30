@@ -185,19 +185,20 @@ const DestinationDetailsView = ({ destinations }: Props) => {
                   {...params}
                   placeholder="Search IIS destinations"
                   sx={pillSx}
-                  // MUI v5 props (this repo's declared version): inputProps is the
-                  // <input>, InputProps the outlined wrapper.
-                  inputProps={{
-                    ...params.inputProps,
-                    'aria-label': 'Destination',
-                  }}
-                  InputProps={{
-                    ...params.InputProps,
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon color="action" />
-                      </InputAdornment>
-                    ),
+                  slotProps={{
+                    ...params.slotProps,
+                    htmlInput: {
+                      ...params.slotProps.htmlInput,
+                      'aria-label': 'Destination',
+                    },
+                    input: {
+                      ...params.slotProps.input,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SearchIcon color="action" />
+                        </InputAdornment>
+                      ),
+                    },
                   }}
                 />
               )}

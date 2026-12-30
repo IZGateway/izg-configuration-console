@@ -31,12 +31,14 @@ const PageHeader = ({ title, subtitle, id, actions, sx }: PageHeaderProps) => {
       ]}
     >
       <Box
-        display="flex"
-        flexDirection={{ xs: 'column', md: 'row' }}
-        gap={{ xs: 2, md: 4 }}
-        alignItems={{ xs: 'flex-start', md: 'center' }}
-        justifyContent="space-between"
-        sx={{ padding: 2 }}
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', md: 'row' },
+          gap: { xs: 2, md: 4 },
+          alignItems: { xs: 'flex-start', md: 'center' },
+          justifyContent: 'space-between',
+          padding: 2,
+        }}
       >
         <Box>
           <Typography

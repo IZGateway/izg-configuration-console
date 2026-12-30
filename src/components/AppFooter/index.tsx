@@ -3,7 +3,6 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Box, Container, Paper, Typography } from '@mui/material'
 import pack from '../../../package.json'
-import palette from '../../styles/theme/palette'
 import CDCLogo from '../../public/United_States_Centers_for_Disease_Control_and_Prevention_logo 1.svg'
 
 // Rendered once by Layout, after the page content and inside the same column,
@@ -14,8 +13,6 @@ const AppFooter = () => {
       component="footer"
       square
       sx={{
-        // Same grey as the page, but see-through so the background logo shows
-        // behind the footer too.
         bgcolor: 'transparent',
         boxShadow: '0px -4px 8px rgba(0, 0, 0, 0.20)',
       }}
@@ -25,11 +22,11 @@ const AppFooter = () => {
           sx={{
             display: 'flex',
             justifyContent: 'space-between',
-            // One row from md up; stacked below that.
             flexDirection: { xs: 'column', md: 'row' },
             alignItems: 'center',
             gap: 2,
-            py: 1,
+            pt: 1,
+            pb: 1,
             px: { xs: 4, md: 1 },
             textAlign: { xs: 'center', md: 'left' },
           }}
@@ -45,11 +42,10 @@ const AppFooter = () => {
           <Box
             sx={{
               display: 'flex',
-              justifyContent: { xs: 'center', md: 'flex-end' },
+              justifyContent: { xs: 'center', md: 'space-between' },
               alignItems: 'center',
               gap: 1,
-              flexDirection: 'row',
-              flexWrap: { xs: 'wrap', md: 'nowrap' },
+              flexDirection: { xs: 'column', sm: 'row' },
             }}
           >
             <Typography
