@@ -8,7 +8,7 @@ import {
   GridToolbarQuickFilter,
 } from '@mui/x-data-grid'
 import ReportProblemIcon from '@mui/icons-material/ReportProblem'
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import { Box, Typography, Card, Chip, Button, Tooltip } from '@mui/material'
 import palette from '../../styles/theme/palette'
 import router from 'next/router'
@@ -21,6 +21,9 @@ const dataGridCustom = {
       zIndex: 1,
       paddingTop: '1em',
       border: 'none',
+      // v9 paints the grid root white. Keep it transparent so nothing shows
+      // behind the footer; the table body keeps its own white below.
+      backgroundColor: 'transparent',
     },
   '& .MuiDataGrid-main': {
     marginTop: '-8px',
@@ -33,10 +36,9 @@ const dataGridCustom = {
   '& .MuiDataGrid-row:hover': {
     bgcolor: '#00000010',
   },
-  '& .MuiFormControl-root.MuiTextField-root.css-3be3ve-MuiFormControl-root-MuiTextField-root-MuiDataGrid-toolbarQuickFilter':
-    {
-      width: '32vw',
-    },
+  '& .MuiFormControl-root.MuiTextField-root.MuiDataGrid-toolbarQuickFilter': {
+    width: '32vw',
+  },
   '& .MuiDataGrid-columnHeaders': {
     backgroundColor: palette.white,
   },
@@ -47,10 +49,9 @@ const dataGridCustom = {
     border: `1px solid ${palette.border}`,
     marginBottom: '8px',
   },
-  '& svg.MuiSvgIcon-root.MuiSvgIcon-fontSizeSmall.MuiDataGrid-sortIcon.css-ptiqhd-MuiSvgIcon-root':
-    {
-      color: palette.primary,
-    },
+  '& svg.MuiSvgIcon-root.MuiSvgIcon-fontSizeSmall.MuiDataGrid-sortIcon': {
+    color: palette.primary,
+  },
   '& .MuiDataGrid-footerContainer.MuiDataGrid-footerContainer': {
     width: 'auto',
     // MUI draws a 1px top border on the footer; on this rounded pill it showed
@@ -66,10 +67,9 @@ const dataGridCustom = {
   '& .MuiTablePagination-actions': {
     color: palette.primary,
   },
-  '& .MuiTablePagination-selectIcon.MuiSelect-icon.MuiSelect-iconStandard.css-pqjvzy-MuiSvgIcon-root-MuiSelect-icon':
-    {
-      color: palette.primary,
-    },
+  '& .MuiTablePagination-selectIcon.MuiSelect-icon': {
+    color: palette.primary,
+  },
   '& .MuiDataGrid-virtualScroller': {
     overflow: 'hidden',
   },
@@ -136,7 +136,13 @@ const handleGoBack = () => {
 
 const CustomFooter = () => {
   return (
-    <Box display="flex" justifyContent="space-between" alignItems="center">
+    <Box
+      sx={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      }}
+    >
       <Button
         variant="outlined"
         onClick={handleGoBack}
@@ -256,16 +262,21 @@ const TestReportTable = ({
         >
           <Typography
             id="title-table"
-            sx={{ padding: 2, fontSize: '1.75rem', fontWeight: 700 }}
-            flexGrow={1}
-            display="flex"
             align="center"
+            sx={{
+              flexGrow: 1,
+              display: 'flex',
+              padding: 2,
+              fontSize: '1.75rem',
+              fontWeight: 700,
+            }}
           >
             Result For Test Reports ({destinations.length})
           </Typography>
         </Card>
       </Box>
       <DataGrid
+        showToolbar
         sx={dataGridCustom}
         rows={rows}
         columns={columns}

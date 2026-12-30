@@ -104,14 +104,18 @@ const ResetCircuitBreakerDialog = (props: resetCircuitBreakerDialogProps) => {
   return (
     <Container maxWidth="sm">
       <Dialog
-        PaperProps={{
-          style: customPaperStyles,
-        }}
         open={props.open}
-        TransitionComponent={Transition}
         onClose={props.handleClose}
         keepMounted
         aria-describedby="reset-circuit-breaker-dialog-slide-description"
+        slots={{
+          transition: Transition,
+        }}
+        slotProps={{
+          paper: {
+            style: customPaperStyles,
+          },
+        }}
       >
         <DialogTitle sx={{ fontWeight: 'bold' }}>
           {'Reset Circuit Breaker'}
@@ -126,9 +130,8 @@ const ResetCircuitBreakerDialog = (props: resetCircuitBreakerDialogProps) => {
               component={'span'}
             >
               Are you sure you want to reset the circuit breaker for{' '}
-              {props.jurisdictionName} — {props.row?.destUri} (
-              {props.destType})? This action will restore connectivity and log
-              the reset.
+              {props.jurisdictionName} — {props.row?.destUri} ({props.destType}
+              )? This action will restore connectivity and log the reset.
             </Typography>
           </DialogContentText>
         </DialogContent>

@@ -85,7 +85,12 @@ const AddFileTypeList = ({
               Close
             </Button>
           </Box>
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             Use this form to add a new entry to the File Type List. All fields
             marked with * are required.
           </Typography>
@@ -161,7 +166,12 @@ const AddFileTypeList = ({
 
         {/* Help Text */}
         <Box sx={{ mt: 4 }}>
-          <Typography variant="body2" color="text.secondary">
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             Need help? Or have a unique requests, please contact:{' '}
             <Box
               component="span"
