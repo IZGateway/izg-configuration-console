@@ -168,18 +168,14 @@ const Schedule = (props: any) => {
                             '& .MuiPaper-root': {
                               minWidth: '300px', // Set the minimum width for the pop-up
                             },
-                            '& .css-bmoxj4-MuiList-root-MuiMultiSectionDigitalClockSection-root':
-                              {
-                                width: '100px',
-                              },
-                            '& .css-kjsgzp-MuiButtonBase-root-MuiMenuItem-root-MuiMultiSectionDigitalClockSection-item':
-                              {
-                                minWidth: '95%',
-                              },
-                            '& .css-1ed1o9w-MuiList-root-MuiMultiSectionDigitalClockSection-root':
-                              {
-                                width: '100%',
-                              },
+                            // Stable MUI class names, not the generated css-xxxx
+                            // ones, which change with every MUI version.
+                            '& .MuiMultiSectionDigitalClockSection-root': {
+                              width: '100px',
+                            },
+                            '& .MuiMultiSectionDigitalClockSection-item': {
+                              minWidth: '95%',
+                            },
                           },
                         },
                       }}
