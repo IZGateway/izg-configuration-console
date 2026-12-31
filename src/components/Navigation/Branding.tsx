@@ -11,7 +11,7 @@ const IZGLogo = () => {
       sx={{
         display: 'flex',
         boxShadow: 0,
-        background: palette.primaryDark,
+        background: 'transparent',
         color: palette.white,
         justifyContent: 'space-between',
       }}
