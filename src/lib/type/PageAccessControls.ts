@@ -91,6 +91,12 @@ type ConsolePageAccessControl = {
   canViewConsole: boolean
 }
 
+// IGDD-4136: the PM page that shows one IIS destination's technical values
+// (Destination ID, SOAP Facility ID, MSH-5, MSH-6, MSH-11). Read-only, one flag.
+type DestinationDetailsPageAccessControl = {
+  canViewDestinationDetails: boolean
+}
+
 type ApiDocPageAccessControl = {
   canViewApiDoc: boolean
 }
@@ -102,6 +108,7 @@ export type {
   ApiKeyManagementPageAccessControl,
   ChangeRequestPageAccessControl,
   ConsolePageAccessControl,
+  DestinationDetailsPageAccessControl,
   EditPageAccessControl,
   HistoryPageAccessControl,
   ManageConnectionsPageAccessControl,

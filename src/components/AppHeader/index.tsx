@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { styled, Avatar, Typography, Toolbar } from '@mui/material'
+import { styled, Avatar, Box, Typography, Toolbar } from '@mui/material'
 import MuiAppBar from '@mui/material/AppBar'
 import Image from 'next/image'
 import userImage from '../../public/userImage.png'
@@ -8,6 +8,8 @@ import palette from '../../styles/theme/palette'
 
 interface AppHeaderProps {
   open: boolean
+  // Optional page controls, shown at the right end of the bar.
+  children?: React.ReactNode
 }
 
 const AppBar = styled(MuiAppBar)({
@@ -47,6 +49,9 @@ const AppHeaderBar = (props: AppHeaderProps) => {
           Welcome to IZ Gateway,{' '}
           {status === 'authenticated' && session.user.name}
         </Typography>
+        {props.children && (
+          <Box sx={{ ml: 'auto', alignSelf: 'flex-end' }}>{props.children}</Box>
+        )}
       </Toolbar>
     </AppBar>
   )

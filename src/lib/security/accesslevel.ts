@@ -4,6 +4,7 @@ import {
   ApiDocPageAccessControl,
   ApiKeyManagementPageAccessControl,
   ConsolePageAccessControl,
+  DestinationDetailsPageAccessControl,
   ManageConnectionsPageAccessControl,
   OnboardingPageAccessControl,
   TestPageAccessControl,
@@ -75,4 +76,6 @@ export type PageControls = {
   adminoperations: AdminOperationsPageAccessControl
   console: ConsolePageAccessControl
   'api-doc': ApiDocPageAccessControl
+  // IGDD-4136. Key equals the key derived from the /destinationdetails route.
+  destinationdetails: DestinationDetailsPageAccessControl
 }

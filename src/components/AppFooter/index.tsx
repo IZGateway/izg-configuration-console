@@ -3,7 +3,6 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Box, Container, Paper, Typography } from '@mui/material'
 import pack from '../../../package.json'
-import palette from '../../styles/theme/palette'
 import CDCLogo from '../../public/United_States_Centers_for_Disease_Control_and_Prevention_logo 1.svg'
 
 // Rendered once by Layout, after the page content and inside the same column,
@@ -14,7 +13,7 @@ const AppFooter = () => {
       component="footer"
       square
       sx={{
-        bgcolor: palette.greyLight,
+        bgcolor: 'transparent',
         boxShadow: '0px -4px 8px rgba(0, 0, 0, 0.20)',
       }}
     >
