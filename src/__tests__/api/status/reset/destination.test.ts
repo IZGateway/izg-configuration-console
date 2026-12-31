@@ -52,6 +52,17 @@ jest.mock('axios', () => ({
   },
 }))
 
+// IGDD-4120: the route confirms the destination exists before calling the Hub.
+const mockFetchDestination = jest.fn()
+jest.mock('../../../../lib/db/DbClientFactory', () => ({
+  __esModule: true,
+  default: {
+    getDbClient: jest.fn().mockResolvedValue({
+      fetchDestination: (...args: unknown[]) => mockFetchDestination(...args),
+    }),
+  },
+}))
+
 const STATUS_BY = 'ip-10-202-10-158.us-west-2.compute.internal'
 const HUB_URL = 'https://prod.izgateway.org:443/rest/statushistory'
 
@@ -70,11 +81,11 @@ const hubBody = (regions?: Record<string, string>) => ({
   },
 })
 
-const buildReqRes = () => {
+const buildReqRes = (slug: string[] = ['1', 'md']) => {
   const req = {
     method: 'POST',
-    url: '/api/status/reset/1/md',
-    query: { slug: ['1', 'md'] },
+    url: `/api/status/reset/${slug.join('/')}`,
+    query: { slug },
   } as never
   const res = {
     statusCode: 0,
@@ -99,8 +110,8 @@ const buildReqRes = () => {
 const loadHandler = () =>
   require('../../../../pages/api/status/reset/[...slug]').default
 
-const reset = async () => {
-  const { req, res } = buildReqRes()
+const reset = async (slug?: string[]) => {
+  const { req, res } = buildReqRes(slug)
   await loadHandler()(req, res)
   return res
 }
@@ -110,6 +121,7 @@ describe('POST /api/status/reset/{destTypeId}/{destId}', () => {
     jest.clearAllMocks()
     mockCan.mockReturnValue({ allowed: true, grantedBy: 'IZG Operations' })
     mockIsAxiosError.mockReturnValue(false)
+    mockFetchDestination.mockResolvedValue({ destId: 'md' })
     process.env.IZG_ENDPOINT_CRT_PATH = '/tmp/cert.pem'
     process.env.IZG_ENDPOINT_KEY_PATH = '/tmp/key.pem'
     process.env.IZG_ENDPOINT_PASSCODE = 'passcode'
@@ -249,6 +261,47 @@ describe('POST /api/status/reset/{destTypeId}/{destId}', () => {
 
       expect(res.statusCode).toBe(404)
       expect(res.body).toEqual({ error: 'destination not found' })
+    })
+  })
+
+  // IGDD-4120: values from the December 2026 incident, as Next.js delivers
+  // them after decoding the path segment.
+  describe('destination ID validation', () => {
+    it('posts to the reset path of the named destination', async () => {
+      mockPost.mockResolvedValue(hubBody())
+
+      await reset(['1', 'md'])
+
+      expect(mockPost.mock.calls[0][0]).toBe(
+        'https://prod.izgateway.org:443/rest/reset/md'
+      )
+    })
+
+    it.each(['../maint/test', '../../rest/headers', '..;', 'md?x=1', 'md#x'])(
+      'answers 400 for %j and makes no Hub call',
+      async (destId) => {
+        const res = await reset(['1', destId])
+
+        expect(res.statusCode).toBe(400)
+        expect(mockPost).not.toHaveBeenCalled()
+        expect(mockFetchDestination).not.toHaveBeenCalled()
+      }
+    )
+
+    it('answers 400 for an unknown destination type', async () => {
+      const res = await reset(['99', 'md'])
+
+      expect(res.statusCode).toBe(400)
+      expect(mockPost).not.toHaveBeenCalled()
+    })
+
+    it('answers 404 for a destination that does not exist, with no Hub call', async () => {
+      mockFetchDestination.mockResolvedValue(null)
+
+      const res = await reset(['1', 'nosuch'])
+
+      expect(res.statusCode).toBe(404)
+      expect(mockPost).not.toHaveBeenCalled()
     })
   })
 })

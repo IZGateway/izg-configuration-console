@@ -1,4 +1,9 @@
 import { Destination } from '../type/Destination'
+
+export type UpdateDestinationOptions = {
+  /** Refuse to create the item when no destination has this key. */
+  mustExist?: boolean
+}
 import { DestinationChangeRequest } from '../type/DestinationChangeRequest'
 import { DenyListItem } from '../type/DenyList'
 import { AccessGroupRecord } from '../type/AccessGroupRecord'
@@ -26,7 +31,15 @@ export default interface ConfigConsoleMutateRepository {
     changeRequest: DestinationChangeRequest,
     user: string
   ): Promise<boolean>
-  updateDestination(destination: Destination): Promise<boolean>
+  /**
+   * Updates a Destination item. Without `mustExist`, DynamoDB creates the item
+   * when the key is absent. With `mustExist`, the write fails with
+   * `ConditionalCheckFailedException` instead (IGDD-4120).
+   */
+  updateDestination(
+    destination: Destination,
+    options?: UpdateDestinationOptions
+  ): Promise<boolean>
   addDenyListRecord(denyListItem: {
     principal: string
     environment: number

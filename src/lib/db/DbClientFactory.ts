@@ -1,6 +1,7 @@
 import DbClient from './DbClient'
 import Dynamo from './dynamo'
 import { Destination } from '../type/Destination'
+import type { UpdateDestinationOptions } from './ConfigConsoleMutateRepository'
 import { DestinationAudit } from '../type/DestinationAudit'
 import { DestinationChangeRequest } from '../type/DestinationChangeRequest'
 import { DestinationType } from '../type/DestinationType'
@@ -262,13 +263,16 @@ class EncryptedRepository implements DbClient {
       user
     )
   }
-  async updateDestination(destination: Destination): Promise<boolean> {
+  async updateDestination(
+    destination: Destination,
+    options?: UpdateDestinationOptions
+  ): Promise<boolean> {
     // Encrypt password if present
     const destCopy = { ...destination }
     if (typeof destCopy.password === 'string') {
       destCopy.password = encrypt(destCopy.password)
     }
-    return await this.repository.updateDestination(destCopy)
+    return await this.repository.updateDestination(destCopy, options)
   }
   async fetchDestination(
     destId: string,

@@ -12,14 +12,18 @@ export {}
 
 jest.mock('next-auth', () => ({ getServerSession: jest.fn() }))
 jest.mock('next-auth/jwt', () => ({ getToken: jest.fn() }))
-jest.mock('../../../../pages/api/auth/[...nextauth]', () => ({ authOptions: {} }))
+jest.mock('../../../../pages/api/auth/[...nextauth]', () => ({
+  authOptions: {},
+}))
 
 const mockUpdateDestination = jest.fn()
+const mockFetchDestination = jest.fn()
 jest.mock('../../../../lib/db/DbClientFactory', () => ({
   __esModule: true,
   default: {
     getDbClient: jest.fn().mockResolvedValue({
       updateDestination: (...args: unknown[]) => mockUpdateDestination(...args),
+      fetchDestination: (...args: unknown[]) => mockFetchDestination(...args),
     }),
   },
 }))
@@ -59,6 +63,9 @@ describe('POST /api/maintenance/update/{destTypeId}/{destId}', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockUpdateDestination.mockResolvedValue({ destId: 'az' })
+    mockFetchDestination.mockImplementation(async (destId: string) => ({
+      destId,
+    }))
   })
 
   it('a role with the capability and reach to the destination succeeds', async () => {
@@ -98,5 +105,59 @@ describe('POST /api/maintenance/update/{destTypeId}/{destId}', () => {
     await loadHandler()(req, res)
 
     expect(mockUpdateDestination).toHaveBeenCalled()
+  })
+
+  // IGDD-4120: the path parameters form the DynamoDB key, and an UpdateCommand
+  // on an absent key creates a new Destination item.
+  describe('destination ID validation', () => {
+    it.each(['../x', '..;', 'ma?x=1', 'ma/x', 'ma.x'])(
+      'answers 400 for %j and writes nothing, even for a global role',
+      async (destId) => {
+        signIn(['IZG Operations'])
+        const { req, res } = buildReqRes(destId, { message: 'planned outage' })
+
+        await loadHandler()(req, res)
+
+        expect(res.status).toHaveBeenCalledWith(400)
+        expect(mockUpdateDestination).not.toHaveBeenCalled()
+      }
+    )
+
+    it('answers 404 for a destination that does not exist and writes nothing', async () => {
+      signIn(['IZG Operations'])
+      mockFetchDestination.mockResolvedValue(null)
+      const { req, res } = buildReqRes('nosuch', { message: 'planned outage' })
+
+      await loadHandler()(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(404)
+      expect(mockUpdateDestination).not.toHaveBeenCalled()
+    })
+
+    it('asks the write to refuse creating a new item', async () => {
+      signIn(['IZG Operations'])
+      const { req, res } = buildReqRes('ma', { message: 'planned outage' })
+
+      await loadHandler()(req, res)
+
+      expect(mockUpdateDestination).toHaveBeenCalledWith(
+        expect.objectContaining({ destId: 'ma' }),
+        { mustExist: true }
+      )
+    })
+
+    it('answers 404 when the destination is deleted before the write', async () => {
+      signIn(['IZG Operations'])
+      mockUpdateDestination.mockRejectedValue(
+        Object.assign(new Error('The conditional request failed'), {
+          name: 'ConditionalCheckFailedException',
+        })
+      )
+      const { req, res } = buildReqRes('ma', { message: 'planned outage' })
+
+      await loadHandler()(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(404)
+    })
   })
 })
