@@ -264,7 +264,7 @@ describe('POST /api/status/reset/{destTypeId}/{destId}', () => {
     })
   })
 
-  // IGDD-4120: values from the December 2026 incident, as Next.js delivers
+  // IGDD-4120: traversal and injection values, as Next.js delivers
   // them after decoding the path segment.
   describe('destination ID validation', () => {
     it('posts to the reset path of the named destination', async () => {

@@ -8,13 +8,11 @@ import { Destination } from '../type/Destination'
  * Validation of the `{destTypeId}/{destId}` path parameters of routes that use
  * them to build a Hub address or a DynamoDB key (IGDD-4120).
  *
- * The December 2026 incident sent `..%2F..%2Frest%2Fheaders` as a destination
- * ID. Next.js decodes each slug segment, so the handler received
- * `../../rest/headers`, put it into the Hub URL, and the URL parser resolved
- * the dot segments. The Hub then received `/rest/headers` from the console's
- * admin client certificate. The same shape reached `/rest/maint/{id}` through
- * the circuit breaker reset route, and a `?` in the ID injected query
- * parameters.
+ * Next.js decodes each slug segment, so a destination ID such as
+ * `..%2F..%2Frest%2Fheaders` reaches the handler as `../../rest/headers`. Put
+ * into a Hub URL unchecked, the URL parser resolves the dot segments and the
+ * request goes to a different Hub path, sent with the console's client
+ * certificate. A `?` or `#` in the ID changes the query or fragment instead.
  *
  * The ID rule is an allowlist, not a list of bad sequences, so encoded forms
  * (`%2e%2e`, `..%3b`) and characters not yet thought of are refused too.

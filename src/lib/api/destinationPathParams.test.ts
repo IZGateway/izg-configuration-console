@@ -56,7 +56,7 @@ describe('checkDestinationSlug', () => {
     })
   })
 
-  // Values from the December 2026 incident, decoded as Next.js delivers them,
+  // Traversal and injection values, decoded as Next.js delivers them,
   // plus each character the acceptance criteria name.
   it.each([
     '../../rest/headers',

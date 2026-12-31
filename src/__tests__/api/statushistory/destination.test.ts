@@ -2,10 +2,10 @@
  * @jest-environment node
  *
  * IGDD-4120: the status history proxy route puts the destination ID into a Hub
- * URL that is sent with the console's client certificate. In the December 2026
- * incident, `..%2F..%2Frest%2Fheaders` as the ID made the Hub receive
- * `/rest/headers`. These tests use the incident values, as Next.js delivers
- * them after decoding the path segment.
+ * URL that is sent with the console's client certificate. Unchecked, an ID of
+ * `..%2F..%2Frest%2Fheaders` would make the Hub receive `/rest/headers`. These
+ * tests use traversal and injection values, as Next.js delivers them after
+ * decoding the path segment.
  *
  * Under `src/__tests__/` because a `.test.ts` inside `src/pages/` becomes a
  * route. The middleware is a passthrough here; route authorization is covered
