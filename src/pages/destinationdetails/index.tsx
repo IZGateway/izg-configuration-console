@@ -4,7 +4,10 @@ import Container from '../../components/Container'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import AppHeaderBar from '../../components/AppHeader'
 import AccessDenied from '../../components/AccessDenied'
-import DestinationDetailsView from '../../components/DestinationDetails'
+import DestinationDetailsView, {
+  DesignTabs,
+  DesignView,
+} from '../../components/DestinationDetails'
 import { withPageAccess } from '../../lib/security/pageAccessGate'
 import DbClientFactory from '../../lib/db/DbClientFactory'
 import { subjectOf } from '../../lib/security/authzsubject'
@@ -17,13 +20,21 @@ import {
 const DestinationDetailsPage = (
   props: InferGetServerSidePropsType<typeof getServerSideProps>
 ) => {
+  // Design 1 (the cards) opens first. The tabs live in the app bar.
+  const [view, setView] = React.useState<DesignView>('all')
+
   if (props.accessDenied) return <AccessDenied title="Destination Details" />
 
   return (
     <Container title="Destination Details">
-      <AppHeaderBar open />
+      <AppHeaderBar open>
+        <DesignTabs value={view} onChange={setView} />
+      </AppHeaderBar>
       <ErrorBoundary>
-        <DestinationDetailsView destinations={props.destinations} />
+        <DestinationDetailsView
+          destinations={props.destinations}
+          view={view}
+        />
       </ErrorBoundary>
     </Container>
   )

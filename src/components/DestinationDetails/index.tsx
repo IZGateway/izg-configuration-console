@@ -20,12 +20,36 @@ import CloseIcon from '@mui/icons-material/Close'
 import SearchIcon from '@mui/icons-material/Search'
 import StarIcon from '@mui/icons-material/Star'
 import StarBorderIcon from '@mui/icons-material/StarBorder'
+import palette from '../../styles/theme/palette'
 import type { DestinationDetails } from '../../lib/type/DestinationDetails'
 import DestinationCards from './DestinationCards'
+import EnvTag, { envInfo } from './EnvTag'
+
+export type DesignView = 'all' | 'search'
 
 interface Props {
   destinations: DestinationDetails[]
+  // Which design to show. The page owns it so the tabs can sit in the app bar.
+  view: DesignView
 }
+
+// Design 1 / Design 2 switcher, rendered by the page inside the app bar.
+export const DesignTabs = ({
+  value,
+  onChange,
+}: {
+  value: DesignView
+  onChange: (v: DesignView) => void
+}) => (
+  <Tabs
+    value={value}
+    onChange={(_e, v: DesignView) => onChange(v)}
+    aria-label="Destination Details views"
+  >
+    <Tab label="Design 1" value="all" data-testid="tab-all" />
+    <Tab label="Design 2" value="search" data-testid="tab-search" />
+  </Tabs>
+)
 
 const labelOf = (d: DestinationDetails) =>
   d.destType ? `${d.destId} (${d.destType})` : d.destId
@@ -77,11 +101,9 @@ const pillSx = {
   },
 }
 
-const DestinationDetailsView = ({ destinations }: Props) => {
+const DestinationDetailsView = ({ destinations, view: tab }: Props) => {
   const [selected, setSelected] = useState<DestinationDetails | null>(null)
   const [favoriteKeys, setFavoriteKeys] = useState<string[]>([])
-  // The table shows every value with no selection step, so it opens first.
-  const [tab, setTab] = useState<'all' | 'search'>('all')
 
   const { data: session } = useSession()
   const userId = session?.user?.id
@@ -130,16 +152,6 @@ const DestinationDetailsView = ({ destinations }: Props) => {
 
   return (
     <Box sx={{ maxWidth: 1100, mx: 'auto', pt: 2 }}>
-      <Tabs
-        value={tab}
-        onChange={(_e, v: 'all' | 'search') => setTab(v)}
-        aria-label="Destination Details views"
-        sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
-      >
-        <Tab label="Design 1" value="all" data-testid="tab-all" />
-        <Tab label="Design 2" value="search" data-testid="tab-search" />
-      </Tabs>
-
       {tab === 'all' && (
         <DestinationCards
           destinations={destinations}
@@ -164,10 +176,21 @@ const DestinationDetailsView = ({ destinations }: Props) => {
           <Box sx={{ textAlign: 'center' }}>
             <Typography
               variant="h1"
-              sx={{ fontSize: '2rem', fontWeight: 400, mb: 3 }}
+              sx={{ fontSize: '2rem', fontWeight: 400, mb: 1.5 }}
             >
               Destination Details
             </Typography>
+            <Box
+              aria-hidden
+              sx={{
+                width: 48,
+                height: 3,
+                borderRadius: 2,
+                bgcolor: 'secondary.main',
+                mx: 'auto',
+                mb: 3,
+              }}
+            />
             <Autocomplete
               id="destination-select"
               options={destinations}
@@ -208,7 +231,12 @@ const DestinationDetailsView = ({ destinations }: Props) => {
           {selected && (
             <Paper
               variant="outlined"
-              sx={{ borderRadius: '16px', p: 3 }}
+              sx={{
+                borderRadius: '16px',
+                p: 3,
+                borderTop: 4,
+                borderTopColor: 'secondary.main',
+              }}
               data-testid="destination-values"
             >
               <Box
@@ -240,7 +268,7 @@ const DestinationDetailsView = ({ destinations }: Props) => {
                       data-testid="favorite-toggle"
                     >
                       {isFavorite(selected) ? (
-                        <StarIcon sx={{ color: '#f9ab00' }} />
+                        <StarIcon sx={{ color: palette.warning }} />
                       ) : (
                         <StarBorderIcon />
                       )}
@@ -257,11 +285,15 @@ const DestinationDetailsView = ({ destinations }: Props) => {
                   </Tooltip>
                 </Box>
               </Box>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                IIS destination
-                {selected.destType ? ` · ${selected.destType}` : ''}
-              </Typography>
-              <Divider />
+              <Box
+                sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  IIS destination
+                </Typography>
+                <EnvTag destType={selected.destType} />
+              </Box>
+              <Divider sx={{ borderColor: 'secondary.light' }} />
               <Box
                 component="dl"
                 sx={{
@@ -282,7 +314,11 @@ const DestinationDetailsView = ({ destinations }: Props) => {
                     >
                       {label}
                     </Typography>
-                    <Typography component="dd" sx={{ m: 0 }} data-testid={id}>
+                    <Typography
+                      component="dd"
+                      sx={{ m: 0, color: 'secondary.dark' }}
+                      data-testid={id}
+                    >
                       {value || '—'}
                     </Typography>
                   </React.Fragment>
@@ -332,10 +368,10 @@ const DestinationDetailsView = ({ destinations }: Props) => {
                             fontSize: '1.125rem',
                             textTransform: 'uppercase',
                             bgcolor: active
-                              ? 'primary.main'
+                              ? 'secondary.main'
                               : 'action.selected',
                             color: active
-                              ? 'primary.contrastText'
+                              ? 'secondary.contrastText'
                               : 'text.primary',
                           }}
                         >
@@ -355,17 +391,24 @@ const DestinationDetailsView = ({ destinations }: Props) => {
                         {d.destType && (
                           <Typography
                             variant="caption"
-                            color="text.secondary"
                             noWrap
                             sx={{
                               maxWidth: '100%',
                               lineHeight: 1.2,
                               fontSize: '0.6875rem',
                               textTransform: 'capitalize',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 0.5,
+                              color: 'secondary.dark',
+                              fontWeight: 'bold',
                             }}
                             data-testid={`favorite-env-${keyOf(d)}`}
                           >
-                            {d.destType.toLowerCase()}
+                            {React.createElement(envInfo(d.destType).Icon, {
+                              sx: { fontSize: 12 },
+                            })}
+                            {envInfo(d.destType).label}
                           </Typography>
                         )}
                       </ButtonBase>

@@ -3,7 +3,9 @@ import {
   Avatar,
   Box,
   Button,
+  ButtonBase,
   Chip,
+  Collapse,
   IconButton,
   InputAdornment,
   Paper,
@@ -15,9 +17,12 @@ import { darken, lighten, useTheme } from '@mui/material/styles'
 import type { Theme } from '@mui/material/styles'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import CheckIcon from '@mui/icons-material/Check'
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import SearchIcon from '@mui/icons-material/Search'
 import StarIcon from '@mui/icons-material/Star'
 import StarBorderIcon from '@mui/icons-material/StarBorder'
+import EnvTag from './EnvTag'
+import palette from '../../styles/theme/palette'
 import type { DestinationDetails } from '../../lib/type/DestinationDetails'
 
 interface Props {
@@ -37,28 +42,73 @@ const copyText = async (text: string): Promise<boolean> => {
   }
 }
 
-// One-click copy with a brief confirmation.
-const CopyButton = ({ text, label }: { text: string; label: string }) => {
+// A value you tap to copy: no separate button to find. A check mark confirms.
+const CopyValue = ({
+  label,
+  value,
+  owner,
+  large,
+}: {
+  label: string
+  value: string
+  owner: string
+  large?: boolean
+}) => {
   const [done, setDone] = useState(false)
   return (
-    <Tooltip title={done ? 'Copied' : `Copy ${label}`}>
-      <IconButton
-        size="small"
-        className="dd-copy"
-        aria-label={`Copy ${label}`}
-        onClick={async () => {
-          if (await copyText(text)) {
-            setDone(true)
-            setTimeout(() => setDone(false), 1200)
-          }
-        }}
-      >
-        {done ? (
-          <CheckIcon fontSize="small" color="success" />
-        ) : (
-          <ContentCopyIcon fontSize="small" />
-        )}
-      </IconButton>
+    <Tooltip title={value ? (done ? 'Copied' : 'Click to copy') : ''}>
+      <span style={{ display: 'flex', minWidth: 0 }}>
+        <ButtonBase
+          disabled={!value}
+          aria-label={`Copy ${label} for ${owner}`}
+          onClick={async () => {
+            if (await copyText(value)) {
+              setDone(true)
+              setTimeout(() => setDone(false), 1200)
+            }
+          }}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            display: 'block',
+            textAlign: 'left',
+            px: 1.75,
+            py: 1.25,
+            borderRadius: '14px',
+            bgcolor: 'action.hover',
+            transition: 'background-color 120ms',
+            '&:hover': { bgcolor: 'action.selected' },
+          }}
+        >
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ fontSize: '0.6875rem' }}
+            >
+              {label}
+            </Typography>
+            {done && <CheckIcon sx={{ fontSize: 14 }} color="success" />}
+          </Box>
+          <Typography
+            sx={{
+              fontFamily: 'monospace',
+              fontSize: large ? '1.0625rem' : '0.875rem',
+              fontWeight: 600,
+              color: 'secondary.dark',
+              wordBreak: 'break-all',
+            }}
+          >
+            {value || '—'}
+          </Typography>
+        </ButtonBase>
+      </span>
     </Tooltip>
   )
 }
@@ -100,13 +150,13 @@ const Card = ({
   favorite: boolean
   onToggleFavorite: () => void
 }) => {
-  const fields: Array<[string, string]> = [
+  const all = [
+    ['Destination ID', d.destId],
     ['SOAP Facility ID', d.facilityId],
     ['MSH-5', d.MSH5],
     ['MSH-6', d.MSH6],
     ['MSH-11', d.MSH11],
   ]
-  const all = [['Destination ID', d.destId] as [string, string], ...fields]
     .map(([k, v]) => `${k}: ${v}`)
     .join('\n')
 
@@ -114,52 +164,47 @@ const Card = ({
   const shade = shadeFor(theme, id)
   return (
     <Paper
-      variant="outlined"
+      elevation={0}
       data-testid={`card-${id}`}
       sx={{
-        position: 'relative',
-        overflow: 'hidden',
-        p: 3,
-        pl: 4,
-        borderRadius: '8px',
+        p: 2.5,
+        borderRadius: '20px',
         display: 'flex',
         flexDirection: 'column',
-        gap: 3,
-        transition: 'box-shadow 150ms ease, transform 150ms ease',
+        gap: 2,
+        // Soft, layered shadow instead of a border: the card floats.
+        boxShadow: '0 1px 2px rgba(0,0,0,0.06), 0 6px 20px rgba(0,0,0,0.06)',
+        transition: 'box-shadow 200ms ease, transform 200ms ease',
         animation: 'dd-fade-in 200ms ease both',
         '@keyframes dd-fade-in': {
           from: { opacity: 0, transform: 'translateY(6px)' },
           to: { opacity: 1, transform: 'none' },
         },
         '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-        // Stripe on the left edge, in the destination's own shade.
-        '&::before': {
-          content: '""',
-          position: 'absolute',
-          inset: '0 auto 0 0',
-          width: 6,
-          bgcolor: shade,
-        },
         '&:hover, &:focus-within': {
-          boxShadow: (t) => t.shadows[4],
-          transform: 'translateY(-1px)',
+          boxShadow: '0 2px 4px rgba(0,0,0,0.08), 0 14px 32px rgba(0,0,0,0.12)',
+          transform: 'translateY(-2px)',
         },
-        // Copy buttons stay quiet until the card is hovered or focused
-        // (always shown on touch screens, which cannot hover).
-        '& .dd-copy': { opacity: 0.35, transition: 'opacity 120ms' },
+        // Quiet until hovered or focused (always shown on touch screens).
+        '& .dd-copy': { opacity: 0, transition: 'opacity 120ms' },
         '&:hover .dd-copy, &:focus-within .dd-copy': { opacity: 1 },
         '@media (hover: none)': { '& .dd-copy': { opacity: 1 } },
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Avatar
+          variant="rounded"
           sx={{
-            width: 48,
-            height: 48,
-            fontSize: '1rem',
-            fontWeight: 'bold',
+            width: 44,
+            height: 44,
+            borderRadius: '12px',
+            fontSize: '0.9375rem',
+            fontWeight: 600,
             textTransform: 'uppercase',
-            bgcolor: shade,
+            background: `linear-gradient(145deg, ${lighten(
+              shade,
+              0.18
+            )}, ${shade})`,
             color: theme.palette.getContrastText(shade),
           }}
         >
@@ -169,19 +214,14 @@ const Card = ({
           <Typography
             variant="h3"
             noWrap
-            sx={{ fontSize: '1.125rem', fontWeight: 'bold', lineHeight: 1.25 }}
+            sx={{ fontSize: '1.0625rem', fontWeight: 600, lineHeight: 1.25 }}
             data-testid={`c-dest-id-${id}`}
           >
             {d.destId}
           </Typography>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ textTransform: 'capitalize' }}
-          >
-            IIS destination
-            {d.destType ? ` · ${d.destType.toLowerCase()}` : ''}
-          </Typography>
+          <Box sx={{ mt: 0.5 }}>
+            <EnvTag destType={d.destType} />
+          </Box>
         </Box>
         <Tooltip title="Copy all values">
           <IconButton
@@ -190,7 +230,7 @@ const Card = ({
             onClick={() => copyText(all)}
             aria-label={`Copy all values for ${d.destId} ${d.destType}`}
           >
-            <ContentCopyIcon fontSize="small" />
+            <ContentCopyIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
         <Tooltip
@@ -205,64 +245,89 @@ const Card = ({
             aria-pressed={favorite}
             data-testid={`star-${id}`}
           >
-            {favorite ? <StarIcon color="primary" /> : <StarBorderIcon />}
+            {favorite ? (
+              <StarIcon sx={{ color: palette.warning }} />
+            ) : (
+              <StarBorderIcon />
+            )}
           </IconButton>
         </Tooltip>
       </Box>
 
       <Box
-        component="dl"
+        role="group"
+        aria-label="Technical values"
         sx={{
           m: 0,
           display: 'grid',
-          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-          gap: 2,
+          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          gap: 1,
         }}
       >
-        {fields.map(([label, value]) => (
-          <Box
-            key={label}
-            sx={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 0.5,
-              px: 1.5,
-              py: 1.25,
-              borderRadius: '6px',
-              bgcolor: 'action.hover',
-              minWidth: 0,
-              // Full-width for the longest value so it never gets cramped.
-              gridColumn: label === 'SOAP Facility ID' ? '1 / -1' : undefined,
-            }}
-          >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography
-                component="dt"
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', letterSpacing: 0.4 }}
-              >
-                {label}
-              </Typography>
-              <Typography
-                component="dd"
-                sx={{
-                  m: 0,
-                  fontFamily: 'monospace',
-                  fontSize: '0.9375rem',
-                  wordBreak: 'break-all',
-                }}
-              >
-                {value || '—'}
-              </Typography>
-            </Box>
-            {value && (
-              <CopyButton text={value} label={`${label} for ${d.destId}`} />
-            )}
-          </Box>
-        ))}
+        <Box sx={{ gridColumn: '1 / -1', display: 'flex' }}>
+          <CopyValue
+            large
+            label="SOAP Facility ID"
+            value={d.facilityId}
+            owner={d.destId}
+          />
+        </Box>
+        <CopyValue label="MSH-5" value={d.MSH5} owner={d.destId} />
+        <CopyValue label="MSH-6" value={d.MSH6} owner={d.destId} />
+        <CopyValue label="MSH-11" value={d.MSH11} owner={d.destId} />
       </Box>
     </Paper>
+  )
+}
+
+// A titled group of cards that can be folded away. The chevron sits right
+// after the title and count; the whole heading row is the button.
+const Section = ({
+  title,
+  count,
+  testId,
+  children,
+}: {
+  title: string
+  count: number
+  testId?: string
+  children: React.ReactNode
+}) => {
+  const [open, setOpen] = useState(true)
+  return (
+    <Box data-testid={testId}>
+      <ButtonBase
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={`${open ? 'Collapse' : 'Expand'} ${title}`}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          mb: 2.5,
+          borderRadius: 1,
+          textAlign: 'left',
+        }}
+      >
+        <Typography
+          variant="h2"
+          sx={{ fontSize: '1.375rem', fontWeight: 'bold' }}
+        >
+          {title}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {count}
+        </Typography>
+        <ExpandMoreIcon
+          sx={{
+            color: 'secondary.main',
+            transition: 'transform 200ms ease',
+            transform: open ? 'none' : 'rotate(-90deg)',
+          }}
+        />
+      </ButtonBase>
+      <Collapse in={open}>{children}</Collapse>
+    </Box>
   )
 }
 
@@ -319,8 +384,8 @@ const DestinationCards = ({
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-        gap: 3,
+        gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+        gap: 2,
       }}
     >
       {list.map((d) => (
@@ -336,7 +401,24 @@ const DestinationCards = ({
   )
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <Typography
+        variant="h1"
+        sx={{ fontSize: '2rem', fontWeight: 400, textAlign: 'center' }}
+      >
+        Destination Details
+      </Typography>
+      <Box
+        aria-hidden
+        sx={{
+          width: 48,
+          height: 3,
+          borderRadius: 2,
+          bgcolor: 'secondary.main',
+          mx: 'auto',
+          mt: -2.5,
+        }}
+      />
       <Box
         sx={{
           display: 'flex',
@@ -387,7 +469,7 @@ const DestinationCards = ({
             <Chip
               label="All"
               clickable
-              color={env === null ? 'primary' : 'default'}
+              color={env === null ? 'secondary' : 'default'}
               onClick={() => setEnv(null)}
             />
             {envs.map((e) => (
@@ -395,7 +477,7 @@ const DestinationCards = ({
                 key={e}
                 label={e.toLowerCase()}
                 clickable
-                color={env === e ? 'primary' : 'default'}
+                color={env === e ? 'secondary' : 'default'}
                 onClick={() => setEnv(env === e ? null : e)}
                 sx={{ textTransform: 'capitalize' }}
               />
@@ -405,41 +487,15 @@ const DestinationCards = ({
       </Box>
 
       {favs.length > 0 && (
-        <Box data-testid="favorites-group">
-          <Box
-            sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 2.5 }}
-          >
-            <Typography
-              variant="h2"
-              sx={{ fontSize: '1.375rem', fontWeight: 'bold' }}
-            >
-              Favorites
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {favs.length}
-            </Typography>
-          </Box>
+        <Section title="Favorites" count={favs.length} testId="favorites-group">
           {grid(favs)}
-        </Box>
+        </Section>
       )}
 
       {others.length > 0 && (
-        <Box>
-          <Box
-            sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 2.5 }}
-          >
-            <Typography
-              variant="h2"
-              sx={{ fontSize: '1.375rem', fontWeight: 'bold' }}
-            >
-              All destinations
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {others.length}
-            </Typography>
-          </Box>
+        <Section title="All destinations" count={others.length}>
           {grid(others)}
-        </Box>
+        </Section>
       )}
 
       {matches.length === 0 && (
