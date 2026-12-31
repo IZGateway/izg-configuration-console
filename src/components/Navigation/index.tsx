@@ -189,7 +189,7 @@ const NavMenuItem = ({
               {item.icon}
             </ListItemIcon>
           </Tooltip>
-          <ListItemText primary={item.label} />
+          {drawerOpen && <ListItemText primary={item.label} />}
         </ListItemButton>
       </NextLink>
       <Divider color={palette.primaryLight} />
