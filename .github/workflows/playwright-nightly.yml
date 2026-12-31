@@ -20,6 +20,11 @@ on:
           - WebKit
           - Firefox
 
+# One run at a time; a second run waits.
+concurrency:
+  group: playwright-nightly-dev
+  cancel-in-progress: false
+
 jobs:
   e2e:
     runs-on: ubuntu-latest
