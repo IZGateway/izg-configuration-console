@@ -24,9 +24,9 @@
     "test:rbac": "playwright test -c playwright.rbac.config.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1199.0",
-    "@aws-sdk/client-secrets-manager": "^3.1199.0",
-    "@aws-sdk/lib-dynamodb": "^3.1199.0",
+    "@aws-sdk/client-dynamodb": "^3.1200.0",
+    "@aws-sdk/client-secrets-manager": "^3.1200.0",
+    "@aws-sdk/lib-dynamodb": "^3.1200.0",
     "@axe-core/react": "^4.14.1",
     "@babel/types": "^7.29.20",
     "@elastic/ecs-winston-format": "^1.5.3",
@@ -39,8 +39,8 @@
     "@mui/icons-material": "^9.6.0",
     "@mui/lab": "9.0.0-beta.11",
     "@mui/material": "^9.6.0",
-    "@mui/x-data-grid": "^9.19.0",
-    "@mui/x-date-pickers": "^9.19.0",
+    "@mui/x-data-grid": "^9.20.0",
+    "@mui/x-date-pickers": "^9.20.0",
     "@types/node": "^20.19.43",
     "@types/node-fetch": "^2.6.13",
     "@types/tcp-ping": "^0.1.6",
@@ -54,7 +54,7 @@
     "moment": "^2.31.0",
     "moment-timezone": "^0.6.6",
     "next": "^16.5.3",
-    "next-api-middleware": "^3.0.0",
+    "next-api-middleware": "^3.0.1",
     "next-auth": "^4.24.15",
     "next-swagger-doc": "^0.5.0",
     "react": "^19.3.1",
@@ -109,7 +109,7 @@
     },
     "fast-glob": "^3.3.3",
     "fast-uri": "4.2.4",
-    "glob": "14.0.9",
+    "glob": "^15.0.20",
     "js-yaml": "4.3.3",
     "jsdom": "^28.1.0",
     "nodemon": {
@@ -121,9 +121,6 @@
     "react-inspector": "^9.0.0",
     "swagger-ui-react": {
       "immutable": "^4.3.8"
-    },
-    "test-exclude": {
-      "minimatch": "^11.0.9"
     },
     "uuid": "npm:@izgateway/uuid-cjs@^14.0.0"
   },
