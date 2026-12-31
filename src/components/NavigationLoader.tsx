@@ -58,7 +58,7 @@ export default function NavigationLoader() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#0006',
+        background: palette.white,
         color: palette.white,
         // Above the navigation drawer, header bar and dialogs, so the whole
         // screen is covered during a page change.
