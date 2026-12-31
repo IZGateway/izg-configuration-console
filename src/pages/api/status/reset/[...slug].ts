@@ -5,12 +5,12 @@ import https from 'https'
 import axios from 'axios'
 import logger from '../../../../../logger'
 import withMiddleware from '../../../../lib/api/api-middleware-helper'
-import _ from 'lodash'
 import IZGHubStatusHistoryEndpoint from '../../../../lib/IZGHubStatusHistoryEndpoint'
 import { asyncRequestContext } from '../../../../lib/Context'
 import { subjectOf } from '../../../../lib/security/authzsubject'
 import { can } from '../../../../lib/security/policy'
 import { hubOperationLevel } from '../../../../lib/utils/hubregionstatus'
+import { resolveDestinationFromPath } from '../../../../lib/api/destinationPathParams'
 
 /**
  * @swagger
@@ -81,10 +81,24 @@ const redactHubTopology = (body: Record<string, unknown>) => {
 }
 
 const handler = async (req: NextApiRequest, res: NextApiResponse) => {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', ['POST'])
+    return res
+      .status(405)
+      .json({
+        error: `The HTTP ${req.method} method is not supported at this route.`,
+      })
+  }
+  // IGDD-4120: the destination ID becomes part of the Hub URL, so it is
+  // validated (400) and must name a stored destination (404) before any call.
+  const resolved = await resolveDestinationFromPath(
+    req,
+    res,
+    'status/reset/[...slug]'
+  )
+  if (!resolved) return
+  const { destId, destTypeId } = resolved
   const context = asyncRequestContext.getStore()
-  const { slug } = req.query
-  const destId = slug[1]
-  const destTypeId = _.toNumber(slug[0])
 
   // Permission and reach are already decided, combined and role-local, by
   // `enforceRouteAuthz` before the handler runs — see the `capability`/`scope`
@@ -111,8 +125,14 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   const IZG_ENDPOINT_KEY_PATH = process.env.IZG_ENDPOINT_KEY_PATH || undefined
   const IZG_ENDPOINT_PASSCODE = process.env.IZG_ENDPOINT_PASSCODE || undefined
   const httpsAgentOptions = {
-    cert: fs.readFileSync(path.resolve(/*turbopackIgnore: true*/ IZG_ENDPOINT_CRT_PATH), 'utf-8'),
-    key: fs.readFileSync(path.resolve(/*turbopackIgnore: true*/ IZG_ENDPOINT_KEY_PATH), 'utf-8'),
+    cert: fs.readFileSync(
+      path.resolve(/*turbopackIgnore: true*/ IZG_ENDPOINT_CRT_PATH),
+      'utf-8'
+    ),
+    key: fs.readFileSync(
+      path.resolve(/*turbopackIgnore: true*/ IZG_ENDPOINT_KEY_PATH),
+      'utf-8'
+    ),
     passphrase: IZG_ENDPOINT_PASSCODE,
     rejectUnauthorized: false,
     keepAlive: true,
@@ -127,7 +147,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
       configuredEndpoint.substring(
         0,
         configuredEndpoint.indexOf('/rest/') + 6
-      ) + `reset/${destId}`
+      ) + `reset/${encodeURIComponent(destId)}`
     return axios.post(
       resetUrl,
       {},
@@ -138,56 +158,49 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     )
   }
 
-  if (req.method === 'POST') {
-    try {
-      const response = await resetCircuitBreaker(destTypeId, destId)
-      logger.info('Circuit breaker reset', {
+  try {
+    const response = await resetCircuitBreaker(destTypeId, destId)
+    logger.info('Circuit breaker reset', {
+      destinationId: destId,
+      destinationType: destTypeId,
+      grantedBy: decision.grantedBy,
+      operation: 'resetCircuitBreaker',
+      // IGDD-3599: the per-region block is browser-safe by construction, so
+      // it is logged as-is. `hosts` is not, and is never read.
+      regions: response.data?.regions,
+    })
+    // IGDD-3599: one boolean in place of the per-region detail. Absent when
+    // the Hub sent no `regions` block, which is a pre-IGDD-3599 Hub; the
+    // dialog then behaves as it did before this change.
+    const level = hubOperationLevel(response.data?.regions)
+    const body = redactHubTopology(response.data)
+    if (body && typeof body === 'object' && level) {
+      body.resetComplete = level === 'success'
+    }
+    res.status(response.status).json(body)
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response) {
+      logger.error('Hub rejected circuit breaker reset request', {
         destinationId: destId,
         destinationType: destTypeId,
-        grantedBy: decision.grantedBy,
+        statusCode: error.response.status,
+        responseData: error.response.data,
         operation: 'resetCircuitBreaker',
-        // IGDD-3599: the per-region block is browser-safe by construction, so
-        // it is logged as-is. `hosts` is not, and is never read.
-        regions: response.data?.regions,
       })
-      // IGDD-3599: one boolean in place of the per-region detail. Absent when
-      // the Hub sent no `regions` block, which is a pre-IGDD-3599 Hub; the
-      // dialog then behaves as it did before this change.
-      const level = hubOperationLevel(response.data?.regions)
-      const body = redactHubTopology(response.data)
-      if (body && typeof body === 'object' && level) {
-        body.resetComplete = level === 'success'
-      }
-      res.status(response.status).json(body)
-    } catch (error) {
-      if (axios.isAxiosError(error) && error.response) {
-        logger.error('Hub rejected circuit breaker reset request', {
-          destinationId: destId,
-          destinationType: destTypeId,
-          statusCode: error.response.status,
-          responseData: error.response.data,
-          operation: 'resetCircuitBreaker',
-        })
-        res.status(error.response.status).json(
-          redactHubTopology(error.response.data)
-        )
-      } else {
-        logger.error('Failed to reach the Hub to reset circuit breaker', {
-          destinationId: destId,
-          destinationType: destTypeId,
-          errorMessage: error.message,
-          errorType: error.name,
-          stack: error.stack,
-          operation: 'resetCircuitBreaker',
-        })
-        res.status(502).json({ error: 'Failed to reach the Hub' })
-      }
+      res
+        .status(error.response.status)
+        .json(redactHubTopology(error.response.data))
+    } else {
+      logger.error('Failed to reach the Hub to reset circuit breaker', {
+        destinationId: destId,
+        destinationType: destTypeId,
+        errorMessage: error.message,
+        errorType: error.name,
+        stack: error.stack,
+        operation: 'resetCircuitBreaker',
+      })
+      res.status(502).json({ error: 'Failed to reach the Hub' })
     }
-  } else {
-    res.setHeader('Allow', ['POST'])
-    return res
-      .status(405)
-      .json({ error: `The HTTP ${req.method} method is not supported at this route.` })
   }
 }
 

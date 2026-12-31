@@ -1,4 +1,5 @@
 import { Destination } from '../type/Destination'
+import type { UpdateDestinationOptions } from './ConfigConsoleMutateRepository'
 import { DestinationAudit } from '../type/DestinationAudit'
 import { DestinationChangeRequest } from '../type/DestinationChangeRequest'
 import { DestinationType } from '../type/DestinationType'
@@ -1023,7 +1024,10 @@ class Dynamo implements DbClient {
     return true
   }
 
-  async updateDestination(destination: Destination): Promise<boolean> {
+  async updateDestination(
+    destination: Destination,
+    options?: UpdateDestinationOptions
+  ): Promise<boolean> {
     const params: UpdateCommandInput = {
       TableName: TABLE_NAME,
       Key: {
@@ -1033,6 +1037,11 @@ class Dynamo implements DbClient {
       UpdateExpression: '',
       ExpressionAttributeValues: {},
       ReturnValues: 'ALL_NEW',
+      // IGDD-4120: an UpdateCommand creates the item when the key is absent.
+      // Callers that must only change an existing destination opt in here.
+      ...(options?.mustExist
+        ? { ConditionExpression: 'attribute_exists(sortKey)' }
+        : {}),
     }
 
     let separator = 'set'
