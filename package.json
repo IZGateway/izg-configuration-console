@@ -110,7 +110,7 @@
     "fast-glob": "^3.3.3",
     "fast-uri": "4.2.4",
     "glob": "15.0.21",
-    "js-yaml": "4.3.3",
+    "js-yaml": "4.4.1",
     "jsdom": "^28.1.0",
     "nodemon": {
       "minimatch": "^11.0.9"
